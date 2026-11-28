@@ -151,149 +151,238 @@ class UserRoleServiceTest {
 
         @Test
         void shouldChangeExistingUserRole() {
-        User user = createUser();
+                User user = createUser();
 
-        createRole(RoleName.LEARNER);
-        createRole(RoleName.TRAINER);
+                createRole(RoleName.LEARNER);
+                createRole(RoleName.TRAINER);
 
-        userRoleService.assignRole(user.getUserId(), RoleName.LEARNER);
+                userRoleService.assignRole(user.getUserId(), RoleName.LEARNER);
 
-        var updatedRole = userRoleService.changeRole(
-                user.getUserId(),
-                RoleName.TRAINER
-        );
+                var updatedRole = userRoleService.changeRole(
+                        user.getUserId(),
+                        RoleName.TRAINER
+                );
 
-        assertEquals(RoleName.TRAINER, updatedRole.getRole().getName());
-        assertEquals(
-                RoleName.TRAINER,
-                userRoleService.getRoleForUser(user.getUserId())
-        );
+                assertEquals(RoleName.TRAINER, updatedRole.getRole().getName());
+                assertEquals(
+                        RoleName.TRAINER,
+                        userRoleService.getRoleForUser(user.getUserId())
+                );
 
-        assertEquals(1, userRoleRepository.count());
+                assertEquals(1, userRoleRepository.count());
         }
 
         @Test
         void shouldPreventDemotingTheLastActiveAdmin() {
-        User user = createUser();
+                User user = createUser();
 
-        createRole(RoleName.ADMIN);
-        createRole(RoleName.LEARNER);
+                createRole(RoleName.ADMIN);
+                createRole(RoleName.LEARNER);
 
-        userRoleService.assignRole(user.getUserId(), RoleName.ADMIN);
+                userRoleService.assignRole(user.getUserId(), RoleName.ADMIN);
 
-        assertThrows(
-                LastActiveAdminException.class,
-                () -> userRoleService.changeRole(
-                        user.getUserId(),
-                        RoleName.LEARNER
-                )
-        );
+                assertThrows(
+                        LastActiveAdminException.class,
+                        () -> userRoleService.changeRole(
+                                user.getUserId(),
+                                RoleName.LEARNER
+                        )
+                );
 
-        assertEquals(
-                RoleName.ADMIN,
-                userRoleService.getRoleForUser(user.getUserId())
-        );
+                assertEquals(
+                        RoleName.ADMIN,
+                        userRoleService.getRoleForUser(user.getUserId())
+                );
         }
 
         @Test
         void shouldAllowDemotingAdminWhenAnotherActiveAdminExists() {
-        User firstAdmin = userRepository.saveAndFlush(
-                new User("first-admin@example.com", "hash", "First", "Admin", null)
-        );
+                User firstAdmin = userRepository.saveAndFlush(
+                        new User("first-admin@example.com", "hash", "First", "Admin", null)
+                );
 
-        User secondAdmin = userRepository.saveAndFlush(
-                new User("second-admin@example.com", "hash", "Second", "Admin", null)
-        );
+                User secondAdmin = userRepository.saveAndFlush(
+                        new User("second-admin@example.com", "hash", "Second", "Admin", null)
+                );
 
-        createRole(RoleName.ADMIN);
-        createRole(RoleName.TRAINER);
+                createRole(RoleName.ADMIN);
+                createRole(RoleName.TRAINER);
 
-        userRoleService.assignRole(firstAdmin.getUserId(), RoleName.ADMIN);
-        userRoleService.assignRole(secondAdmin.getUserId(), RoleName.ADMIN);
+                userRoleService.assignRole(firstAdmin.getUserId(), RoleName.ADMIN);
+                userRoleService.assignRole(secondAdmin.getUserId(), RoleName.ADMIN);
 
-        var updatedRole = userRoleService.changeRole(
-                firstAdmin.getUserId(),
-                RoleName.TRAINER
-        );
+                var updatedRole = userRoleService.changeRole(
+                        firstAdmin.getUserId(),
+                        RoleName.TRAINER
+                );
 
-        assertEquals(RoleName.TRAINER, updatedRole.getRole().getName());
-        assertEquals(
-                RoleName.ADMIN,
-                userRoleService.getRoleForUser(secondAdmin.getUserId())
-        );
+                assertEquals(RoleName.TRAINER, updatedRole.getRole().getName());
+                assertEquals(
+                        RoleName.ADMIN,
+                        userRoleService.getRoleForUser(secondAdmin.getUserId())
+                );
         }
 
         @Test
         void shouldThrowExceptionWhenChangingRoleForMissingUser() {
-        assertThrows(
-                ResourceNotFoundException.class,
-                () -> userRoleService.changeRole(
-                        99999L,
-                        RoleName.TRAINER
-                )
-        );
+                assertThrows(
+                        ResourceNotFoundException.class,
+                        () -> userRoleService.changeRole(
+                                99999L,
+                                RoleName.TRAINER
+                        )
+                );
         }
 
         @Test
         void shouldThrowExceptionWhenChangingRoleForUnassignedUser() {
-        User user = createUser();
-        createRole(RoleName.TRAINER);
+                User user = createUser();
+                createRole(RoleName.TRAINER);
 
-        assertThrows(
-                ResourceNotFoundException.class,
-                () -> userRoleService.changeRole(
-                        user.getUserId(),
-                        RoleName.TRAINER
-                )
-        );
+                assertThrows(
+                        ResourceNotFoundException.class,
+                        () -> userRoleService.changeRole(
+                                user.getUserId(),
+                                RoleName.TRAINER
+                        )
+                );
         }
 
         @Test
         void shouldThrowExceptionWhenChangingToMissingRole() {
-        User user = createUser();
-        createRole(RoleName.LEARNER);
+                User user = createUser();
+                createRole(RoleName.LEARNER);
 
-        userRoleService.assignRole(
-                user.getUserId(),
-                RoleName.LEARNER
-        );
-
-        assertThrows(
-                ResourceNotFoundException.class,
-                () -> userRoleService.changeRole(
+                userRoleService.assignRole(
                         user.getUserId(),
-                        RoleName.TRAINER
-                )
-        );
+                        RoleName.LEARNER
+                );
 
-        assertEquals(
-                RoleName.LEARNER,
-                userRoleService.getRoleForUser(user.getUserId())
-        );
+                assertThrows(
+                        ResourceNotFoundException.class,
+                        () -> userRoleService.changeRole(
+                                user.getUserId(),
+                                RoleName.TRAINER
+                        )
+                );
+
+                assertEquals(
+                        RoleName.LEARNER,
+                        userRoleService.getRoleForUser(user.getUserId())
+                );
         }
 
         @Test
         void shouldAllowDemotingInactiveAdminWhenLastActiveAdmin() {
-        User user = createUser();
-        user.setActive(false);
-        userRepository.saveAndFlush(user);
+                User user = createUser();
+                user.setActive(false);
+                userRepository.saveAndFlush(user);
 
-        createRole(RoleName.ADMIN);
+                createRole(RoleName.ADMIN);
+                createRole(RoleName.LEARNER);
+
+                userRoleService.assignRole(
+                        user.getUserId(),
+                        RoleName.ADMIN
+                );
+
+                var updatedRole = userRoleService.changeRole(
+                        user.getUserId(),
+                        RoleName.LEARNER
+                );
+
+                assertEquals(
+                        RoleName.LEARNER,
+                        updatedRole.getRole().getName()
+                );
+        }
+
+        @Test
+        void shouldAllowDeactivationValidationForLearner() {
+        User user = createUser();
         createRole(RoleName.LEARNER);
 
-        userRoleService.assignRole(
-                user.getUserId(),
-                RoleName.ADMIN
+        userRoleService.assignRole(user.getUserId(), RoleName.LEARNER);
+
+        assertDoesNotThrow(
+                () -> userRoleService.validateAccountDeactivation(user.getUserId())
+        );
+        }
+
+        @Test
+        void shouldAllowDeactivationValidationForTrainer() {
+        User user = createUser();
+        createRole(RoleName.TRAINER);
+
+        userRoleService.assignRole(user.getUserId(), RoleName.TRAINER);
+
+        assertDoesNotThrow(
+                () -> userRoleService.validateAccountDeactivation(user.getUserId())
+        );
+        }
+
+        @Test
+        void shouldAllowDeactivationOfAdminWhenAnotherActiveAdminExists() {
+        User firstAdmin = userRepository.saveAndFlush(
+                new User("first@example.com", "hash", "First", "Admin", null)
         );
 
-        var updatedRole = userRoleService.changeRole(
-                user.getUserId(),
-                RoleName.LEARNER
+        User secondAdmin = userRepository.saveAndFlush(
+                new User("second@example.com", "hash", "Second", "Admin", null)
         );
 
-        assertEquals(
-                RoleName.LEARNER,
-                updatedRole.getRole().getName()
+        createRole(RoleName.ADMIN);
+
+        userRoleService.assignRole(firstAdmin.getUserId(), RoleName.ADMIN);
+        userRoleService.assignRole(secondAdmin.getUserId(), RoleName.ADMIN);
+
+        assertDoesNotThrow(
+                () -> userRoleService.validateAccountDeactivation(firstAdmin.getUserId())
+        );
+        }
+
+        @Test
+        void shouldPreventDeactivationOfLastActiveAdmin() {
+        User admin = createUser();
+        createRole(RoleName.ADMIN);
+
+        userRoleService.assignRole(admin.getUserId(), RoleName.ADMIN);
+
+        assertThrows(
+                LastActiveAdminException.class,
+                () -> userRoleService.validateAccountDeactivation(admin.getUserId())
+        );
+        }
+
+        @Test
+        void shouldAllowDeactivationValidationForAlreadyInactiveAdmin() {
+        User admin = createUser();
+        admin.setActive(false);
+        userRepository.saveAndFlush(admin);
+
+        createRole(RoleName.ADMIN);
+        userRoleService.assignRole(admin.getUserId(), RoleName.ADMIN);
+
+        assertDoesNotThrow(
+                () -> userRoleService.validateAccountDeactivation(admin.getUserId())
+        );
+        }
+
+        @Test
+        void shouldThrowExceptionWhenValidatingDeactivationForMissingUser() {
+        assertThrows(
+                ResourceNotFoundException.class,
+                () -> userRoleService.validateAccountDeactivation(99999L)
+        );
+        }
+
+        @Test
+        void shouldThrowExceptionWhenValidatingDeactivationForUserWithoutRole() {
+        User user = createUser();
+
+        assertThrows(
+                ResourceNotFoundException.class,
+                () -> userRoleService.validateAccountDeactivation(user.getUserId())
         );
         }
 }

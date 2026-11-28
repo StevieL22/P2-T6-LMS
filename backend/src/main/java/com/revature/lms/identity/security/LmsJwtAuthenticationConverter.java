@@ -1,6 +1,9 @@
 package com.revature.lms.identity.security;
 
+import com.revature.lms.identity.application.service.UserRoleService;
+import com.revature.lms.identity.domain.entity.User;
 import com.revature.lms.identity.domain.enums.RoleName;
+import com.revature.lms.identity.repository.UserRepository;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -8,22 +11,32 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.stereotype.Component;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.oauth2.core.OAuth2Error;
 
 import java.util.List;
 
 @Component
 public class LmsJwtAuthenticationConverter implements
         Converter<Jwt, AbstractAuthenticationToken> {
-    
+
+    private final UserRepository userRepository;
+    private final UserRoleService userRoleService;
+
+    public LmsJwtAuthenticationConverter(
+            UserRepository userRepository,
+            UserRoleService userRoleService
+    ) {
+        this.userRepository = userRepository;
+        this.userRoleService = userRoleService;
+    }
+
     @Override
     public AbstractAuthenticationToken convert(Jwt jwt) {
         String subject = jwt.getSubject();
-        String email = jwt.getClaimAsString("email");
-        String roleClaim = jwt.getClaimAsString("role");
 
-        if (subject == null || email == null || email.isBlank()
-                || roleClaim == null || roleClaim.isBlank()) {
-            throw new JwtException("JWT is missing required user claims.");
+        if (subject == null || subject.isBlank()) {
+            throw new JwtException("JWT is missing the user ID.");
         }
 
         Long userId;
@@ -34,27 +47,39 @@ public class LmsJwtAuthenticationConverter implements
             throw new JwtException("JWT subject must be a valid user ID.");
         }
 
-        RoleName role;
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> invalidToken(
+                        "The account associated with this token no longer exists."
+                ));
 
-        try {
-            role = RoleName.valueOf(roleClaim);
-        } catch (IllegalArgumentException exception) {
-            throw new JwtException("JWT contains an invalid user role.");
+        if (!Boolean.TRUE.equals(user.getActive())) {
+            throw invalidToken(
+                    "The account associated with this token is inactive."
+            );
         }
 
+        // Always use the current database role, not the potentially stale JWT role.
+        RoleName role = userRoleService.getRoleForUser(userId);
+
         LmsUserPrincipal principal = new LmsUserPrincipal(
-                userId,
-                email,
+                user.getUserId(),
+                user.getEmail(),
                 role
         );
 
         SimpleGrantedAuthority authority =
                 new SimpleGrantedAuthority("ROLE_" + role.name());
-        
+
         return UsernamePasswordAuthenticationToken.authenticated(
                 principal,
                 jwt,
                 List.of(authority)
+        );
+    }
+
+    private OAuth2AuthenticationException invalidToken(String description) {
+        return new OAuth2AuthenticationException(
+                new OAuth2Error("invalid_token", description, null)
         );
     }
 }

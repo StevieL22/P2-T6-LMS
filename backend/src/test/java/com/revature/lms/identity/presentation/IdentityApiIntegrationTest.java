@@ -4,6 +4,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import com.revature.lms.identity.domain.enums.RoleName;
 import com.revature.lms.identity.security.JwtService;
+import com.revature.lms.identity.application.service.UserRoleService;
+import com.revature.lms.identity.domain.enums.RoleName;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -68,6 +70,9 @@ class IdentityApiIntegrationTest {
 
     @Autowired
     private com.revature.lms.identity.repository.UserRoleRepository userRoleRepository;
+
+    @Autowired
+    private UserRoleService userRoleService;
 
     @BeforeEach
     void setUp() {
@@ -140,6 +145,40 @@ class IdentityApiIntegrationTest {
                         .value("profile@example.com"))
                 .andExpect(jsonPath("$.role").value("LEARNER"));
     }
+
+    @Test
+void shouldAllowAdminToRetrieveAllUsers() throws Exception {
+    String adminToken = createAdminToken("admin-list@example.com");
+    registerUser("learner-list@example.com");
+
+    mockMvc.perform(get(USERS_URL)
+                    .header("Authorization", "Bearer " + adminToken))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(2))
+            .andExpect(jsonPath("$[0].userId").isNumber())
+            .andExpect(jsonPath("$[0].email").exists())
+            .andExpect(jsonPath("$[0].role").exists())
+            .andExpect(jsonPath("$[1].userId").isNumber());
+}
+
+@Test
+void shouldRejectLearnerRetrievingAllUsers() throws Exception {
+    registerUser("learner-list-denied@example.com");
+
+    String learnerToken = loginAndGetToken(
+            "learner-list-denied@example.com"
+    );
+
+    mockMvc.perform(get(USERS_URL)
+                    .header("Authorization", "Bearer " + learnerToken))
+            .andExpect(status().isForbidden());
+}
+
+@Test
+void shouldRejectUnauthenticatedUserListRequest() throws Exception {
+    mockMvc.perform(get(USERS_URL))
+            .andExpect(status().isUnauthorized());
+}
 
     @Test
     void shouldRejectInvalidJwt() throws Exception {
@@ -282,11 +321,7 @@ class IdentityApiIntegrationTest {
                 .findByNormalizedEmail("trainer-candidate@example.com")
                 .orElseThrow();
 
-        String adminToken = jwtService.generateToken(
-                999L,
-                "admin@example.com",
-                RoleName.ADMIN
-        );
+        String adminToken = createAdminToken("admin-role-change@example.com");
 
         mockMvc.perform(patch(USERS_URL + "/" + targetUser.getUserId() + "/role")
                         .header("Authorization", "Bearer " + adminToken)
@@ -344,6 +379,261 @@ class IdentityApiIntegrationTest {
         );
         }
 
+        @Test
+void shouldAllowAdminToDeactivateUserAccount() throws Exception {
+    String adminToken = createAdminToken("admin-status@example.com");
+    registerUser("target-status@example.com");
+
+    var target = userRepository
+            .findByNormalizedEmail("target-status@example.com")
+            .orElseThrow();
+
+    mockMvc.perform(patch(USERS_URL + "/" + target.getUserId() + "/status")
+                    .header("Authorization", "Bearer " + adminToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""
+                            {
+                                "active": false
+                            }
+                            """))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.active").value(false));
+
+    assertFalse(userRepository.findById(target.getUserId())
+            .orElseThrow().getActive());
+}
+
+@Test
+void shouldAllowAdminToReactivateUserAccount() throws Exception {
+    String adminToken = createAdminToken("admin-reactivate@example.com");
+    registerUser("target-reactivate@example.com");
+
+    var target = userRepository
+            .findByNormalizedEmail("target-reactivate@example.com")
+            .orElseThrow();
+
+    target.setActive(false);
+    userRepository.saveAndFlush(target);
+
+    mockMvc.perform(patch(USERS_URL + "/" + target.getUserId() + "/status")
+                    .header("Authorization", "Bearer " + adminToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""
+                            {
+                                "active": true
+                            }
+                            """))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.active").value(true));
+
+    assertTrue(userRepository.findById(target.getUserId())
+            .orElseThrow().getActive());
+}
+
+@Test
+void shouldRejectLearnerChangingAccountStatus() throws Exception {
+    registerUser("learner-status@example.com");
+    registerUser("target-learner-status@example.com");
+
+    var learner = userRepository
+            .findByNormalizedEmail("learner-status@example.com")
+            .orElseThrow();
+
+    var target = userRepository
+            .findByNormalizedEmail("target-learner-status@example.com")
+            .orElseThrow();
+
+    String learnerToken = jwtService.generateToken(
+            learner.getUserId(),
+            learner.getEmail(),
+            RoleName.LEARNER
+    );
+
+    mockMvc.perform(patch(USERS_URL + "/" + target.getUserId() + "/status")
+                    .header("Authorization", "Bearer " + learnerToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""
+                            {
+                                "active": false
+                            }
+                            """))
+            .andExpect(status().isForbidden());
+
+    assertTrue(userRepository.findById(target.getUserId())
+            .orElseThrow().getActive());
+}
+
+@Test
+void shouldReturnNotFoundWhenChangingStatusOfMissingUser() throws Exception {
+    String adminToken = createAdminToken("admin-missing@example.com");
+
+    mockMvc.perform(patch(USERS_URL + "/99999/status")
+                    .header("Authorization", "Bearer " + adminToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""
+                            {
+                                "active": false
+                            }
+                            """))
+            .andExpect(status().isNotFound());
+}
+
+@Test
+void shouldRejectAccountStatusRequestWithoutActiveField() throws Exception {
+    String adminToken = createAdminToken("admin-validation@example.com");
+    registerUser("target-validation@example.com");
+
+    var target = userRepository
+            .findByNormalizedEmail("target-validation@example.com")
+            .orElseThrow();
+
+    mockMvc.perform(patch(USERS_URL + "/" + target.getUserId() + "/status")
+                    .header("Authorization", "Bearer " + adminToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{}"))
+            .andExpect(status().isBadRequest());
+}
+
+@Test
+void shouldRejectAdminDeactivatingOwnAccount() throws Exception {
+    String adminToken = createAdminToken("self-admin@example.com");
+
+    var admin = userRepository
+            .findByNormalizedEmail("self-admin@example.com")
+            .orElseThrow();
+
+    mockMvc.perform(patch(USERS_URL + "/" + admin.getUserId() + "/status")
+                    .header("Authorization", "Bearer " + adminToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""
+                            {
+                                "active": false
+                            }
+                            """))
+            .andExpect(status().isBadRequest());
+
+    assertTrue(userRepository.findById(admin.getUserId())
+            .orElseThrow().getActive());
+}
+
+@Test
+void shouldRejectExistingJwtAfterAccountDeactivation() throws Exception {
+    // Create an authenticated administrator.
+    String adminToken = createAdminToken("admin-token-revoke@example.com");
+
+    // Register a learner and obtain their JWT.
+    registerUser("revoked-user@example.com");
+    String learnerToken = loginAndGetToken("revoked-user@example.com");
+
+    var learner = userRepository
+            .findByNormalizedEmail("revoked-user@example.com")
+            .orElseThrow();
+
+    // Administrator deactivates the learner.
+    mockMvc.perform(patch(USERS_URL + "/" + learner.getUserId() + "/status")
+                    .header("Authorization", "Bearer " + adminToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""
+                            {
+                                "active": false
+                            }
+                            """))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.active").value(false));
+
+    // The learner's previously issued JWT must no longer work.
+    mockMvc.perform(get(USERS_URL + "/me")
+                    .header("Authorization", "Bearer " + learnerToken))
+            .andExpect(status().isUnauthorized());
+}
+
+@Test
+void shouldAllowLoginAfterAccountReactivation() throws Exception {
+    String adminToken = createAdminToken("admin-reactivation-login@example.com");
+
+    registerUser("reactivated-user@example.com");
+
+    var user = userRepository
+            .findByNormalizedEmail("reactivated-user@example.com")
+            .orElseThrow();
+
+    // Deactivate the account.
+    mockMvc.perform(patch(USERS_URL + "/" + user.getUserId() + "/status")
+                    .header("Authorization", "Bearer " + adminToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""
+                            {
+                                "active": false
+                            }
+                            """))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.active").value(false));
+
+    // Login should fail while the account is inactive.
+    mockMvc.perform(post(AUTH_URL + "/login")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(loginJson("reactivated-user@example.com")))
+            .andExpect(status().isUnauthorized());
+
+    // Reactivate the account.
+    mockMvc.perform(patch(USERS_URL + "/" + user.getUserId() + "/status")
+                    .header("Authorization", "Bearer " + adminToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""
+                            {
+                                "active": true
+                            }
+                            """))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.active").value(true));
+
+    // Login should succeed again.
+    mockMvc.perform(post(AUTH_URL + "/login")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(loginJson("reactivated-user@example.com")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.accessToken").isNotEmpty())
+            .andExpect(jsonPath("$.role").value("LEARNER"));
+}
+
+@Test
+void shouldApplyRoleChangesToExistingJwt() throws Exception {
+    String adminToken = createAdminToken("admin-role-update@example.com");
+
+    registerUser("role-update-user@example.com");
+
+    var user = userRepository
+            .findByNormalizedEmail("role-update-user@example.com")
+            .orElseThrow();
+
+    // Obtain a JWT while the user is a LEARNER.
+    String originalToken = loginAndGetToken("role-update-user@example.com");
+
+    // Confirm the original role.
+    mockMvc.perform(get(USERS_URL + "/me")
+                    .header("Authorization", "Bearer " + originalToken))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.role").value("LEARNER"));
+
+    // Promote the user to TRAINER.
+    mockMvc.perform(patch(USERS_URL + "/" + user.getUserId() + "/role")
+                    .header("Authorization", "Bearer " + adminToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""
+                            {
+                                "role": "TRAINER"
+                            }
+                            """))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.role").value("TRAINER"));
+
+    // The original JWT must now reflect the updated database role.
+    mockMvc.perform(get(USERS_URL + "/me")
+                    .header("Authorization", "Bearer " + originalToken))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.role").value("TRAINER"));
+}
+
     private void registerUser(String email) throws Exception {
         mockMvc.perform(post(AUTH_URL + "/register")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -362,6 +652,22 @@ class IdentityApiIntegrationTest {
                 result.getResponse().getContentAsString()
         ).get("accessToken").asText();
     }
+
+    private String createAdminToken(String email) throws Exception {
+        registerUser(email);
+
+        var user = userRepository
+                .findByNormalizedEmail(email)
+                .orElseThrow();
+
+        userRoleService.changeRole(user.getUserId(), RoleName.ADMIN);
+
+        return jwtService.generateToken(
+                user.getUserId(),
+                user.getEmail(),
+                RoleName.ADMIN
+        );
+        }
 
     private String registrationJson(
             String email,

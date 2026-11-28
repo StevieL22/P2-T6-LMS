@@ -161,6 +161,4 @@ public class AuthenticationService {
     private AuthenticationFailedException authenticationFailed() {
         return new AuthenticationFailedException(FAILURE_MESSAGE);
     }
-
-
 }

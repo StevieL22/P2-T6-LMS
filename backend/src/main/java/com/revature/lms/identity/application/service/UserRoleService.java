@@ -97,6 +97,28 @@ public class UserRoleService {
         return userRoleRepository.save(userRole);
     }
 
+        @Transactional
+        public void validateAccountDeactivation(Long userId) {
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "User not found with ID: " + userId
+                        )
+                );
+
+        RoleName currentRole = getRoleForUser(userId);
+
+        if (currentRole == RoleName.ADMIN
+                && Boolean.TRUE.equals(user.getActive())
+                && userRoleRepository.countActiveUsersByRole(RoleName.ADMIN) <= 1) {
+
+                throw new LastActiveAdminException(
+                        "The last active administrator cannot be deactivated."
+                );
+        }
+        }
+
     @Transactional(readOnly = true)
     public RoleName getRoleForUser(Long userId) {
 

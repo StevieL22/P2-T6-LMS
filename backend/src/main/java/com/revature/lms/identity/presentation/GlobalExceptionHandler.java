@@ -129,11 +129,11 @@ public class GlobalExceptionHandler {
                 LastActiveAdminException exception,
                 HttpServletRequest request
         ) {
-        return buildResponse(
-                HttpStatus.CONFLICT,
-                exception.getMessage(),
-                request.getRequestURI()
-        );
+                return buildResponse(
+                        HttpStatus.CONFLICT,
+                        exception.getMessage(),
+                        request.getRequestURI()
+                );
         }
 
         @ExceptionHandler(AccessDeniedException.class)
@@ -144,6 +144,18 @@ public class GlobalExceptionHandler {
         return buildResponse(
                 HttpStatus.FORBIDDEN,
                 "You do not have permission to perform this action.",
+                request.getRequestURI()
+        );
+        }
+
+        @ExceptionHandler(IllegalArgumentException.class)
+        public ResponseEntity<ApiErrorResponse> handleIllegalArgument(
+                IllegalArgumentException exception,
+                HttpServletRequest request
+        ) {
+        return buildResponse(
+                HttpStatus.BAD_REQUEST,
+                exception.getMessage(),
                 request.getRequestURI()
         );
         }

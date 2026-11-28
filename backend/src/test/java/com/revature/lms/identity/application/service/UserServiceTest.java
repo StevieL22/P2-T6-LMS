@@ -6,6 +6,7 @@ import com.revature.lms.identity.application.dto.UserProfileResponse;
 import com.revature.lms.identity.domain.entity.AppRole;
 import com.revature.lms.identity.domain.enums.RoleName;
 import com.revature.lms.identity.exception.DuplicateEmailException;
+import com.revature.lms.identity.exception.LastActiveAdminException;
 import com.revature.lms.identity.exception.ResourceNotFoundException;
 import com.revature.lms.identity.repository.AppRoleRepository;
 import com.revature.lms.identity.repository.UserRepository;
@@ -52,6 +53,9 @@ class UserServiceTest {
     @Autowired
     private UserRoleRepository userRoleRepository;
 
+        @Autowired
+        private UserRoleService userRoleService;
+
     @BeforeEach
     void setup() {
         appRoleRepository.saveAndFlush(
@@ -68,6 +72,18 @@ class UserServiceTest {
                 "1234567890"
         );
     }
+
+        private UserProfileResponse registerAdmin(String email) {
+                if (appRoleRepository.findByName(RoleName.ADMIN).isEmpty()) {
+                        appRoleRepository.saveAndFlush(new AppRole(RoleName.ADMIN));
+                }
+
+                UserProfileResponse registered = userService.registerUser(
+                        validRegistrationRequest(email)
+                );
+
+                return userService.changeUserRole(registered.userId(), RoleName.ADMIN);
+        }
 
     @Test
     void shouldRegisterUserSuccessfully() {
@@ -167,6 +183,37 @@ class UserServiceTest {
         assertEquals(RoleName.LEARNER, response.role());
     }
 
+         @Test
+        void shouldReturnAllUsersWithTheirAssignedRoles() {
+        UserProfileResponse learner = userService.registerUser(
+                validRegistrationRequest("learner-list@example.com")
+        );
+
+        UserProfileResponse admin = registerAdmin("admin-list@example.com");
+
+        var users = userService.getAllUsers();
+
+        assertEquals(2, users.size());
+
+        assertTrue(users.stream().anyMatch(user ->
+                user.userId().equals(learner.userId())
+                        && user.role() == RoleName.LEARNER
+        ));
+
+        assertTrue(users.stream().anyMatch(user ->
+                user.userId().equals(admin.userId())
+                        && user.role() == RoleName.ADMIN
+        ));
+        }
+
+        @Test
+        void shouldReturnEmptyListWhenNoUsersExist() {
+        var users = userService.getAllUsers();
+
+        assertNotNull(users);
+        assertTrue(users.isEmpty());
+        }
+
     @Test
     void shouldUpdateUserProfile() {
         UserProfileResponse registered = userService.registerUser(
@@ -230,4 +277,117 @@ class UserServiceTest {
                 )
         );
     }
+
+        @Test
+        void shouldDeactivateLearnerAccount() {
+        UserProfileResponse target = userService.registerUser(
+                validRegistrationRequest("target@example.com")
+        );
+        UserProfileResponse actor = userService.registerUser(
+                validRegistrationRequest("admin@example.com")
+        );
+
+        UserProfileResponse response = userService.changeAccountStatus(
+                target.userId(),
+                false,
+                actor.userId()
+        );
+
+        assertFalse(response.active());
+        assertFalse(userRepository.findById(target.userId())
+                .orElseThrow().getActive());
+        }
+
+        @Test
+        void shouldReactivateDeactivatedAccount() {
+        UserProfileResponse target = userService.registerUser(
+                validRegistrationRequest("target@example.com")
+        );
+        UserProfileResponse actor = userService.registerUser(
+                validRegistrationRequest("admin@example.com")
+        );
+
+        userService.changeAccountStatus(target.userId(), false, actor.userId());
+
+        UserProfileResponse response = userService.changeAccountStatus(
+                target.userId(),
+                true,
+                actor.userId()
+        );
+
+        assertTrue(response.active());
+        assertTrue(userRepository.findById(target.userId())
+                .orElseThrow().getActive());
+        }
+
+        @Test
+        void shouldPreventAdministratorFromDeactivatingOwnAccount() {
+        UserProfileResponse admin = registerAdmin("admin@example.com");
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> userService.changeAccountStatus(
+                        admin.userId(),
+                        false,
+                        admin.userId()
+                )
+        );
+
+        assertTrue(userRepository.findById(admin.userId())
+                .orElseThrow().getActive());
+        }
+
+        @Test
+        void shouldPreventDeactivationOfLastActiveAdmin() {
+        UserProfileResponse admin = registerAdmin("admin@example.com");
+        UserProfileResponse actor = userService.registerUser(
+                validRegistrationRequest("actor@example.com")
+        );
+
+        assertThrows(
+                LastActiveAdminException.class,
+                () -> userService.changeAccountStatus(
+                        admin.userId(),
+                        false,
+                        actor.userId()
+                )
+        );
+
+        assertTrue(userRepository.findById(admin.userId())
+                .orElseThrow().getActive());
+        }
+
+        @Test
+        void shouldAllowDeactivationOfAdminWhenAnotherActiveAdminExists() {
+        UserProfileResponse target = registerAdmin("target@example.com");
+        registerAdmin("second-admin@example.com");
+
+        UserProfileResponse actor = userService.registerUser(
+                validRegistrationRequest("actor@example.com")
+        );
+
+        UserProfileResponse response = userService.changeAccountStatus(
+                target.userId(),
+                false,
+                actor.userId()
+        );
+
+        assertFalse(response.active());
+        }
+
+        @Test
+        void shouldThrowExceptionWhenChangingStatusOfMissingUser() {
+        UserProfileResponse actor = userService.registerUser(
+                validRegistrationRequest("actor@example.com")
+        );
+
+        assertThrows(
+                ResourceNotFoundException.class,
+                () -> userService.changeAccountStatus(
+                        99999L,
+                        false,
+                        actor.userId()
+                )
+        );
+        }
 }

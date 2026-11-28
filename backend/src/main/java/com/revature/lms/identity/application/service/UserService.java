@@ -7,11 +7,13 @@ import com.revature.lms.identity.domain.entity.User;
 import com.revature.lms.identity.domain.enums.RoleName;
 import com.revature.lms.identity.exception.DuplicateEmailException;
 import com.revature.lms.identity.exception.ResourceNotFoundException;
+import com.revature.lms.identity.exception.LastActiveAdminException;
 import com.revature.lms.identity.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Locale;
+import java.util.List;
 
 @Service
 public class UserService {
@@ -76,6 +78,14 @@ public class UserService {
         return buildProfileResponse(user);
     }
 
+    @Transactional(readOnly = true)
+    public List<UserProfileResponse> getAllUsers() {
+        return userRepository.findAll()
+                .stream()
+                .map(this::buildProfileResponse)
+                .toList();
+    }
+
     @Transactional
     public UserProfileResponse updateUserProfile(
             Long userId,
@@ -106,6 +116,35 @@ public class UserService {
         userRoleService.changeRole(userId, newRole);
 
         return getUserProfile(userId);
+    }
+
+    @Transactional
+    public UserProfileResponse changeAccountStatus(
+            Long targetUserId,
+            boolean active,
+            Long actorUserId
+    ) {
+        User user = userRepository.findById(targetUserId).orElseThrow(
+                () -> new ResourceNotFoundException(
+                        "User not found with ID: " + targetUserId
+                )
+        );
+
+        if (!active) {
+            if (targetUserId.equals(actorUserId)) {
+                throw new IllegalArgumentException(
+                        "Administrators cannot deactivate their own accounts."
+                );
+            }
+
+            userRoleService.validateAccountDeactivation(targetUserId);
+        }
+
+        user.setActive(active);
+
+        User updatedUser = userRepository.save(user);
+
+        return buildProfileResponse(updatedUser);
     }
 
 
