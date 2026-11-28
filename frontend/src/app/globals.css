@@ -37,8 +37,7 @@ input {
   padding: 64px;
   color: white;
   background:
-    linear-gradient(135deg, rgba(20, 39, 83, 0.96), rgba(40, 69, 128, 0.88)),
-    url("/hero.png") center / cover;
+    linear-gradient(135deg, rgba(20, 39, 83, 0.96), rgba(40, 69, 128, 0.88))
 }
 
 .brand-content {

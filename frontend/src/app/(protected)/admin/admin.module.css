@@ -1,0 +1,313 @@
+
+.dashboard {
+    min-height: 100vh;
+    padding: 40px;
+    background: #f4f6fb;
+    color: #1e293b;
+}
+
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 32px;
+}
+
+.heading h1 {
+    font-size: 28px;
+    font-weight: 700;
+    margin: 0 0 8px;
+    color: #172554;
+}
+
+.heading p {
+    margin: 0;
+    color: #64748b;
+    font-size: 14px;
+}
+
+.logoutButton {
+    padding: 10px 18px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: white;
+    color: #334155;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.logoutButton:hover {
+    background: #f1f5f9;
+}
+
+.welcome {
+    margin-bottom: 28px;
+}
+
+.welcome h2 {
+    font-size: 22px;
+    margin: 0 0 6px;
+}
+
+.welcome p {
+    color: #64748b;
+    margin: 0;
+}
+
+.statsGrid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+    margin-bottom: 32px;
+}
+
+.statCard {
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 22px;
+    box-shadow: 0 2px 8px rgb(15 23 42 / 4%);
+}
+
+.statLabel {
+    color: #64748b;
+    font-size: 13px;
+    font-weight: 600;
+    margin: 0 0 12px;
+}
+
+.statValue {
+    font-size: 30px;
+    font-weight: 700;
+    color: #172554;
+    margin: 0;
+}
+
+.section {
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 24px;
+    box-shadow: 0 2px 8px rgb(15 23 42 / 4%);
+}
+
+.sectionHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+.sectionHeader h2 {
+    margin: 0 0 6px;
+    font-size: 20px;
+    color: #172554;
+}
+
+.sectionHeader p {
+    margin: 0;
+    color: #64748b;
+    font-size: 14px;
+}
+
+.primaryButton {
+    padding: 10px 16px;
+    border: none;
+    border-radius: 8px;
+    background: #2563eb;
+    color: white;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.primaryButton:hover {
+    background: #1d4ed8;
+}
+
+.primaryButton:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.tableWrapper {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.userTable {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    font-size: 14px;
+}
+
+.userTable th {
+    padding: 14px 16px;
+    background: #f8fafc;
+    color: #64748b;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+}
+
+.userTable td {
+    padding: 16px;
+    border-bottom: 1px solid #e2e8f0;
+    color: #334155;
+    white-space: nowrap;
+}
+
+.userTable tbody tr:hover {
+    background: #f8fafc;
+}
+
+.userName {
+    font-weight: 600;
+    color: #172554;
+}
+
+.roleSelect {
+    padding: 8px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    background: white;
+    color: #334155;
+    font-size: 13px;
+}
+
+.roleSelect:focus {
+    outline: 2px solid #93c5fd;
+    border-color: #2563eb;
+}
+
+.actionButton {
+    margin-left: 8px;
+    padding: 8px 12px;
+    border: none;
+    border-radius: 7px;
+    background: #e0eaff;
+    color: #1d4ed8;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.actionButton:hover {
+    background: #bfdbfe;
+}
+
+.actionButton:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.activeBadge,
+.inactiveBadge {
+    display: inline-block;
+    padding: 5px 10px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.activeBadge {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.inactiveBadge {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.error {
+    margin: 16px 0;
+    padding: 12px 14px;
+    border-radius: 8px;
+    background: #fee2e2;
+    color: #991b1b;
+    font-size: 14px;
+}
+
+.success {
+    margin: 16px 0;
+    padding: 12px 14px;
+    border-radius: 8px;
+    background: #dcfce7;
+    color: #166534;
+    font-size: 14px;
+}
+
+.emptyState {
+    padding: 32px;
+    text-align: center;
+    color: #64748b;
+}
+
+@media (max-width: 900px) {
+    .dashboard {
+        padding: 24px;
+    }
+
+    .statsGrid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .dashboard {
+        padding: 16px;
+    }
+
+    .header,
+    .sectionHeader {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .statsGrid {
+        grid-template-columns: 1fr;
+    }
+
+    .section {
+        padding: 16px;
+    }
+}
+
+.statusButton {
+    padding: 8px 12px;
+    border: none;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.deactivateButton {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.deactivateButton:hover {
+    background: #fecaca;
+}
+
+.activateButton {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.activateButton:hover {
+    background: #bbf7d0;
+}
+
+.statusButton:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
