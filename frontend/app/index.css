@@ -1,0 +1,169 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  background: #2e2c2c;
+  color: #3737f1;
+}
+
+.hero {
+  text-align: center;
+  padding: 4rem 1rem 2rem;
+}
+
+h1.fadeIn{
+  opacity: 0;
+  transform: translateY(30px);
+  animation: fadeIn 1s ease-out forwards;
+}
+
+.search-container {
+    width: 100%;
+    max-width: 600px;
+    margin: 30px auto;
+}
+
+.search-container input {
+    width: 100%;
+    padding: 14px 18px;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    font-size: 16px;
+    outline: none;
+}
+
+.search-container input:focus {
+    border-color: #4285f4;
+}
+
+.no-results {
+    text-align: center;
+    margin: 40px auto;
+    font-size: 18px;
+}
+
+
+@keyframes fadeIn{
+  to{
+    opacity: 1;
+    transform: translateY(0);
+  }
+}   
+.hero h1 {
+  font-size: 3rem;
+  margin-bottom: 0.5rem;
+  background: linear-gradient(135deg, #1540ff, #0122df);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.tagline {
+  font-size: 1.2rem;
+  color: #ffffff;
+}
+
+.course-section {
+  max-width: 1100px;
+  margin: 2rem auto;
+  padding: 0 1rem;
+}
+
+.course-section h2 {
+  font-size: 1.8rem;
+  margin-bottom: 0.25rem;
+}
+
+.subheading {
+  font-size: 1rem;
+  color: #ffffff;
+  margin-bottom: 1rem;
+  font-weight: 400;
+}
+
+.course-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 1rem;
+}
+
+.course-card {
+  background: #080808;
+  border-radius: 10px;
+  border-color:#ffffff;
+  padding: 1.25rem;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.15s;
+  border: 2px solid;
+}
+
+.course-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 6px 16px rgba(0,0,0,0.1);
+}
+
+.course-card.selected {
+  border-color: #1100ff;
+}
+
+.course-card h3 {
+  font-size: 1.1rem;
+  margin-bottom: 0.4rem;
+}
+
+.course-card p {
+  font-size: 0.9rem;
+  color: #ffffff;
+  margin-bottom: 0.6rem;
+}
+
+.course-meta {
+  display: flex;
+  gap: 0.75rem;
+  font-size: 0.8rem;
+  color: #ffffff;
+}
+
+.enrolled {
+  color: #52db59;
+  font-weight: 600;
+  margin-top: 0.5rem;
+}
+
+.menu{
+    color: #1540ff;
+    font-size: 30px;
+    box-shadow: 0 3px 5px rgba(0, 0, 0, 0);
+    cursor: pointer;
+
+
+}
+
+.enrollment-bar {
+  transform: translateY(30px);
+  animation: fadeIn .5s ease-out forwards;
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: #fff;
+  padding: 1rem 2rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  box-shadow: 0 -2px 12px rgba(0,0,0,0.1);
+}
+
+.enrollment-bar button {
+  background: linear-gradient(135deg, #667eea, #764ba2);
+  color: #fff;
+  border: none;
+  padding: 0.6rem 1.5rem;
+  border-radius: 6px;
+  font-size: 1rem;
+  cursor: pointer;
+}   
