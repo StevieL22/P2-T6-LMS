@@ -1,3 +1,5 @@
+'use client';
+
 import { useState } from 'react';
 import CourseCard from './CourseCard';
 import type { CourseSelection } from './types';
@@ -150,7 +152,7 @@ const CoursePage: React.FC = () => {
                 </h1>
 
                 <p className="tagline">
-                    "Welcome to Ultimate Training! Here you will be able to explore a variety of training options that suit your needs."
+                    &quot;Welcome to Ultimate Training! Here you will be able to explore a variety of training options that suit your needs.&quot;
                 </p>
             </header>
             <div className="search-container">
@@ -192,7 +194,7 @@ const CoursePage: React.FC = () => {
             ))}
             {filteredSections.length === 0 && (
                 <p className="no-results">
-                    No courses found matching "{searchQuery}".
+                    No courses found matching &quot;{searchQuery}&quot;.
                 </p>
             )}
 
