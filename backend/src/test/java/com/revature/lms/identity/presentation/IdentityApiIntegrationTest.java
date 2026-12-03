@@ -648,9 +648,14 @@ void shouldApplyRoleChangesToExistingJwt() throws Exception {
                 .andExpect(status().isOk())
                 .andReturn();
 
-        return objectMapper.readTree(
+        JsonNode response = objectMapper.readTree(
                 result.getResponse().getContentAsString()
-        ).get("accessToken").asText();
+        );
+
+        return objectMapper.treeToValue(
+                response.required("accessToken"),
+                String.class
+        );
     }
 
     private String createAdminToken(String email) throws Exception {
