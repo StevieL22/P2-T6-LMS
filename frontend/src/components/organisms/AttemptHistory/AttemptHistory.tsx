@@ -10,8 +10,37 @@ import { useAssessmentResource } from "@/hooks/useAssessmentResource";
 import { formatDate } from "@/services/assessment-routes";
 import { getMyAttempts } from "@/services/assessment-service";
 import { useCurrentUser } from "@/services/assessment-session";
+import type { AttemptResult } from "@/types/assessment";
 
-/** Organism (learner): my attempts at one quiz, each linking to its result. */
+/** The learner's attempts as a table, each linking to its result (no loading of its own). */
+export function AttemptHistoryTable({ assessmentId, attempts }: { assessmentId: number; attempts: AttemptResult[] }) {
+    if (attempts.length === 0) return <EmptyState message="You have not attempted this quiz yet." />;
+    return (
+        <table className="w-full text-left text-sm">
+            <thead>
+                <tr><th>Attempt</th><th>Status</th><th>Score</th><th>Result</th><th>Submitted</th><th /></tr>
+            </thead>
+            <tbody>
+                {attempts.map((attempt) => (
+                    <tr key={attempt.attemptId} className="border-t border-gray-100">
+                        <td>{`Attempt ${attempt.attemptNumber}`}</td>
+                        <td>{attempt.status.replace("_", " ").toLowerCase()}</td>
+                        <td>{attempt.score === null ? "-" : `${attempt.score}%`}</td>
+                        <td><PassFailBadge passed={attempt.passed} /></td>
+                        <td>{formatDate(attempt.submittedAt)}</td>
+                        <td>
+                            <Link href={`/assessments/${assessmentId}/results/${attempt.attemptId}`} className="text-blue-700 underline">
+                                View result
+                            </Link>
+                        </td>
+                    </tr>
+                ))}
+            </tbody>
+        </table>
+    );
+}
+
+/** Organism (learner): loads my attempts at one quiz and shows them. */
 export default function AttemptHistory({ assessmentId }: { assessmentId: number }) {
     const user = useCurrentUser();
     const { loading, data, error, reload } = useAssessmentResource(
@@ -22,30 +51,7 @@ export default function AttemptHistory({ assessmentId }: { assessmentId: number 
             <h2 className="text-lg font-semibold">My attempts</h2>
             {loading && <LoadingIndicator label="Loading your attempts..." />}
             {error && <ErrorAlert error={error} onRetry={reload} />}
-            {data && data.length === 0 && <EmptyState message="You have not attempted this quiz yet." />}
-            {data && data.length > 0 && (
-                <table className="w-full text-left text-sm">
-                    <thead>
-                        <tr><th>Attempt</th><th>Status</th><th>Score</th><th>Result</th><th>Submitted</th><th /></tr>
-                    </thead>
-                    <tbody>
-                        {data.map((attempt) => (
-                            <tr key={attempt.attemptId} className="border-t border-gray-100">
-                                <td>{`Attempt ${attempt.attemptNumber}`}</td>
-                                <td>{attempt.status.replace("_", " ").toLowerCase()}</td>
-                                <td>{attempt.score === null ? "-" : `${attempt.score}%`}</td>
-                                <td><PassFailBadge passed={attempt.passed} /></td>
-                                <td>{formatDate(attempt.submittedAt)}</td>
-                                <td>
-                                    <Link href={`/assessments/${assessmentId}/results/${attempt.attemptId}`} className="text-blue-700 underline">
-                                        View result
-                                    </Link>
-                                </td>
-                            </tr>
-                        ))}
-                    </tbody>
-                </table>
-            )}
+            {data && <AttemptHistoryTable assessmentId={assessmentId} attempts={data} />}
         </section>
     );
 }

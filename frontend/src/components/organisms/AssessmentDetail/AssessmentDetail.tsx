@@ -6,7 +6,8 @@ import { useState } from "react";
 import LoadingIndicator from "@/components/atoms/LoadingIndicator/LoadingIndicator";
 import StatusBadge from "@/components/atoms/StatusBadge/StatusBadge";
 import ErrorAlert from "@/components/molecules/ErrorAlert/ErrorAlert";
-import AttemptHistory from "@/components/organisms/AttemptHistory/AttemptHistory";
+import NextAttemptAction from "@/components/molecules/NextAttemptAction/NextAttemptAction";
+import { AttemptHistoryTable } from "@/components/organisms/AttemptHistory/AttemptHistory";
 import LifecycleActions from "@/components/organisms/LifecycleActions/LifecycleActions";
 import SettingsForm from "@/components/organisms/SettingsForm/SettingsForm";
 import { useAssessmentResource } from "@/hooks/useAssessmentResource";
@@ -15,10 +16,12 @@ import {
     changeAssessmentStatus,
     deleteAssessment,
     getAssessment,
+    getMyAttempts,
     toApiError,
     updateSettings,
 } from "@/services/assessment-service";
 import { useCurrentUser } from "@/services/assessment-session";
+import { attemptAvailability } from "@/services/attempt-availability";
 import type { ApiError, LifecycleAction, UpdateSettingsRequest } from "@/types/assessment";
 
 const NOTICES: Record<LifecycleAction, string> = {
@@ -36,7 +39,8 @@ interface AssessmentDetailProps {
 /**
  * Organism: one quiz.
  * Trainer/admin: questions with the correct option marked, lifecycle buttons, settings, links.
- * Learner: the rules (pass mark, time limit, attempts), a Start link if open, and their history.
+ * Learner: the rules (pass mark, time limit, attempts), "X of Y attempts used", ONE next step
+ * (Start quiz / Resume quiz / why not - see attemptAvailability) and their history.
  * The learner view never contains answers - the API doesn't even send them.
  */
 export default function AssessmentDetail({ assessmentId, onDeleted }: AssessmentDetailProps) {
@@ -44,10 +48,15 @@ export default function AssessmentDetail({ assessmentId, onDeleted }: Assessment
     const isLearner = user.role === "LEARNER";
     const { loading, data: quiz, error, reload, setData } = useAssessmentResource(
         `${assessmentId}:${user.userId}:${user.role}`, () => getAssessment(assessmentId));
+    // Learners also need their own attempts (count, open attempt). Loaded once, used by the
+    // next-step button AND the history table. Trainers don't call it (the API would say 403).
+    const myAttempts = useAssessmentResource(
+        `${assessmentId}:${user.userId}:${user.role}:mine`,
+        () => (isLearner ? getMyAttempts(assessmentId) : Promise.resolve(null)));
     const [notice, setNotice] = useState<string | null>(null);
     const [actionError, setActionError] = useState<ApiError | null>(null);
 
-    if (loading) return <LoadingIndicator label="Loading quiz..." />;
+    if (loading || (isLearner && myAttempts.loading)) return <LoadingIndicator label="Loading quiz..." />;
     if (error || !quiz) return error ? <ErrorAlert error={error} onRetry={reload} /> : null;
 
     async function handleAction(action: LifecycleAction) {
@@ -99,15 +108,17 @@ export default function AssessmentDetail({ assessmentId, onDeleted }: Assessment
 
             {isLearner ? (
                 <>
-                    {quiz.acceptingAttempts ? (
-                        <Link href={`/assessments/${quiz.id}/take`}
-                              className="inline-block rounded bg-blue-700 px-4 py-2 font-semibold text-white">
-                            Start quiz
-                        </Link>
-                    ) : (
-                        <p className="text-gray-600">This quiz is not accepting attempts.</p>
+                    {myAttempts.error && <ErrorAlert error={myAttempts.error} onRetry={myAttempts.reload} />}
+                    {myAttempts.data && (
+                        <>
+                            <NextAttemptAction assessmentId={quiz.id} startLabel="Start quiz"
+                                               availability={attemptAvailability(quiz, myAttempts.data)} />
+                            <section aria-label="My attempts" className="space-y-2">
+                                <h2 className="text-lg font-semibold">My attempts</h2>
+                                <AttemptHistoryTable assessmentId={quiz.id} attempts={myAttempts.data} />
+                            </section>
+                        </>
                     )}
-                    <AttemptHistory assessmentId={quiz.id} />
                 </>
             ) : (
                 <>
