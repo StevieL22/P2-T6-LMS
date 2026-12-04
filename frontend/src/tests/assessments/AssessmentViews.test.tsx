@@ -99,13 +99,15 @@ describe("AssessmentList", () => {
     });
 
     test("a course without quizzes shows the empty state", async () => {
-        mockDeleteAssessment(TRAINER, 201);   // course 2's only quiz
+        mockDeleteAssessment(TRAINER, 201);   // course 2's two quizzes
+        mockDeleteAssessment(TRAINER, 202);
         render(<AssessmentList courseId={2} />);
         expect(await screen.findByText("No quizzes yet.")).toBeInTheDocument();
     });
 
     test("learners get their own empty message", async () => {
         mockDeleteAssessment(TRAINER, 201);
+        mockDeleteAssessment(TRAINER, 202);
         setViewAs("LEARNER");
         render(<AssessmentList courseId={2} />);
         expect(await screen.findByText("No quizzes available yet.")).toBeInTheDocument();

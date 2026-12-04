@@ -22,7 +22,7 @@ import type { Assessment, CreateAssessmentRequest, CurrentUser, LifecycleAction 
 // The mock is an in-memory copy of the backend rules, so mock-mode demos behave like the real API.
 // Seed: course 1 (trainer 5) has 101 Java Basics PUBLISHED (15 min, 3 attempts), 102 OOP DRAFT,
 // 103 Collections CLOSED, 104 ARCHIVED, 105 Exceptions PUBLISHED (1 attempt, already used by learner 7).
-// Course 2 (trainer 5): 201 PUBLISHED. Course 3 (trainer 6): 301 PUBLISHED; learner 7 is NOT enrolled.
+// Course 2 (trainer 5): 201 PUBLISHED, 202 Java Coding Practice PUBLISHED (see CodingQuestions.test.tsx). Course 3 (trainer 6): 301 PUBLISHED; learner 7 is NOT enrolled.
 
 const TRAINER: CurrentUser = { userId: 5, role: "TRAINER" };
 const OTHER_TRAINER: CurrentUser = { userId: 6, role: "TRAINER" };
