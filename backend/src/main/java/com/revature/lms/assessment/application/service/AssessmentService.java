@@ -249,12 +249,9 @@ public class AssessmentService {
                 .orElseThrow(() -> new CourseNotFoundException(courseId));
     }
 
-    /** Ownership check: admins always pass; trainers only for their own course; learners never. */
+    /** Ownership check (shared with AttemptService): admins always; trainers only for their own course. */
     private static void requireCanManage(CourseSummary course, CurrentUser actor) {
-        boolean ownsCourse = actor.isTrainer() && course.trainerId().equals(actor.userId());
-        if (!actor.isAdmin() && !ownsCourse) {
-            throw AssessmentAccessDeniedException.notCourseOwner();
-        }
+        AccessRules.requireCanManage(course, actor);
     }
 
     private void requireEnrolled(CurrentUser learner, Long courseId) {
