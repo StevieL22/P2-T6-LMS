@@ -3,14 +3,17 @@ package com.revature.lms.assessment.application.mapper;
 import com.revature.lms.assessment.application.dto.AssessmentResponse;
 import com.revature.lms.assessment.application.dto.AssessmentResponse.OptionView;
 import com.revature.lms.assessment.application.dto.AssessmentResponse.QuestionView;
+import com.revature.lms.assessment.application.dto.AssessmentResponse.TestCaseView;
 import com.revature.lms.assessment.application.dto.AssessmentSummaryResponse;
 import com.revature.lms.assessment.application.dto.CreateAssessmentRequest;
 import com.revature.lms.assessment.application.dto.OptionRequest;
 import com.revature.lms.assessment.application.dto.QuestionRequest;
+import com.revature.lms.assessment.application.dto.TestCaseRequest;
 import com.revature.lms.assessment.config.AssessmentConfig;
 import com.revature.lms.assessment.domain.entity.Assessment;
 import com.revature.lms.assessment.domain.entity.Question;
 import com.revature.lms.assessment.domain.entity.QuestionOption;
+import com.revature.lms.assessment.domain.entity.QuestionTestCase;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
@@ -20,7 +23,7 @@ import java.util.List;
 
 /**
  * Converts between entities (database shape) and DTOs (API shape). Keeping this in one class means
- * entities never leak out of the API, and the "hide correct answers" rule lives in one place.
+ * entities never leak out of the API, and the "hide correct answers / hidden test cases" rules live in one place.
  * It needs the clock only to work out acceptingAttempts (the due date may have passed).
  */
 @Component
@@ -50,15 +53,27 @@ public class AssessmentMapper {
         assessment.setDueAt(request.dueAt());
     }
 
-    /** Appends the questions in list order; addQuestion/addOption number the positions 1, 2, 3... */
+    /**
+     * Appends the questions in list order; addQuestion/addOption/addTestCase number the positions 1, 2, 3...
+     * Test case input/output are stored exactly as typed (spaces can matter to a program).
+     */
     public void addQuestions(Assessment assessment, List<QuestionRequest> questionRequests) {
         for (QuestionRequest questionRequest : questionRequests) {
             Question question = Question.builder()
                     .prompt(questionRequest.prompt().trim())
                     .questionType(questionRequest.type())
                     .points(questionRequest.points())
+                    .language(questionRequest.language())
+                    .starterCode(questionRequest.starterCode())
                     .build();
-            for (OptionRequest optionRequest : questionRequest.options()) {
+            for (TestCaseRequest testCase : questionRequest.testCasesOrEmpty()) {
+                question.addTestCase(QuestionTestCase.builder()
+                        .input(testCase.input())
+                        .expectedOutput(testCase.expectedOutput())
+                        .sample(testCase.sample())
+                        .build());
+            }
+            for (OptionRequest optionRequest : questionRequest.optionsOrEmpty()) {
                 question.addOption(QuestionOption.builder()
                         .optionText(optionRequest.text().trim())
                         .correct(optionRequest.correct())
@@ -72,7 +87,7 @@ public class AssessmentMapper {
      * Entity -> full response.
      *
      * @param showCorrectAnswers true for the course's trainer and admins; false for learners,
-     *                           which sets every option's "correct" to null
+     *                           which sets every option's "correct" to null and leaves out hidden test cases
      */
     public AssessmentResponse toResponse(Assessment assessment, boolean showCorrectAnswers) {
         return new AssessmentResponse(
@@ -115,18 +130,28 @@ public class AssessmentMapper {
     }
 
     private QuestionView toQuestionView(Question question, boolean showCorrectAnswers) {
-        return new QuestionView(
-                question.getId(),
-                question.getPrompt(),
-                question.getQuestionType(),
-                question.getPoints(),
-                question.getPosition(),
-                question.getOptions().stream()
-                        .map(option -> new OptionView(
-                                option.getId(),
-                                option.getOptionText(),
-                                option.getPosition(),
-                                showCorrectAnswers ? option.isCorrect() : null))
-                        .toList());
+        List<OptionView> options = question.getOptions().stream()
+                .map(option -> new OptionView(
+                        option.getId(),
+                        option.getOptionText(),
+                        option.getPosition(),
+                        showCorrectAnswers ? option.isCorrect() : null))
+                .toList();
+        if (!question.isCoding()) {
+            return new QuestionView(question.getId(), question.getPrompt(), question.getQuestionType(),
+                    question.getPoints(), question.getPosition(), options);
+        }
+        List<QuestionTestCase> tests = question.getTestCases();
+        List<TestCaseView> sampleTests = showCorrectAnswers ? null : tests.stream()
+                .filter(QuestionTestCase::isSample)
+                .map(test -> new TestCaseView(test.getInput(), test.getExpectedOutput(), null))
+                .toList();
+        Integer hiddenTestCount = showCorrectAnswers ? null : (int) tests.stream().filter(test -> !test.isSample()).count();
+        List<TestCaseView> allTests = !showCorrectAnswers ? null : tests.stream()
+                .map(test -> new TestCaseView(test.getInput(), test.getExpectedOutput(), test.isSample()))
+                .toList();
+        return new QuestionView(question.getId(), question.getPrompt(), question.getQuestionType(),
+                question.getPoints(), question.getPosition(), options, question.getLanguage(),
+                question.getStarterCode(), sampleTests, hiddenTestCount, allTests);
     }
 }

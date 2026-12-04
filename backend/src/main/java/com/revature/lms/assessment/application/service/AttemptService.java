@@ -2,6 +2,8 @@ package com.revature.lms.assessment.application.service;
 
 import com.revature.lms.assessment.application.dto.AttemptResultResponse;
 import com.revature.lms.assessment.application.dto.AttemptStartResponse;
+import com.revature.lms.assessment.application.dto.RunCodeRequest;
+import com.revature.lms.assessment.application.dto.RunSamplesResponse;
 import com.revature.lms.assessment.application.dto.SubmitAttemptRequest;
 import com.revature.lms.assessment.application.mapper.AssessmentMapper;
 import com.revature.lms.assessment.application.mapper.AttemptMapper;
@@ -38,6 +40,7 @@ import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -63,6 +66,7 @@ public class AttemptService {
     private final LearnerEnrollmentGateway enrollmentGateway;
     private final AssessmentMapper assessmentMapper;
     private final AttemptMapper attemptMapper;
+    private final CodingGrader codingGrader;
     private final Clock clock;
 
     public AttemptService(AttemptRepository attemptRepository,
@@ -71,6 +75,7 @@ public class AttemptService {
                           LearnerEnrollmentGateway enrollmentGateway,
                           AssessmentMapper assessmentMapper,
                           AttemptMapper attemptMapper,
+                          CodingGrader codingGrader,
                           @Qualifier(AssessmentConfig.CLOCK) Clock clock) {
         this.attemptRepository = attemptRepository;
         this.assessmentRepository = assessmentRepository;
@@ -78,6 +83,7 @@ public class AttemptService {
         this.enrollmentGateway = enrollmentGateway;
         this.assessmentMapper = assessmentMapper;
         this.attemptMapper = attemptMapper;
+        this.codingGrader = codingGrader;
         this.clock = clock;
     }
 
@@ -144,19 +150,8 @@ public class AttemptService {
      */
     @Transactional(noRollbackFor = AttemptExpiredException.class)
     public AttemptResultResponse submit(Long attemptId, SubmitAttemptRequest request, CurrentUser actor) {
-        AccessRules.requireLearner(actor);
-        Attempt attempt = requireAttempt(attemptId);
-        if (!attempt.getUserId().equals(actor.userId())) {
-            throw AssessmentAccessDeniedException.notAttemptOwner();
-        }
-        if (attempt.getStatus() != AttemptStatus.IN_PROGRESS) {
-            throw new AttemptNotInProgressException("This attempt is already " + attempt.getStatus() + ".");
-        }
+        Attempt attempt = requireOwnOpenAttempt(attemptId, actor);
         OffsetDateTime now = now();
-        if (isTimeUp(attempt, now)) {
-            attempt.setStatus(AttemptStatus.EXPIRED);
-            throw new AttemptExpiredException();
-        }
 
         Assessment assessment = attempt.getAssessment();
         List<AttemptAnswer> gradedAnswers = gradeAnswers(assessment, request.answers());
@@ -173,6 +168,25 @@ public class AttemptService {
         attempt.setStatus(AttemptStatus.SUBMITTED);
         attempt.setSubmittedAt(now);
         return attemptMapper.toResult(attempt);
+    }
+
+    // ================================================================== 2b. run samples (CODING)
+
+    /**
+     * Runs the learner's current code against the SAMPLE tests of one CODING question, while the attempt
+     * is open. Nothing is saved - it only helps the learner before they submit. Same checks as submit.
+     */
+    @Transactional(noRollbackFor = AttemptExpiredException.class)
+    public RunSamplesResponse runSamples(Long attemptId, Long questionId, RunCodeRequest request, CurrentUser actor) {
+        Attempt attempt = requireOwnOpenAttempt(attemptId, actor);
+        Question question = attempt.getAssessment().getQuestions().stream()
+                .filter(q -> q.getId().equals(questionId))
+                .findFirst()
+                .orElseThrow(() -> new InvalidAnswerException("Question " + questionId + " is not part of this assessment."));
+        if (!question.isCoding()) {
+            throw new InvalidAnswerException("Question " + questionId + " is not a coding question.");
+        }
+        return codingGrader.runSamples(question, request.code());
     }
 
     // ================================================================== 3-5. reading
@@ -215,6 +229,26 @@ public class AttemptService {
         return OffsetDateTime.now(clock);
     }
 
+    /**
+     * Learner only -> attempt exists -> it's theirs -> still IN_PROGRESS -> not past deadline + grace
+     * (if it is, it becomes EXPIRED and 409 - callers use noRollbackFor so EXPIRED is kept).
+     */
+    private Attempt requireOwnOpenAttempt(Long attemptId, CurrentUser actor) {
+        AccessRules.requireLearner(actor);
+        Attempt attempt = requireAttempt(attemptId);
+        if (!attempt.getUserId().equals(actor.userId())) {
+            throw AssessmentAccessDeniedException.notAttemptOwner();
+        }
+        if (attempt.getStatus() != AttemptStatus.IN_PROGRESS) {
+            throw new AttemptNotInProgressException("This attempt is already " + attempt.getStatus() + ".");
+        }
+        if (isTimeUp(attempt, now())) {
+            attempt.setStatus(AttemptStatus.EXPIRED);
+            throw new AttemptExpiredException();
+        }
+        return attempt;
+    }
+
     /** True when the attempt has a deadline and it passed more than SUBMIT_GRACE ago. */
     private static boolean isTimeUp(Attempt attempt, OffsetDateTime now) {
         return attempt.getDeadlineAt() != null && now.isAfter(attempt.getDeadlineAt().plus(SUBMIT_GRACE));
@@ -222,13 +256,16 @@ public class AttemptService {
 
     /**
      * Checks every answer and works out its points, WITHOUT changing anything yet.
-     * Each question must belong to this quiz, be answered once, and the option must belong to that question.
+     * Each question must belong to this quiz and be answered once. A choice answer needs an option of that
+     * question; a CODING answer needs code, which is run against ALL its test cases (CodingGrader).
+     * Answers are checked first and code is run last, so a bad answer never wastes a run.
      */
-    private static List<AttemptAnswer> gradeAnswers(Assessment assessment, List<SubmitAttemptRequest.Answer> answers) {
+    private List<AttemptAnswer> gradeAnswers(Assessment assessment, List<SubmitAttemptRequest.Answer> answers) {
         Map<Long, Question> questionsById = assessment.getQuestions().stream()
                 .collect(Collectors.toMap(Question::getId, Function.identity()));
         Set<Long> answeredQuestions = new HashSet<>();
         List<AttemptAnswer> graded = new ArrayList<>();
+        Map<Integer, CodeToGrade> codeAnswers = new LinkedHashMap<>();
 
         for (SubmitAttemptRequest.Answer answer : answers) {
             Question question = questionsById.get(answer.questionId());
@@ -237,6 +274,17 @@ public class AttemptService {
             }
             if (!answeredQuestions.add(question.getId())) {
                 throw new InvalidAnswerException("Question " + question.getId() + " was answered more than once.");
+            }
+            if (question.isCoding()) {
+                if (answer.selectedOptionId() != null || answer.code() == null || answer.code().isBlank()) {
+                    throw new InvalidAnswerException("Question " + question.getId() + " is a coding question: send code, not an option.");
+                }
+                codeAnswers.put(graded.size(), new CodeToGrade(question, answer.code()));
+                graded.add(null);   // filled in below, after every answer was checked
+                continue;
+            }
+            if (answer.code() != null || answer.selectedOptionId() == null) {
+                throw new InvalidAnswerException("Question " + question.getId() + " needs a selected option.");
             }
             QuestionOption chosen = question.getOptions().stream()
                     .filter(option -> option.getId().equals(answer.selectedOptionId()))
@@ -252,7 +300,21 @@ public class AttemptService {
                     .pointsAwarded(points)
                     .build());
         }
+        codeAnswers.forEach((index, toGrade) -> {
+            CodingGrader.GradedCode result = codingGrader.grade(toGrade.question(), toGrade.code());
+            graded.set(index, AttemptAnswer.builder()
+                    .questionId(toGrade.question().getId())
+                    .codeAnswer(toGrade.code())
+                    .testsPassed(result.testsPassed())
+                    .testsTotal(result.testsTotal())
+                    .correct(result.allPassed())
+                    .pointsAwarded(result.pointsAwarded())
+                    .build());
+        });
         return graded;
+    }
+
+    private record CodeToGrade(Question question, String code) {
     }
 
     /** Quiz exists, learner is enrolled, and the quiz is one learners may see (else 404, so drafts stay hidden). */

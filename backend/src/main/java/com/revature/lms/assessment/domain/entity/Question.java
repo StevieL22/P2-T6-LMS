@@ -1,5 +1,6 @@
 package com.revature.lms.assessment.domain.entity;
 
+import com.revature.lms.assessment.domain.enums.CodeLanguage;
 import com.revature.lms.assessment.domain.enums.QuestionType;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
@@ -66,10 +67,36 @@ public class Question extends TimestampedEntity {
     @Builder.Default
     private List<QuestionOption> options = new ArrayList<>();
 
+    /** CODING only (V5_3): the language the learner answers in. null for choice questions. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "language", length = 20)
+    private CodeLanguage language;
+
+    /** CODING only: code the learner's editor starts with. */
+    @Column(name = "starter_code", length = 20_000)
+    private String starterCode;
+
+    /** CODING only: the tests the answer is run against (samples first is NOT required - order is the trainer's). */
+    @OneToMany(mappedBy = "question", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("position ASC")
+    @Builder.Default
+    private List<QuestionTestCase> testCases = new ArrayList<>();
+
     /** Adds an answer choice at the end, links it back to this question, and numbers it. */
     public void addOption(QuestionOption option) {
         option.setQuestion(this);
         option.setPosition((long) options.size() + 1);
         options.add(option);
+    }
+
+    /** Adds a test case at the end, links it back to this question, and numbers it. */
+    public void addTestCase(QuestionTestCase testCase) {
+        testCase.setQuestion(this);
+        testCase.setPosition((long) testCases.size() + 1);
+        testCases.add(testCase);
+    }
+
+    public boolean isCoding() {
+        return questionType == QuestionType.CODING;
     }
 }

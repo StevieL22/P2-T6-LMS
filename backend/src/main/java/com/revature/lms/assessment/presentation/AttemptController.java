@@ -3,6 +3,8 @@ package com.revature.lms.assessment.presentation;
 import com.revature.lms.assessment.application.dto.AttemptResultResponse;
 import com.revature.lms.assessment.application.dto.AttemptStartResponse;
 import com.revature.lms.assessment.application.dto.PageResponse;
+import com.revature.lms.assessment.application.dto.RunCodeRequest;
+import com.revature.lms.assessment.application.dto.RunSamplesResponse;
 import com.revature.lms.assessment.application.dto.SubmitAttemptRequest;
 import com.revature.lms.assessment.application.service.AttemptService;
 import com.revature.lms.assessment.config.AssessmentSecurityConfig;
@@ -78,6 +80,19 @@ public class AttemptController {
             content = @Content(schema = @Schema(implementation = ApiError.class)))
     public AttemptResultResponse submit(@PathVariable Long attemptId, @Valid @RequestBody SubmitAttemptRequest request) {
         return attemptService.submit(attemptId, request, currentUserProvider.currentUser());
+    }
+
+    @PostMapping("/attempts/{attemptId}/questions/{questionId}/run")
+    @Operation(summary = "Run my code against the SAMPLE tests of a CODING question (before submitting; nothing is saved)")
+    @ApiResponse(responseCode = "400", description = "Not a coding question of this quiz, or the code is empty / too long",
+            content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "409", description = "Attempt already submitted, or the time limit passed",
+            content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "503", description = "Running code is disabled on this server, or the runner is busy",
+            content = @Content(schema = @Schema(implementation = ApiError.class)))
+    public RunSamplesResponse runSamples(@PathVariable Long attemptId, @PathVariable Long questionId,
+                                         @Valid @RequestBody RunCodeRequest request) {
+        return attemptService.runSamples(attemptId, questionId, request, currentUserProvider.currentUser());
     }
 
     @GetMapping("/assessments/{assessmentId}/attempts/me")

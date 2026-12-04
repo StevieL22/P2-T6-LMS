@@ -2,6 +2,7 @@ package com.revature.lms.assessment.application.dto;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.revature.lms.assessment.domain.enums.AssessmentStatus;
+import com.revature.lms.assessment.domain.enums.CodeLanguage;
 import com.revature.lms.assessment.domain.enums.QuestionType;
 
 import java.time.OffsetDateTime;
@@ -30,8 +31,29 @@ public record AssessmentResponse(
         List<QuestionView> questions
 ) {
 
+    /**
+     * CODING fields are left out of the JSON for choice questions. For CODING questions:
+     * learners get language, starterCode, sampleTests and hiddenTestCount (how many, never which);
+     * the course's trainer gets testCases instead (all of them, each marked sample or hidden).
+     */
     public record QuestionView(Long id, String prompt, QuestionType type, Long points, Long position,
-                               List<OptionView> options) {
+                               List<OptionView> options,
+                               @JsonInclude(JsonInclude.Include.NON_NULL) CodeLanguage language,
+                               @JsonInclude(JsonInclude.Include.NON_NULL) String starterCode,
+                               @JsonInclude(JsonInclude.Include.NON_NULL) List<TestCaseView> sampleTests,
+                               @JsonInclude(JsonInclude.Include.NON_NULL) Integer hiddenTestCount,
+                               @JsonInclude(JsonInclude.Include.NON_NULL) List<TestCaseView> testCases) {
+
+        /** A choice question. */
+        public QuestionView(Long id, String prompt, QuestionType type, Long points, Long position,
+                            List<OptionView> options) {
+            this(id, prompt, type, points, position, options, null, null, null, null, null);
+        }
+    }
+
+    /** One test case. sample is only filled in for the trainer (learners only ever get samples). */
+    public record TestCaseView(String input, String expectedOutput,
+                               @JsonInclude(JsonInclude.Include.NON_NULL) Boolean sample) {
     }
 
     /**

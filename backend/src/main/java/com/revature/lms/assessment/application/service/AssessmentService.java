@@ -5,6 +5,7 @@ import com.revature.lms.assessment.application.dto.AssessmentSummaryResponse;
 import com.revature.lms.assessment.application.dto.CreateAssessmentRequest;
 import com.revature.lms.assessment.application.dto.OptionRequest;
 import com.revature.lms.assessment.application.dto.QuestionRequest;
+import com.revature.lms.assessment.application.dto.TestCaseRequest;
 import com.revature.lms.assessment.application.dto.UpdateSettingsRequest;
 import com.revature.lms.assessment.application.mapper.AssessmentMapper;
 import com.revature.lms.assessment.application.service.CourseGateway.CourseSummary;
@@ -48,17 +49,20 @@ public class AssessmentService {
     private final CourseGateway courseGateway;
     private final LearnerEnrollmentGateway enrollmentGateway;
     private final AssessmentMapper mapper;
+    private final CodingSettings codingSettings;
     private final Clock clock;
 
     public AssessmentService(AssessmentRepository assessmentRepository,
                              CourseGateway courseGateway,
                              LearnerEnrollmentGateway enrollmentGateway,
                              AssessmentMapper mapper,
+                             CodingSettings codingSettings,
                              @Qualifier(AssessmentConfig.CLOCK) Clock clock) {
         this.assessmentRepository = assessmentRepository;
         this.courseGateway = courseGateway;
         this.enrollmentGateway = enrollmentGateway;
         this.mapper = mapper;
+        this.codingSettings = codingSettings;
         this.clock = clock;
     }
 
@@ -284,18 +288,58 @@ public class AssessmentService {
      * Rules the DTO annotations can't express. Question numbers in messages start at 1,
      * so the trainer knows exactly which question to fix.
      */
-    private static void validateQuestions(List<QuestionRequest> questions) {
+    private void validateQuestions(List<QuestionRequest> questions) {
         for (int i = 0; i < questions.size(); i++) {
             QuestionRequest question = questions.get(i);
             String label = "Question " + (i + 1);
+            if (question.type() == QuestionType.CODING) {
+                validateCodingQuestion(question, label);
+            } else {
+                validateChoiceQuestion(question, label);
+            }
+        }
+    }
 
-            long correctCount = question.options().stream().filter(OptionRequest::correct).count();
-            if (correctCount != 1) {
-                throw new InvalidQuestionException(label + " must have exactly one correct option (found " + correctCount + ").");
-            }
-            if (question.type() == QuestionType.TRUE_FALSE && question.options().size() != 2) {
-                throw new InvalidQuestionException(label + " is TRUE_FALSE and must have exactly 2 options.");
-            }
+    /** Choice questions: 2-6 options (exactly 2 for TRUE_FALSE), exactly one correct, no coding fields. */
+    private static void validateChoiceQuestion(QuestionRequest question, String label) {
+        List<OptionRequest> options = question.optionsOrEmpty();
+        if (!question.testCasesOrEmpty().isEmpty() || question.language() != null || question.starterCode() != null) {
+            throw new InvalidQuestionException(label + " is not a CODING question, so it can't have test cases, "
+                    + "a language or starter code.");
+        }
+        if (options.size() < 2 || options.size() > 6) {
+            throw new InvalidQuestionException(label + " must have 2 to 6 options (found " + options.size() + ").");
+        }
+        long correctCount = options.stream().filter(OptionRequest::correct).count();
+        if (correctCount != 1) {
+            throw new InvalidQuestionException(label + " must have exactly one correct option (found " + correctCount + ").");
+        }
+        if (question.type() == QuestionType.TRUE_FALSE && options.size() != 2) {
+            throw new InvalidQuestionException(label + " is TRUE_FALSE and must have exactly 2 options.");
+        }
+    }
+
+    /**
+     * CODING questions: only when coding is enabled on this server; no options; a language;
+     * 1-20 test cases with at least one sample (so learners know the expected input/output format).
+     */
+    private void validateCodingQuestion(QuestionRequest question, String label) {
+        if (!codingSettings.isEnabled()) {
+            throw new InvalidQuestionException(label + " is a CODING question, but coding questions are not enabled "
+                    + "on this server.");
+        }
+        if (!question.optionsOrEmpty().isEmpty()) {
+            throw new InvalidQuestionException(label + " is a CODING question and can't have options.");
+        }
+        if (question.language() == null) {
+            throw new InvalidQuestionException(label + " is a CODING question and needs a language.");
+        }
+        List<TestCaseRequest> testCases = question.testCasesOrEmpty();
+        if (testCases.isEmpty()) {
+            throw new InvalidQuestionException(label + " needs at least one test case.");
+        }
+        if (testCases.stream().noneMatch(TestCaseRequest::sample)) {
+            throw new InvalidQuestionException(label + " needs at least one sample test case that learners can see.");
         }
     }
 }

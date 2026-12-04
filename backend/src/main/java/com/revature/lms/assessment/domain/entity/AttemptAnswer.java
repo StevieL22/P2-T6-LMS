@@ -16,7 +16,8 @@ import lombok.Setter;
 import lombok.experimental.SuperBuilder;
 
 /**
- * The option a learner picked for one question in one attempt (table monolith.attempt_answer).
+ * The learner's answer to one question in one attempt (table monolith.attempt_answer):
+ * the option they picked (choice questions) OR the code they wrote (CODING questions, V5_3) - never both.
  * The grading result (correct, pointsAwarded) is saved with it, so old results never need
  * to be re-calculated. Question and option are plain ids; the database's composite foreign key
  * (question_id, selected_option_id) guarantees the option really belongs to that question.
@@ -43,8 +44,20 @@ public class AttemptAnswer extends TimestampedEntity {
     @Column(name = "question_id", nullable = false)
     private Long questionId;
 
-    @Column(name = "selected_option_id", nullable = false)
+    /** Choice questions only; null for a CODING answer. */
+    @Column(name = "selected_option_id")
     private Long selectedOptionId;
+
+    /** CODING questions only: the learner's program, kept so the result can show it again. */
+    @Column(name = "code_answer", length = 20_000)
+    private String codeAnswer;
+
+    /** CODING only: how many of ALL the test cases (hidden ones included) the program passed. */
+    @Column(name = "tests_passed")
+    private Long testsPassed;
+
+    @Column(name = "tests_total")
+    private Long testsTotal;
 
     @Column(name = "is_correct", nullable = false)
     private boolean correct;

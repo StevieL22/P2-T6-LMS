@@ -199,3 +199,31 @@ Seed data (dev only): 10 assessments, 50 questions, 30 attempts.
 6. Frontend pages + Jest tests.
 7. Cypress E2E, Postman collection, FR-ID table with acceptance criteria, PlantUML sequence
    diagram "learner submits an attempt".
+
+## 11. CODING questions (added Dec 4, migration `V5_3__coding_questions.sql`)
+
+- Trainer: question type `CODING` with language (Java), optional starter code, and 1-20 test cases
+  (stdin input -> expected stdout). Each test case is **sample** (shown to learners) or **hidden**
+  (never sent to learners - like correct options). At least one sample is required.
+- Learner: writes code, can **Run samples** (`POST /attempts/{attemptId}/questions/{questionId}/run`,
+  nothing saved) while the attempt is open. On submit the server runs **all** test cases:
+  points = question points * passed / total, rounded down; "Correct" only if every test passed.
+  Results show the learner's own code and "passed X of Y" - never hidden inputs/outputs.
+- Output comparison ignores line endings, trailing spaces and trailing blank lines only.
+- Runner (`assessment/coding/ProcessJavaCodeRunner`): compile once with `javac`, then one **separate
+  `java` process per test case**, started directly (no shell); environment cleared (no
+  `POSTGRES_PASSWORD`, `JWT_SECRET_BASE64`, ...); ~5 s timeout per run (process killed); `-Xmx128m`;
+  64 KB output limit; at most 2 runs at once (else 503 `CODE_RUNNER_BUSY`); temp folder deleted after.
+- Switched on **only** in the dev profile: `assessment.coding.enabled=true` comes from
+  `resources/assessment/coding-dev.properties`, loaded by `AssessmentCodingDevConfig` (`@Profile("dev")`).
+  Everywhere else creating/running coding questions is refused (400 `INVALID_QUESTION` / 503 `CODING_DISABLED`).
+
+## 12. Known limitations
+
+- **Code runs without a container sandbox.** Learner code runs as the server's OS user in a separate
+  JVM with a timeout, heap limit, output limit and an empty environment, but it can still read files
+  the server user can read and open network connections. That is why coding is enabled only in the
+  dev profile. Before any shared/production use, replace `ProcessJavaCodeRunner` with a real sandbox
+  (e.g. a locked-down container per run) behind the same `CodeRunner` interface.
+- Code is run inside the submit request (and its database transaction); a quiz with many coding
+  questions makes submit take several seconds.

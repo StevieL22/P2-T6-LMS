@@ -5,7 +5,7 @@ import com.revature.lms.assessment.application.dto.AttemptResultResponse.AnswerR
 import com.revature.lms.assessment.domain.entity.Attempt;
 import org.springframework.stereotype.Component;
 
-/** Attempt entity -> API response. */
+/** Attempt entity -> API response (a CODING answer includes the learner's own code and tests passed). */
 @Component
 public class AttemptMapper {
 
@@ -26,7 +26,8 @@ public class AttemptMapper {
                 attempt.getPassed(),
                 attempt.getAnswers().stream()
                         .map(answer -> new AnswerResult(answer.getQuestionId(), answer.getSelectedOptionId(),
-                                answer.isCorrect(), answer.getPointsAwarded()))
+                                answer.isCorrect(), answer.getPointsAwarded(), answer.getCodeAnswer(),
+                                answer.getTestsPassed(), answer.getTestsTotal()))
                         .toList());
     }
 }

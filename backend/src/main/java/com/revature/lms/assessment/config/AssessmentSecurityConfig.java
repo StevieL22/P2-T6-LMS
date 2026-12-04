@@ -73,6 +73,7 @@ public class AssessmentSecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/assessments/*/attempts").hasRole(LEARNER)
                         .requestMatchers(HttpMethod.GET, "/api/v1/assessments/*/attempts/me").hasRole(LEARNER)
                         .requestMatchers(HttpMethod.POST, "/api/v1/attempts/*/submit").hasRole(LEARNER)
+                        .requestMatchers(HttpMethod.POST, "/api/v1/attempts/*/questions/*/run").hasRole(LEARNER)
                         // managing quizzes: trainers and admins (the service then checks it is THEIR course)
                         .requestMatchers(HttpMethod.POST, "/api/v1/courses/*/assessments").hasAnyRole(MANAGERS)
                         .requestMatchers(HttpMethod.PUT, "/api/v1/assessments/*").hasAnyRole(MANAGERS)
