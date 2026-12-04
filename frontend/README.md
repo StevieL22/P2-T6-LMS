@@ -1,20 +1,46 @@
-This is a [Next.js](https://nextjs.org) project.
+# Team 6 LMS frontend
 
-## Getting Started
-
-Run the development server from the `frontend` directory:
+The frontend uses the Next.js App Router in `src/app`. Run commands from this
+directory:
 
 ```bash
-npm install
 npm run dev
+npm run build
+npx tsc --noEmit
+npm run lint
+npm test
 ```
 
-Open [http://localhost:3000](http://localhost:3000) to view the application. Edit `app/page.tsx` to change the home page.
+Set `NEXT_PUBLIC_API_URL` to the backend origin in `.env.local`; the default is
+`http://localhost:8080`. `NEXT_PUBLIC_USE_MOCKS` defaults to `false`. The M6
+notification and reporting test fixtures are only used when mock mode is
+explicitly enabled; authentication and courses always use the backend.
 
-## Testing
+## Routes and roles
 
-Run unit tests with `npm test` and coverage with `npm run test:coverage`. Cypress end-to-end tests can be run with `npx cypress run` after starting the development server.
+- `/auth` — login and registration. Public registration is assigned the
+  `LEARNER` role by the backend.
+- `/admin` and `/admin/reports` — administrator dashboard and M6 reports.
+- `/trainer` and `/trainer/courses` — trainer dashboard and M2 course
+  management.
+- `/learner` — learner dashboard.
+- `/courses` — course browsing for authenticated users.
+- `/notifications` and `/profile` — authenticated account functionality.
 
-## Learn More
+The shared authenticated navigation only displays links applicable to the
+current role. The bearer token is kept in tab-scoped session storage, restored
+and verified through `/api/v1/users/me` after refresh, and removed on logout or
+a `401` response.
 
-See the [Next.js Documentation](https://nextjs.org/docs) for details about the framework.
+## Local test accounts and pending integrations
+
+No seeded demo credentials are defined in this repository. Use a valid account
+already provisioned in the backend, or register an account; registration
+creates a learner. Trainer/admin journeys require backend-provisioned accounts
+with those roles.
+
+The backend currently exposes course list/create/update endpoints but no course
+enrollment endpoint or category-list endpoint. The course browser therefore
+allows selection but does not submit enrollment, and the trainer form accepts
+a category ID directly. These are pending backend integrations; the frontend
+does not simulate successful enrollment or category lookup.

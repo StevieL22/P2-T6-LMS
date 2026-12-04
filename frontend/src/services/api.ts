@@ -1,5 +1,7 @@
 import axios from "axios";
 
+const UNAUTHORIZED_EVENT = "lms:unauthorized";
+
 const api = axios.create({
     baseURL: process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080",
     headers: {
@@ -21,5 +23,20 @@ api.interceptors.request.use((config) => {
 
     return config;
 });
+
+api.interceptors.response.use(
+    (response) => response,
+    (error: unknown) => {
+        if (
+            axios.isAxiosError(error) &&
+            error.response?.status === 401 &&
+            typeof window !== "undefined"
+        ) {
+            window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+        }
+
+        return Promise.reject(error);
+    },
+);
 
 export default api;

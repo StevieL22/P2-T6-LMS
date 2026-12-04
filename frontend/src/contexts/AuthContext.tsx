@@ -4,28 +4,28 @@ import {
     createContext,
     useCallback,
     useContext,
+    useEffect,
     useMemo,
     useState,
 } from "react";
-
 import type React from "react";
 
+import { getCurrentUser } from "@/services/auth-service";
 import { setApiAccessToken } from "@/services/api";
 import type {
     AuthenticationResponse,
-    RoleName,
     UserProfileResponse,
 } from "@/types/auth";
-import { getCurrentUser } from "@/services/auth-service";
+
+const ACCESS_TOKEN_KEY = "lms.accessToken";
+const UNAUTHORIZED_EVENT = "lms:unauthorized";
 
 interface AuthContextValue {
     user: UserProfileResponse | null;
     accessToken: string | null;
     isAuthenticated: boolean;
-    isDemo: boolean;
     isLoading: boolean;
     login: (response: AuthenticationResponse) => Promise<void>;
-    demoLogin: (role: RoleName) => void;
     logout: () => void;
     updateUser: (profile: UserProfileResponse) => void;
 }
@@ -39,87 +39,106 @@ export function AuthProvider({
 }) {
     const [user, setUser] = useState<UserProfileResponse | null>(null);
     const [accessToken, setAccessToken] = useState<string | null>(null);
-    const [isDemo, setIsDemo] = useState(false);
-    const [isLoading, setIsLoading] = useState(false);
+    const [isLoading, setIsLoading] = useState(true);
 
-    const login = useCallback(async (response: AuthenticationResponse) => {
-        setIsLoading(true);
-        setIsDemo(false);
-
-        setAccessToken(response.accessToken);
-        setApiAccessToken(response.accessToken);
-
-        try {
-            const profile = await getCurrentUser();
-            setUser(profile);
-        } catch (error) {
-            setUser(null);
-            setAccessToken(null);
-            setApiAccessToken(null);
-            throw error;
-        } finally {
-            setIsLoading(false);
-        }
+    const clearSession = useCallback(() => {
+        window.sessionStorage.removeItem(ACCESS_TOKEN_KEY);
+        setApiAccessToken(null);
+        setAccessToken(null);
+        setUser(null);
+        setIsLoading(false);
     }, []);
 
-    const demoLogin = useCallback((role: RoleName) => {
-        const now = new Date().toISOString();
+    useEffect(() => {
+        let active = true;
+        const token = window.sessionStorage.getItem(ACCESS_TOKEN_KEY);
 
-        const demoUser: UserProfileResponse = {
-            userId: -1,
-            email: `demo.${role.toLowerCase()}@team6lms.local`,
-            firstName: "Demo",
-            lastName:
-                role.charAt(0) + role.slice(1).toLowerCase(),
-            phone: null,
-            active: true,
-            role,
-            createdAt: now,
-            updatedAt: now,
+        const handleUnauthorized = () => {
+            if (active) clearSession();
         };
 
-        setApiAccessToken(null);
-        setAccessToken(null);
-        setUser(demoUser);
-        setIsDemo(true);
-        setIsLoading(false);
-    }, []);
+        window.addEventListener(UNAUTHORIZED_EVENT, handleUnauthorized);
 
-    const updateUser = useCallback(
-        (profile: UserProfileResponse) => {
-            setUser(profile);
-    }, []);
+        if (!token) {
+            Promise.resolve().then(() => {
+                if (active) setIsLoading(false);
+            });
+            return () => {
+                active = false;
+                window.removeEventListener(
+                    UNAUTHORIZED_EVENT,
+                    handleUnauthorized,
+                );
+            };
+        }
+
+        setApiAccessToken(token);
+
+        void getCurrentUser()
+            .then((profile) => {
+                if (active) {
+                    setAccessToken(token);
+                    setUser(profile);
+                }
+            })
+            .catch(() => {
+                if (active) clearSession();
+            })
+            .finally(() => {
+                if (active) setIsLoading(false);
+            });
+
+        return () => {
+            active = false;
+            window.removeEventListener(
+                UNAUTHORIZED_EVENT,
+                handleUnauthorized,
+            );
+        };
+    }, [clearSession]);
+
+    const login = useCallback(
+        async (response: AuthenticationResponse) => {
+            setIsLoading(true);
+            window.sessionStorage.setItem(
+                ACCESS_TOKEN_KEY,
+                response.accessToken,
+            );
+            setAccessToken(response.accessToken);
+            setApiAccessToken(response.accessToken);
+
+            try {
+                const profile = await getCurrentUser();
+                setUser(profile);
+            } catch (error) {
+                clearSession();
+                throw error;
+            } finally {
+                setIsLoading(false);
+            }
+        },
+        [clearSession],
+    );
 
     const logout = useCallback(() => {
-        setUser(null);
-        setAccessToken(null);
-        setApiAccessToken(null);
-        setIsDemo(false);
-        setIsLoading(false);
+        clearSession();
+    }, [clearSession]);
+
+    const updateUser = useCallback((profile: UserProfileResponse) => {
+        setUser(profile);
     }, []);
 
     const value = useMemo(
         () => ({
             user,
             accessToken,
-            isAuthenticated: Boolean(user && (accessToken || isDemo)),
-            isDemo,
+            isAuthenticated: Boolean(user && accessToken),
             isLoading,
             login,
-            demoLogin,
             logout,
             updateUser,
         }),
-        [
-            user,
-            accessToken,
-            isDemo,
-            isLoading,
-            login,
-            demoLogin,
-            logout,
-            updateUser,
-        ],
+        [user, accessToken, isLoading, login, logout, updateUser],
     );
 
     return (

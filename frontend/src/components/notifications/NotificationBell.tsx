@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import NotificationItem from "@/components/notifications/NotificationItem";
 import { useNotifications } from "@/contexts/NotificationsContext";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { getTopNotifications } from "@/services/notification-service";
 import type { Notification } from "@/types/notification";
 
@@ -12,10 +13,11 @@ const DROPDOWN_SIZE = 5;
 
 /** Bell with most urgent first */
 export default function NotificationBell() {
-    const { unreadCount, highUnreadCount, markAsRead } = useNotifications();
+    const { unreadCount, highUnreadCount, markAsRead, error: unreadError } = useNotifications();
     const [open, setOpen] = useState(false);
     const [items, setItems] = useState<Notification[]>([]);
     const [loading, setLoading] = useState(false);
+    const [error, setError] = useState<string | null>(null);
     const containerRef = useRef<HTMLDivElement>(null);
 
     // Reload top list when opened
@@ -26,8 +28,9 @@ export default function NotificationBell() {
             .then((top) => {
                 if (!cancelled) setItems(top);
             })
-            .catch(() => {
-                if (!cancelled) setItems([]);
+            .catch((requestError: unknown) => {
+                if (cancelled) return;
+                setError(getApiErrorMessage(requestError, "Unable to load notifications."));
             })
             .finally(() => {
                 if (!cancelled) setLoading(false);
@@ -55,7 +58,10 @@ export default function NotificationBell() {
     }, [open]);
 
     function toggle() {
-        if (!open) setLoading(true);
+        if (!open) {
+            setLoading(true);
+            setError(null);
+        }
         setOpen(!open);
     }
 
@@ -67,10 +73,11 @@ export default function NotificationBell() {
         );
         try {
             await markAsRead(item);
-        } catch {
+        } catch (requestError) {
             setItems((current) =>
                 current.map((n) => (n.notificationId === notificationId ? { ...n, isRead: false } : n)),
             );
+            setError(getApiErrorMessage(requestError, "Could not mark that notification as read."));
         }
     }
 
@@ -101,6 +108,11 @@ export default function NotificationBell() {
             {open && (
                 <div className="absolute right-0 z-10 mt-2 w-80 overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg">
                     <p className="border-b border-gray-200 px-4 py-2 text-sm font-semibold text-gray-900">Notifications</p>
+                    {(error || unreadError) && (
+                        <p role="alert" className="px-4 py-2 text-sm text-red-700">
+                            {error ?? unreadError}
+                        </p>
+                    )}
                     {loading ? (
                         <p className="px-4 py-6 text-center text-sm text-gray-500">Loading...</p>
                     ) : items.length === 0 ? (

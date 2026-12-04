@@ -19,7 +19,7 @@ interface ProfileForm {
 }
 
 export default function ProfilePage() {
-    const { user, updateUser, isDemo } = useAuth();
+    const { user, updateUser } = useAuth();
 
     const [profile, setProfile] =
         useState<UserProfileResponse | null>(null);
@@ -40,17 +40,6 @@ export default function ProfilePage() {
 
         async function loadProfile() {
             if (!user) {
-                setLoading(false);
-                return;
-            }
-
-            if (isDemo) {
-                setProfile(user);
-                setForm({
-                    firstName: user.firstName,
-                    lastName: user.lastName,
-                    phone: user.phone ?? "",
-                });
                 setLoading(false);
                 return;
             }
@@ -85,7 +74,7 @@ export default function ProfilePage() {
         return () => {
             active = false;
         };
-    }, [user, isDemo]);
+    }, [user]);
 
     function handleChange(
         event: React.ChangeEvent<HTMLInputElement>,
@@ -113,13 +102,6 @@ export default function ProfilePage() {
 
         if (form.phone.trim().length > 15) {
             setError("Phone number cannot exceed 15 characters.");
-            return;
-        }
-
-        if (isDemo) {
-            setError(
-                "Profile updates are unavailable for demo accounts.",
-            );
             return;
         }
 
@@ -207,13 +189,6 @@ export default function ProfilePage() {
                     </Link>
                 </header>
 
-                {isDemo && (
-                    <div className={styles.info} role="status">
-                        You are using a demo account. Profile changes
-                        cannot be saved.
-                    </div>
-                )}
-
                 <section className={styles.card}>
                     <div className={styles.cardHeader}>
                         <div>
@@ -257,7 +232,7 @@ export default function ProfilePage() {
                                 onChange={handleChange}
                                 maxLength={40}
                                 required
-                                disabled={saving || isDemo}
+                                disabled={saving}
                             />
                         </div>
 
@@ -273,7 +248,7 @@ export default function ProfilePage() {
                                 onChange={handleChange}
                                 maxLength={40}
                                 required
-                                disabled={saving || isDemo}
+                                disabled={saving}
                             />
                         </div>
 
@@ -304,7 +279,7 @@ export default function ProfilePage() {
                                 value={form.phone}
                                 onChange={handleChange}
                                 maxLength={15}
-                                disabled={saving || isDemo}
+                                disabled={saving}
                                 placeholder="Enter your phone number"
                             />
                         </div>
@@ -338,7 +313,7 @@ export default function ProfilePage() {
                         <div className={styles.actions}>
                             <button
                                 type="submit"
-                                disabled={saving || isDemo}
+                                disabled={saving}
                             >
                                 {saving
                                     ? "Saving Changes..."

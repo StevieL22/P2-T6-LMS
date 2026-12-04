@@ -1,6 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { getDashboardPath } from "@/lib/auth";
+import { useAuth } from "@/contexts/AuthContext";
 import LoginForm from "@/components/auth/LoginForm";
 import RegisterForm from "@/components/auth/RegisterForm";
 
@@ -8,6 +12,22 @@ type AuthMode = "login" | "register";
 
 export default function AuthPage() {
   const [mode, setMode] = useState<AuthMode>("login");
+  const { user, isAuthenticated, isLoading } = useAuth();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (!isLoading && isAuthenticated && user) {
+      router.replace(getDashboardPath(user.role));
+    }
+  }, [isAuthenticated, isLoading, router, user]);
+
+  if (isLoading) {
+    return <main className="auth-loading" role="status">Restoring your session...</main>;
+  }
+
+  if (isAuthenticated && user) {
+    return <main className="auth-loading" role="status">Opening your dashboard...</main>;
+  }
 
   return (
     <main className="auth-page">

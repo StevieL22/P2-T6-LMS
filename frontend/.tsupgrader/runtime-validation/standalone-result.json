@@ -1,0 +1,169 @@
+{
+  "planHash": "0dc71b59e99272ac9f9ab24ef2955b66e70421476906d7a28be9f093a42d9098",
+  "phase": "standalone",
+  "recordedAtUtc": "2026-12-04T22:47:21.9982774Z",
+  "retryCount": 0,
+  "resetBaseline": false,
+  "complete": true,
+  "result": {
+    "setupSucceeded": true,
+    "setupDurationMs": 0,
+    "setupFailureOutput": null,
+    "assertions": [
+      {
+        "name": "typescript-no-emit",
+        "kind": "process",
+        "verificationMethod": "exit-code",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "",
+        "durationMs": 18220
+      },
+      {
+        "name": "production-build",
+        "kind": "process",
+        "verificationMethod": "exit-code",
+        "passed": false,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 1,
+        "outputSample": "\r\n\u003E frontend@0.1.0 build\r\n\u003E next build\r\n\r\n\u25B2 Next.js 16.4.6 (Turbopack)\r\n- Environments: .env.local\r\n\u2713 Running next.config.ts took 65ms\r\n\r\n\u003E Build error occurred\r\nError: EPERM: operation not permitted, unlink \u0027C:\\Users\\34dan\\OneDrive\\Documents\\GitHub\\P2-T6-LMS\\frontend\\.next\\server\\app\\(auth)\u0027\r\n    at ignore-listed frames {\r\n  errno: -4048,\r\n  code: \u0027EPERM\u0027,\r\n  syscall: \u0027unlink\u0027,\r\n  path: \u0027C:\\\\Users\\\\34dan\\\\OneDrive\\\\Documents\\\\GitHub\\\\P2-T6-LMS\\\\frontend\\\\.next\\\\server\\\\app\\\\(auth)\u0027\r\n}\r\n",
+        "durationMs": 6144
+      },
+      {
+        "name": "lint",
+        "kind": "process",
+        "verificationMethod": "exit-code",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "\r\n\u003E frontend@0.1.0 lint\r\n\u003E eslint .\r\n\r\n",
+        "durationMs": 6092
+      },
+      {
+        "name": "tests-pass",
+        "kind": "process",
+        "verificationMethod": "test-results",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": 0,
+        "outputSample": "\r\n\u003E frontend@0.1.0 test\r\n\u003E jest\r\n\r\nPASS src/tests/setup.test.tsx\r\nPASS src/tests/auth/AuthContext.test.tsx\r\nPASS src/tests/notifications/notification-service.test.ts\r\nPASS src/tests/reports/Reports.test.tsx (8.111 s)\r\nPASS src/tests/notifications/Notifications.test.tsx (8.683 s)\r\n\r\nTest Suites: 5 passed, 5 total\r\nTests:       64 passed, 64 total\r\nSnapshots:   0 total\r\nTime:        11.801 s\r\nRan all test suites.\r\n",
+        "durationMs": 13214,
+        "testResults": {
+          "testFramework": "jest",
+          "runnerDetectedFrom": "package_json",
+          "testsTotal": 64,
+          "testsPassed": 64,
+          "testsFailed": 0,
+          "testsSkipped": 0,
+          "parseFailed": false
+        }
+      },
+      {
+        "name": "home-route-responds",
+        "kind": "http-probe",
+        "verificationMethod": "http-status",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": null,
+        "outputSample": "HTTP 200\n\u003C!DOCTYPE html\u003E\u003Chtml lang=\u0022en\u0022\u003E\u003Chead\u003E\u003Cmeta charSet=\u0022utf-8\u0022/\u003E\u003Cmeta name=\u0022viewport\u0022 content=\u0022width=device-width, initial-scale=1\u0022/\u003E\u003Clink rel=\u0022stylesheet\u0022 href=\u0022/_next/static/css/app/layout.css?v=1796424441662\u0022 data-precedence=\u0022next_static/css/app/layout.css\u0022/\u003E\u003Clink rel=\u0022preload\u0022 as=\u0022script\u0022 fetchPriority=\u0022low\u0022 href=\u0022/_next/static/chunks/webpack.js?v=1796424441662\u0022/\u003E\u003Cscript src=\u0022/_next/static/chunks/main-app.js?v=1796424441662\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/app-pages-internals.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/app/error.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/app/layout.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/app/not-found.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/app/(auth)/auth/page.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Ctitle\u003ETeam 6 LMS\u003C/title\u003E\u003Cmeta name=\u0022description\u0022 content=\u0022Learning Management System\u0022/\u003E\u003Cscript src=\u0022/_next/static/chunks/polyfills.js\u0022 noModule=\u0022\u0022\u003E\u003C/script\u003E\u003C/head\u003E\u003Cbody\u003E\u003Cdiv hidden=\u0022\u0022\u003E\u003C!--$--\u003E\u003C!--/$--\u003E\u003C/div\u003E\u003C!--\u0026--\u003E\u003C!--\u0026--\u003E\u003C!--\u0026--\u003E\u003Cmain class=\u0022auth-loading\u0022 role=\u0022status\u0022\u003ERestoring your session...\u003C/main\u003E\u003C!--$--\u003E\u003C!--/$--\u003E\u003C!--/\u0026--\u003E\u003C!--/\u0026--\u003E\u003C!--/\u0026--\u003E\u003Cscript id=\u0022_R_\u0022\u003Eself.__next_r=\u0022dClFOZgfhZNLkn1JZChbH\u0022;if(document.cookie.indexOf(\u0027next-instant-navigation-testing=\u0027)\u003E-1){self.__next_instant_test=fetch(location.pathname\u002B\u0027?_rsc=xhdorIanPcIpYSsE\u0027,{credentials:\u0027same-origin\u0027,headers:{\u0027rsc\u0027:\u00271\u0027,\u0027next-router-prefetch\u0027:\u00271\u0027,\u0027next-router-segment-prefetch\u0027:\u0027/_full\u0027}})}\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/webpack.js?v=1796424441662\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript\u003E(self.__next_f=self.__next_f||[]).push([0])\u003C/script\u003E\u003Cscript\u003Eself.__next_f.push([1,\u00227:\\\u0022(app-pages-browser)/./node_modules/next/dist/next-devtools/userspace/app/segment-explorer-node.js\\\u0022\\n8:\\\u0022app-pages-internals\\\u0022\\n9:\\\u0022static/chunks/app-pages-internals.js\\\u0022\\na:I[\\\u0022$7\\\u0022,[\\\u0022$8\\\u0022,\\\u0022$9\\\u0022],\\\u0022SegmentViewNode\\\u0022]\\nc:\\\u0022$Sreact.fragment\\\u0022\\n1b:\\\u0022(app-pages-browser)/./src/contexts/AuthContext.tsx\\\u0022\\n1c:\\\u0022static/chunks/app/layout.js\\\u0022\\n1d:I[\\\u0022$1b\\\u0022,[\\\u0022app/layout\\\u0022,\\\u0022$1c\\\u0022],\\\u0022AuthProvider\\\u0022]\\n1f:\\\u0022(app-pages-browser)/./node_modules/next/dist/client/components/layout-router.js\\\u0022\\n20:I[\\\u0022$1f\\\u0022,[\\\u0022$8\\\u0022,\\\u0022$9\\\u0022],\\\u0022\\\u0022]\\n21:\\\u0022(app-pages-browser)/./src/app/error.tsx\\\u0022\\n22:\\\u0022static/chunks/app/error.js\\\u0022\\n23:I[\\\u0022$21\\\u0022,[\\\u0022app/error\\\u0022,\\\u0022$22\\\u0022],\\\u0022default\\\u0022]\\n26:\\\u0022(app-pages-browser)/./node_modules/next/dist/client/components/render-from-template-context.js\\\u0022\\n27:I[\\\u0022$26\\\u0022,[\\\u0022$8\\\u0022,\\\u0022$9\\\u0022],\\\u0022\\\u0022]\\n36:\\\u0022(app-pages-browser)/./node_modules/next/dist/client/app-dir/link.js\\\u0022\\n37:\\\u0022static/chunks/app/not-found.js\\\u0022\\n38:I[\\\u0022$36\\\u0022,[\\\u0022app/not-found\\\u0022,\\\u0022$37\\\u0022],\\\u0022\\\u0022]\\n4f:\\\u0022(app-pages-browser)/./src/components/auth/AuthPage.tsx\\\u0022\\n50:\\\u0022app/(auth)/auth/page\\\u0022\\n51:\\\u0022static/chunks/app/(auth)/auth/page.js\\\u0022\\n52:I[\\\u0022$4f\\\u0022,[\\\u0022$50\\\u0022,\\\u0022$51\\\u0022],\\\u0022default\\\u0022]\\n59:\\\u0022(app-pages-browser)/./node_modules/next/dist/lib/framework/boundary-components.js\\\u0022\\n5a:I[\\\u0022$59\\\u0022,[\\\u0022$8\\\u0022,\\\u0022$9\\\u0022],\\\u0022OutletBoundary\\\u0022]\\n5c:\\\u0022$Sreact.suspense\\\u0022\\n69:\\\u0022ViewportBoundary\\\u0022\\n6a:I[\\\u0022$59\\\u0022,[\\\u0022$8\\\u0022,\\\u0022$9\\\u0022],\\\u0022$69\\\u0022]\\n73:\\\u0022MetadataBoundary\\\u0022\\n74:I[\\\u0022$59\\\u0022,[\\\u0022$8\\\u0022,\\\u0022$9\\\u0022],\\\u0022$73\\\u0022]\\n7f:\\\u0022(app-pages-browser)/./node_modules/next/dist/client/components/builtin/global-error.js\\\u0022\\n80:I[\\\u0022$7f\\\u0022,[\\\u0022$8\\\u0022,\\\u0022$9\\\u0022],\\\u0022default\\\u0022,1]\\n:HL[\\\u0022/_next/static/css/app/layout.css?v=1796424441662\\\u0022,\\\u0022style\\\u0022]\\n1:D\\\u0022$4\\\u0022\\n1:D\\\u0022$2\\\u0022\\n1:D\\\u0022$5\\\u0022\\n1:null\\ne:D\\\u0022$16\\\u0022\\ne:D\\\u0022$f\\\u0022\\ne:D\\\u0022$18\\\u0022\\n29:D\\\u0022$2b\\\u0022\\n29:D\\\u0022$2a\\\u0022\\n29:D\\\u0022$2d\\\u0022\\n31:D\\\u0022$33\\\u0022\\n31:D\\\u0022$32\\\u0022\\n31:D\\\u0022$35\\\u0022\\n31:[\\\u0022$\\\u0022,\\\u0022$L38\\\u0022,null,{\\\u0022href\\\u0022:\\\u0022/auth\\\u0022,\\\u0022children\\\u0022:\\\u0022Return to sign in\\\u0022},\\\u0022$32\\\u0022,\\\u0022$34\\\u0022,1]\\n29:[\\\u0022$\\\u0022,\\\u0022main\\\u0022,null,{\\\u0022className\\\u0022:\\\u0022route-status\\\u0022,\\\u0022children\\\u0022:[\\\u0022$\\\u0022,\\\u0022section\\\u0022,null,{\\\u0022children\\\u0022:[[\\\u0022$\\\u0022,\\\u0022h1\\\u0022,null,{\\\u0022children\\\u0022:\\\u0022Page not found\\\u0022},\\\u0022$2a\\\u0022,\\\u0022$2f\\\u0022,1],[\\\u0022$\\\u0022,\\\u0022p\\\u0022,null,{\\\u0022children\\\u0022:\\\u0022The page you requested does not exist.\\\u0022},\\\u0022$2a\\\u0022,\\\u0022$30\\\u0022,1],\\\u0022$31\\\u0022]},\\\u0022$2a\\\u0022,\\\u0022$2e\\\u0022,1]},\\\u0022$2a\\\u0022,\\\u0022$2c\\\u0022,1]\\ne:[\\\u0022$\\\u0022,\\\u0022html\\\u0022,null,{\\\u0022lang\\\u0022:\\\u0022en\\\u0022,\\\u0022children\\\u0022:[\\\u0022$\\\u0022,\\\u0022body\\\u0022,null,{\\\u0022children\\\u0022:[\\\u0022$\\\u0022,\\\u0022$L1d\\\u0022,null,{\\\u0022children\\\u0022:[\\\u0022$\\\u0022,\\\u0022$L20\\\u0022,null,{\\\u0022parallelRouterKey\\\u0022:\\\u0022children\\\u0022,\\\u0022error\\\u0022:\\\u0022$23\\\u0022,\\\u0022errorStyles\\\u0022:[\\\u0022$\n\u2026[truncated]",
+        "durationMs": 12451
+      },
+      {
+        "name": "auth-route-responds",
+        "kind": "http-probe",
+        "verificationMethod": "http-status",
+        "passed": true,
+        "timedOut": false,
+        "skipped": false,
+        "skippedReason": null,
+        "exitCode": null,
+        "outputSample": "HTTP 200\n\u003C!DOCTYPE html\u003E\u003Chtml lang=\u0022en\u0022\u003E\u003Chead\u003E\u003Cmeta charSet=\u0022utf-8\u0022/\u003E\u003Cmeta name=\u0022viewport\u0022 content=\u0022width=device-width, initial-scale=1\u0022/\u003E\u003Clink rel=\u0022stylesheet\u0022 href=\u0022/_next/static/css/app/layout.css?v=1796424441851\u0022 data-precedence=\u0022next_static/css/app/layout.css\u0022/\u003E\u003Clink rel=\u0022preload\u0022 as=\u0022script\u0022 fetchPriority=\u0022low\u0022 href=\u0022/_next/static/chunks/webpack.js?v=1796424441851\u0022/\u003E\u003Cscript src=\u0022/_next/static/chunks/main-app.js?v=1796424441851\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/app-pages-internals.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/app/error.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/app/layout.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/app/not-found.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/app/(auth)/auth/page.js\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Ctitle\u003ETeam 6 LMS\u003C/title\u003E\u003Cmeta name=\u0022description\u0022 content=\u0022Learning Management System\u0022/\u003E\u003Cscript src=\u0022/_next/static/chunks/polyfills.js\u0022 noModule=\u0022\u0022\u003E\u003C/script\u003E\u003C/head\u003E\u003Cbody\u003E\u003Cdiv hidden=\u0022\u0022\u003E\u003C!--$--\u003E\u003C!--/$--\u003E\u003C/div\u003E\u003C!--\u0026--\u003E\u003C!--\u0026--\u003E\u003C!--\u0026--\u003E\u003Cmain class=\u0022auth-loading\u0022 role=\u0022status\u0022\u003ERestoring your session...\u003C/main\u003E\u003C!--$--\u003E\u003C!--/$--\u003E\u003C!--/\u0026--\u003E\u003C!--/\u0026--\u003E\u003C!--/\u0026--\u003E\u003Cscript id=\u0022_R_\u0022\u003Eself.__next_r=\u00220S4e09TxZ3vH3WQnnipGI\u0022;if(document.cookie.indexOf(\u0027next-instant-navigation-testing=\u0027)\u003E-1){self.__next_instant_test=fetch(location.pathname\u002B\u0027?_rsc=xhdorIanPcIpYSsE\u0027,{credentials:\u0027same-origin\u0027,headers:{\u0027rsc\u0027:\u00271\u0027,\u0027next-router-prefetch\u0027:\u00271\u0027,\u0027next-router-segment-prefetch\u0027:\u0027/_full\u0027}})}\u003C/script\u003E\u003Cscript src=\u0022/_next/static/chunks/webpack.js?v=1796424441851\u0022 async=\u0022\u0022\u003E\u003C/script\u003E\u003Cscript\u003E(self.__next_f=self.__next_f||[]).push([0])\u003C/script\u003E\u003Cscript\u003Eself.__next_f.push([1,\u00227:\\\u0022(app-pages-browser)/./node_modules/next/dist/next-devtools/userspace/app/segment-explorer-node.js\\\u0022\\n8:\\\u0022app-pages-internals\\\u0022\\n9:\\\u0022static/chunks/app-pages-internals.js\\\u0022\\na:I[\\\u0022$7\\\u0022,[\\\u0022$8\\\u0022,\\\u0022$9\\\u0022],\\\u0022SegmentViewNode\\\u0022]\\nc:\\\u0022$Sreact.fragment\\\u0022\\n1b:\\\u0022(app-pages-browser)/./src/contexts/AuthContext.tsx\\\u0022\\n1c:\\\u0022static/chunks/app/layout.js\\\u0022\\n1d:I[\\\u0022$1b\\\u0022,[\\\u0022app/layout\\\u0022,\\\u0022$1c\\\u0022],\\\u0022AuthProvider\\\u0022]\\n1f:\\\u0022(app-pages-browser)/./node_modules/next/dist/client/components/layout-router.js\\\u0022\\n20:I[\\\u0022$1f\\\u0022,[\\\u0022$8\\\u0022,\\\u0022$9\\\u0022],\\\u0022\\\u0022]\\n21:\\\u0022(app-pages-browser)/./src/app/error.tsx\\\u0022\\n22:\\\u0022static/chunks/app/error.js\\\u0022\\n23:I[\\\u0022$21\\\u0022,[\\\u0022app/error\\\u0022,\\\u0022$22\\\u0022],\\\u0022default\\\u0022]\\n26:\\\u0022(app-pages-browser)/./node_modules/next/dist/client/components/render-from-template-context.js\\\u0022\\n27:I[\\\u0022$26\\\u0022,[\\\u0022$8\\\u0022,\\\u0022$9\\\u0022],\\\u0022\\\u0022]\\n36:\\\u0022(app-pages-browser)/./node_modules/next/dist/client/app-dir/link.js\\\u0022\\n37:\\\u0022static/chunks/app/not-found.js\\\u0022\\n38:I[\\\u0022$36\\\u0022,[\\\u0022app/not-found\\\u0022,\\\u0022$37\\\u0022],\\\u0022\\\u0022]\\n4f:\\\u0022(app-pages-browser)/./src/components/auth/AuthPage.tsx\\\u0022\\n50:\\\u0022app/(auth)/auth/page\\\u0022\\n51:\\\u0022static/chunks/app/(auth)/auth/page.js\\\u0022\\n52:I[\\\u0022$4f\\\u0022,[\\\u0022$50\\\u0022,\\\u0022$51\\\u0022],\\\u0022default\\\u0022]\\n59:\\\u0022(app-pages-browser)/./node_modules/next/dist/lib/framework/boundary-components.js\\\u0022\\n5a:I[\\\u0022$59\\\u0022,[\\\u0022$8\\\u0022,\\\u0022$9\\\u0022],\\\u0022OutletBoundary\\\u0022]\\n5c:\\\u0022$Sreact.suspense\\\u0022\\n69:\\\u0022ViewportBoundary\\\u0022\\n6a:I[\\\u0022$59\\\u0022,[\\\u0022$8\\\u0022,\\\u0022$9\\\u0022],\\\u0022$69\\\u0022]\\n73:\\\u0022MetadataBoundary\\\u0022\\n74:I[\\\u0022$59\\\u0022,[\\\u0022$8\\\u0022,\\\u0022$9\\\u0022],\\\u0022$73\\\u0022]\\n7f:\\\u0022(app-pages-browser)/./node_modules/next/dist/client/components/builtin/global-error.js\\\u0022\\n80:I[\\\u0022$7f\\\u0022,[\\\u0022$8\\\u0022,\\\u0022$9\\\u0022],\\\u0022default\\\u0022,1]\\n:HL[\\\u0022/_next/static/css/app/layout.css?v=1796424441851\\\u0022,\\\u0022style\\\u0022]\\n1:D\\\u0022$4\\\u0022\\n1:D\\\u0022$2\\\u0022\\n1:D\\\u0022$5\\\u0022\\n1:null\\ne:D\\\u0022$16\\\u0022\\ne:D\\\u0022$f\\\u0022\\ne:D\\\u0022$18\\\u0022\\n29:D\\\u0022$2b\\\u0022\\n29:D\\\u0022$2a\\\u0022\\n29:D\\\u0022$2d\\\u0022\\n31:D\\\u0022$33\\\u0022\\n31:D\\\u0022$32\\\u0022\\n31:D\\\u0022$35\\\u0022\\n31:[\\\u0022$\\\u0022,\\\u0022$L38\\\u0022,null,{\\\u0022href\\\u0022:\\\u0022/auth\\\u0022,\\\u0022children\\\u0022:\\\u0022Return to sign in\\\u0022},\\\u0022$32\\\u0022,\\\u0022$34\\\u0022,1]\\n29:[\\\u0022$\\\u0022,\\\u0022main\\\u0022,null,{\\\u0022className\\\u0022:\\\u0022route-status\\\u0022,\\\u0022children\\\u0022:[\\\u0022$\\\u0022,\\\u0022section\\\u0022,null,{\\\u0022children\\\u0022:[[\\\u0022$\\\u0022,\\\u0022h1\\\u0022,null,{\\\u0022children\\\u0022:\\\u0022Page not found\\\u0022},\\\u0022$2a\\\u0022,\\\u0022$2f\\\u0022,1],[\\\u0022$\\\u0022,\\\u0022p\\\u0022,null,{\\\u0022children\\\u0022:\\\u0022The page you requested does not exist.\\\u0022},\\\u0022$2a\\\u0022,\\\u0022$30\\\u0022,1],\\\u0022$31\\\u0022]},\\\u0022$2a\\\u0022,\\\u0022$2e\\\u0022,1]},\\\u0022$2a\\\u0022,\\\u0022$2c\\\u0022,1]\\ne:[\\\u0022$\\\u0022,\\\u0022html\\\u0022,null,{\\\u0022lang\\\u0022:\\\u0022en\\\u0022,\\\u0022children\\\u0022:[\\\u0022$\\\u0022,\\\u0022body\\\u0022,null,{\\\u0022children\\\u0022:[\\\u0022$\\\u0022,\\\u0022$L1d\\\u0022,null,{\\\u0022children\\\u0022:[\\\u0022$\\\u0022,\\\u0022$L20\\\u0022,null,{\\\u0022parallelRouterKey\\\u0022:\\\u0022children\\\u0022,\\\u0022error\\\u0022:\\\u0022$23\\\u0022,\\\u0022errorStyles\\\u0022:[\\\u0022$\n\u2026[truncated]",
+        "durationMs": 189
+      }
+    ],
+    "executions": [
+      {
+        "source": "typescript-no-emit",
+        "resolvedExecutable": "C:\\Users\\34dan\\AppData\\Roaming\\npm\\npx.CMD",
+        "args": [
+          "tsc",
+          "--noEmit"
+        ],
+        "cwd": "C:\\Users\\34dan\\OneDrive\\Documents\\GitHub\\P2-T6-LMS\\frontend",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "production-build",
+        "resolvedExecutable": "C:\\Users\\34dan\\AppData\\Roaming\\npm\\npm.CMD",
+        "args": [
+          "run",
+          "build"
+        ],
+        "cwd": "C:\\Users\\34dan\\OneDrive\\Documents\\GitHub\\P2-T6-LMS\\frontend",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "lint",
+        "resolvedExecutable": "C:\\Users\\34dan\\AppData\\Roaming\\npm\\npm.CMD",
+        "args": [
+          "run",
+          "lint"
+        ],
+        "cwd": "C:\\Users\\34dan\\OneDrive\\Documents\\GitHub\\P2-T6-LMS\\frontend",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "tests-pass",
+        "resolvedExecutable": "C:\\Users\\34dan\\AppData\\Roaming\\npm\\npm.CMD",
+        "args": [
+          "test"
+        ],
+        "cwd": "C:\\Users\\34dan\\OneDrive\\Documents\\GitHub\\P2-T6-LMS\\frontend",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "home-route-responds",
+        "resolvedExecutable": "C:\\Users\\34dan\\AppData\\Roaming\\npm\\npm.CMD",
+        "args": [
+          "run",
+          "dev"
+        ],
+        "cwd": "C:\\Users\\34dan\\OneDrive\\Documents\\GitHub\\P2-T6-LMS\\frontend",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      },
+      {
+        "source": "auth-route-responds",
+        "resolvedExecutable": "C:\\Users\\34dan\\AppData\\Roaming\\npm\\npm.CMD",
+        "args": [
+          "run",
+          "dev"
+        ],
+        "cwd": "C:\\Users\\34dan\\OneDrive\\Documents\\GitHub\\P2-T6-LMS\\frontend",
+        "env": {},
+        "prependPath": [],
+        "platform": "win32"
+      }
+    ]
+  }
+}

@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type React from "react";
 
 import type { Notification, UnreadCountResponse } from "@/types/notification";
+import { getApiErrorMessage } from "@/lib/api-error";
 import {
     getUnreadCount,
     markAllAsRead as markAllAsReadRequest,
@@ -14,6 +15,7 @@ import {
 interface NotificationsContextValue {
     unreadCount: number;
     highUnreadCount: number;
+    error: string | null;
     refreshUnread: () => Promise<void>;
     markAsRead: (notification: Notification) => Promise<void>;
     markAllAsRead: () => Promise<void>;
@@ -32,12 +34,14 @@ const NONE: UnreadCountResponse = { count: 0, highCount: 0 };
 
 export function NotificationsProvider({ children, enabled = true, pollMs = 30000 }: NotificationsProviderProps) {
     const [counts, setCounts] = useState<UnreadCountResponse>(NONE);
+    const [error, setError] = useState<string | null>(null);
 
     const refreshUnread = useCallback(async () => {
         try {
             setCounts(await getUnreadCount());
-        } catch {
-            // keep the last known count
+            setError(null);
+        } catch (requestError) {
+            setError(getApiErrorMessage(requestError, "Unable to refresh notifications."));
         }
     }, []);
 
@@ -45,8 +49,13 @@ export function NotificationsProvider({ children, enabled = true, pollMs = 30000
     useEffect(() => {
         if (!enabled) return;
         getUnreadCount()
-            .then(setCounts)
-            .catch(() => {});
+            .then((data) => {
+                setCounts(data);
+                setError(null);
+            })
+            .catch((requestError: unknown) => {
+                setError(getApiErrorMessage(requestError, "Unable to refresh notifications."));
+            });
         const timer = setInterval(() => {
             if (document.visibilityState === "visible") {
                 void refreshUnread();
@@ -76,9 +85,16 @@ export function NotificationsProvider({ children, enabled = true, pollMs = 30000
     const value = useMemo(
         () => {
             const shown = enabled ? counts : NONE;
-            return { unreadCount: shown.count, highUnreadCount: shown.highCount, refreshUnread, markAsRead, markAllAsRead };
+            return {
+                unreadCount: shown.count,
+                highUnreadCount: shown.highCount,
+                error,
+                refreshUnread,
+                markAsRead,
+                markAllAsRead,
+            };
         },
-        [enabled, counts, refreshUnread, markAsRead, markAllAsRead],
+        [enabled, counts, error, refreshUnread, markAsRead, markAllAsRead],
     );
 
     return <NotificationsContext.Provider value={value}>{children}</NotificationsContext.Provider>;

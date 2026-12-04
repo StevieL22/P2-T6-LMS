@@ -1,15 +1,7 @@
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-}
-
-body {
-  font-family: 'Segoe UI', system-ui, sans-serif;
+.homepage {
+  min-height: calc(100vh - 60px);
   background: #111827;
   color: #f3f4f6;
-  min-height: 100vh;
-  line-height: 1.6;
 }
 
 .trainer-dashboard h1{
@@ -552,4 +544,46 @@ h1.fadeIn {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+.trainer-courses,
+.course-page-status {
+  max-width: 1200px;
+  margin: 2rem auto;
+  padding: 0 1.5rem;
+}
+
+.trainer-courses > header {
+  margin-bottom: 2rem;
+}
+
+.trainer-courses > header h1 {
+  color: #243b73;
+}
+
+.trainer-courses > header p,
+.course-page-status {
+  color: #6d7688;
+}
+
+.course-form-hint {
+  margin-top: -0.75rem;
+  color: #94a3b8;
+  font-size: 0.85rem;
+}
+
+.course-create-button {
+  margin-top: 2rem;
+  padding: 0.75rem 1.5rem;
+  border: 0;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #3b82f6, #6366f1);
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.selected-overlay {
+  color: #93c5fd;
+  font-weight: 700;
 }
