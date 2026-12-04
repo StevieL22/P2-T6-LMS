@@ -35,11 +35,11 @@ export async function updateUserStatus(
 }
 
 export async function updateCurrentUserProfile(
-    request: UpdateUserProfileRequest,
+    data: UpdateUserProfileRequest,
 ): Promise<UserProfileResponse> {
-    const response = await api.patch<UserProfileResponse>(
+    const response = await api.put<UserProfileResponse>(
         "/api/v1/users/me",
-        request,
+        data,
     );
 
     return response.data;
