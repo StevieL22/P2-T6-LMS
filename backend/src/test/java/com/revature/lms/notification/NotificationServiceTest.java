@@ -1,5 +1,6 @@
 package com.revature.lms.notification;
 
+import com.revature.lms.notification.Notification.Priority;
 import com.revature.lms.notification.NotificationDtos.NotificationResponse;
 import com.revature.lms.notification.NotificationDtos.PageResponse;
 import com.revature.lms.notification.NotificationService.NotificationEvent;
@@ -16,9 +17,11 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.*;
 
-// Real repository on H2, same setup as M1's tests
+// Real repository on H2 database
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @DataJpaTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:lms-notification-test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1;INIT=CREATE SCHEMA IF NOT EXISTS monolith",
@@ -32,22 +35,16 @@ import static org.junit.jupiter.api.Assertions.*;
 })
 @Import(NotificationService.class)
 class NotificationServiceTest {
-
     private static final Long LEARNER = 1L;
     private static final Long OTHER_USER = 2L;
-
     @Autowired
     private NotificationService notificationService;
-
     @Autowired
     private NotificationRepository notificationRepository;
-
     @Autowired
     private ApplicationEventPublisher eventPublisher;
-
     @Autowired
     private PlatformTransactionManager transactionManager;
-
     private NotificationResponse send(Long recipientId, String title) {
         return notificationService.send(new NotificationEvent(recipientId, NotificationType.SYSTEM, title, "Message"));
     }
@@ -59,8 +56,8 @@ class NotificationServiceTest {
         }
         send(OTHER_USER, "Not mine");
 
-        PageResponse<NotificationResponse> first = notificationService.getNotifications(LEARNER, 0, 10, false);
-        PageResponse<NotificationResponse> second = notificationService.getNotifications(LEARNER, 1, 10, false);
+        PageResponse<NotificationResponse> first = notificationService.getNotifications(LEARNER, 0, 10, false, null);
+        PageResponse<NotificationResponse> second = notificationService.getNotifications(LEARNER, 1, 10, false, null);
 
         assertEquals(10, first.content().size());
         assertEquals(2, second.content().size());
@@ -70,10 +67,71 @@ class NotificationServiceTest {
     }
 
     @Test
+    void typeSetsDefaultPriority() {
+        NotificationResponse published = notificationService.send(
+                new NotificationEvent(LEARNER, NotificationType.COURSE_PUBLISHED, "New course", "Docker"));
+        NotificationResponse enrolled = notificationService.send(
+                new NotificationEvent(LEARNER, NotificationType.ENROLMENT_CREATED, "Enrolled", "SQL Basics"));
+
+        assertEquals(Priority.LOW, published.priority());
+        assertEquals(Priority.MEDIUM, enrolled.priority());
+    }
+
+    @Test
+    void attemptGradedPicksPriorityFromResult() {
+        NotificationEvent passed = NotificationEvent.attemptGraded(LEARNER, "SQL Basics", 90, true, 2);
+        NotificationEvent lastTry = NotificationEvent.attemptGraded(LEARNER, "SQL Basics", 40, false, 1);
+        NotificationEvent moreTries = NotificationEvent.attemptGraded(LEARNER, "SQL Basics", 40, false, 2);
+
+        assertEquals(Priority.MEDIUM, passed.priority());
+        assertEquals("Quiz passed", passed.title());
+        assertEquals(Priority.HIGH, lastTry.priority());
+        assertEquals("You scored 40% on SQL Basics. 1 attempts left.", lastTry.message());
+        assertEquals(Priority.MEDIUM, moreTries.priority());
+    }
+
+    @Test
+    void filtersByPriorityAndCountsHigh() {
+        notificationService.send(new NotificationEvent(LEARNER, NotificationType.SYSTEM, "Urgent", "Now", Priority.HIGH));
+        notificationService.send(new NotificationEvent(LEARNER, NotificationType.SYSTEM, "Later", "Soon", Priority.LOW));
+
+        PageResponse<NotificationResponse> high = notificationService.getNotifications(LEARNER, 0, 10, false, Priority.HIGH);
+
+        assertEquals(1, high.totalElements());
+        assertEquals("Urgent", high.content().getFirst().title());
+        assertEquals(2, notificationService.getUnreadCount(LEARNER).count());
+        assertEquals(1, notificationService.getUnreadCount(LEARNER).highCount());
+    }
+
+    @Test
+    void topPutsUrgentUnreadFirstThenRecentRead() {
+        notificationService.send(new NotificationEvent(LEARNER, NotificationType.SYSTEM, "Old urgent", "A", Priority.HIGH));
+        notificationService.send(new NotificationEvent(LEARNER, NotificationType.SYSTEM, "New low", "B", Priority.LOW));
+        NotificationResponse read = notificationService.send(new NotificationEvent(LEARNER, NotificationType.SYSTEM, "Seen", "C"));
+        notificationService.markAsRead(LEARNER, read.notificationId());
+
+        List<NotificationResponse> top = notificationService.getTop(LEARNER, 5);
+
+        assertEquals(List.of("Old urgent", "New low", "Seen"), top.stream().map(NotificationResponse::title).toList());
+        assertEquals(2, notificationService.getTop(LEARNER, 2).size());
+    }
+
+    @Test
+    void broadcastSendsOnePerRecipient() {
+        int sent = notificationService.broadcast(List.of(LEARNER, OTHER_USER), Priority.HIGH, "Maintenance", "Tonight");
+
+        assertEquals(2, sent);
+        NotificationResponse mine = notificationService.getNotifications(LEARNER, 0, 10, false, null).content().getFirst();
+        assertEquals(NotificationType.SYSTEM, mine.notificationType());
+        assertEquals(Priority.HIGH, mine.priority());
+        assertEquals(1, notificationService.getUnreadCount(OTHER_USER).highCount());
+    }
+
+    @Test
     void clampsPageSizeAndNegativePage() {
         send(LEARNER, "Only one");
 
-        PageResponse<NotificationResponse> result = notificationService.getNotifications(LEARNER, -3, 500, false);
+        PageResponse<NotificationResponse> result = notificationService.getNotifications(LEARNER, -3, 500, false, null);
 
         assertEquals(0, result.page());
         assertEquals(NotificationService.MAX_PAGE_SIZE, result.size());
@@ -81,7 +139,7 @@ class NotificationServiceTest {
 
     @Test
     void emptyListStillReportsOnePage() {
-        PageResponse<NotificationResponse> result = notificationService.getNotifications(LEARNER, 0, 10, false);
+        PageResponse<NotificationResponse> result = notificationService.getNotifications(LEARNER, 0, 10, false, null);
 
         assertTrue(result.content().isEmpty());
         assertEquals(1, result.totalPages());
@@ -93,11 +151,11 @@ class NotificationServiceTest {
         send(LEARNER, "Unread");
         notificationService.markAsRead(LEARNER, read.notificationId());
 
-        PageResponse<NotificationResponse> unread = notificationService.getNotifications(LEARNER, 0, 10, true);
+        PageResponse<NotificationResponse> unread = notificationService.getNotifications(LEARNER, 0, 10, true, null);
 
         assertEquals(1, unread.totalElements());
         assertEquals("Unread", unread.content().getFirst().title());
-        assertEquals(1, notificationService.getUnreadCount(LEARNER));
+        assertEquals(1, notificationService.getUnreadCount(LEARNER).count());
     }
 
     @Test
@@ -121,7 +179,6 @@ class NotificationServiceTest {
 
         assertEquals(HttpStatus.NOT_FOUND, error.getStatusCode());
     }
-
     @Test
     void markAllAsReadOnlyTouchesOwnUnread() {
         send(LEARNER, "A");
@@ -129,11 +186,11 @@ class NotificationServiceTest {
         send(OTHER_USER, "C");
 
         assertEquals(2, notificationService.markAllAsRead(LEARNER));
-        assertEquals(0, notificationService.getUnreadCount(LEARNER));
-        assertEquals(1, notificationService.getUnreadCount(OTHER_USER));
+        assertEquals(0, notificationService.getUnreadCount(LEARNER).count());
+        assertEquals(1, notificationService.getUnreadCount(OTHER_USER).count());
     }
 
-    // Events below use their own recipients because they commit outside the test transaction
+    // Event tests use unique recipients
 
     @Test
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -144,7 +201,6 @@ class NotificationServiceTest {
 
         assertEquals(1, notificationRepository.countByRecipientIdAndReadFalse(recipient));
     }
-
     @Test
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     void eventIsDroppedWhenThePublisherRollsBack() {
@@ -156,7 +212,6 @@ class NotificationServiceTest {
 
         assertEquals(0, notificationRepository.countByRecipientIdAndReadFalse(recipient));
     }
-
     @Test
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     void eventWithoutATransactionIsSavedStraightAway() {

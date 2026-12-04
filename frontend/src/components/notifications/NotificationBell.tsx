@@ -5,26 +5,26 @@ import { useEffect, useRef, useState } from "react";
 
 import NotificationItem from "@/components/notifications/NotificationItem";
 import { useNotifications } from "@/contexts/NotificationsContext";
-import { getNotifications } from "@/services/notification-service";
+import { getTopNotifications } from "@/services/notification-service";
 import type { Notification } from "@/types/notification";
 
 const DROPDOWN_SIZE = 5;
 
-/** Bell that opens a dropdown of the newest notifications. */
+/** Bell with most urgent first */
 export default function NotificationBell() {
-    const { unreadCount, markAsRead } = useNotifications();
+    const { unreadCount, highUnreadCount, markAsRead } = useNotifications();
     const [open, setOpen] = useState(false);
     const [items, setItems] = useState<Notification[]>([]);
     const [loading, setLoading] = useState(false);
     const containerRef = useRef<HTMLDivElement>(null);
 
-    // Load the newest ones each time the dropdown opens
+    // Reload top list when opened
     useEffect(() => {
         if (!open) return;
         let cancelled = false;
-        getNotifications(0, DROPDOWN_SIZE)
-            .then((page) => {
-                if (!cancelled) setItems(page.content);
+        getTopNotifications(DROPDOWN_SIZE)
+            .then((top) => {
+                if (!cancelled) setItems(top);
             })
             .catch(() => {
                 if (!cancelled) setItems([]);
@@ -37,7 +37,7 @@ export default function NotificationBell() {
         };
     }, [open]);
 
-    // Close on click outside or on Escape
+    // Close on outside click or Escape
     useEffect(() => {
         if (!open) return;
         function handleClick(event: MouseEvent) {
@@ -66,7 +66,7 @@ export default function NotificationBell() {
             current.map((n) => (n.notificationId === notificationId ? { ...n, isRead: true } : n)),
         );
         try {
-            await markAsRead(notificationId);
+            await markAsRead(item);
         } catch {
             setItems((current) =>
                 current.map((n) => (n.notificationId === notificationId ? { ...n, isRead: false } : n)),
@@ -79,7 +79,7 @@ export default function NotificationBell() {
             <button
                 type="button"
                 data-testid="notification-bell"
-                aria-label={`Notifications, ${unreadCount} unread`}
+                aria-label={`Notifications, ${unreadCount} unread, ${highUnreadCount} high priority`}
                 aria-expanded={open}
                 onClick={toggle}
                 className="relative rounded-full p-2 text-gray-700 hover:bg-gray-100"
@@ -90,7 +90,8 @@ export default function NotificationBell() {
                 {unreadCount > 0 && (
                     <span
                         data-testid="unread-badge"
-                        className="absolute -right-0.5 -top-0.5 min-w-5 rounded-full bg-red-600 px-1 text-center text-xs font-semibold leading-5 text-white"
+                        data-high={highUnreadCount > 0}
+                        className={`absolute -right-0.5 -top-0.5 min-w-5 rounded-full px-1 text-center text-xs font-semibold leading-5 text-white ${highUnreadCount > 0 ? "bg-red-600" : "bg-blue-600"}`}
                     >
                         {unreadCount > 9 ? "9+" : unreadCount}
                     </span>

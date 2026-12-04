@@ -1,8 +1,8 @@
 import api from "@/services/api";
 import { MOCK_NOTIFICATIONS } from "@/services/mocks/notifications.mock";
-import type { Notification, Page, UnreadCountResponse } from "@/types/notification";
+import type { Notification, Page, Priority, UnreadCountResponse } from "@/types/notification";
 
-// With mocks=true the in memory mock is used
+// Mock mode uses in memory data
 const BASE = "/api/v1/notifications";
 
 export function isMockMode(): boolean {
@@ -12,7 +12,7 @@ export function isMockMode(): boolean {
 // A working copy of the mocks.
 let mockStore: Notification[] = MOCK_NOTIFICATIONS.map((n) => ({ ...n }));
 
-/** Allows each test to start with fresh mock data. */
+/** Resets mock data between tests */
 export function resetMockNotifications(): void {
     mockStore = MOCK_NOTIFICATIONS.map((n) => ({ ...n }));
 }
@@ -21,10 +21,17 @@ function delay(ms = 300): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export async function getNotifications(page = 0, size = 10, unreadOnly = false): Promise<Page<Notification>> {
+const RANK: Record<Priority, number> = { HIGH: 0, MEDIUM: 1, LOW: 2 };
+
+/** Adds a mock notification on top */
+export function addMockNotification(notification: Notification): void {
+    mockStore = [notification, ...mockStore];
+}
+
+export async function getNotifications(page = 0, size = 10, unreadOnly = false, priority?: Priority): Promise<Page<Notification>> {
     if (isMockMode()) {
         await delay();
-        const filtered = unreadOnly ? mockStore.filter((n) => !n.isRead) : mockStore;
+        const filtered = mockStore.filter((n) => (!unreadOnly || !n.isRead) && (!priority || n.priority === priority));
         const start = page * size;
 
         return {
@@ -35,17 +42,29 @@ export async function getNotifications(page = 0, size = 10, unreadOnly = false):
             totalPages: Math.max(1, Math.ceil(filtered.length / size)),
         };
     }
-    const response = await api.get<Page<Notification>>(BASE, { params: { page, size, unreadOnly } });
+    const response = await api.get<Page<Notification>>(BASE, { params: { page, size, unreadOnly, priority } });
     return response.data;
 }
 
-export async function getUnreadCount(): Promise<number> {
+// Unread by urgency then recent read
+export async function getTopNotifications(limit = 5): Promise<Notification[]> {
+    if (isMockMode()) {
+        await delay();
+        const unread = mockStore.filter((n) => !n.isRead).sort((a, b) => RANK[a.priority] - RANK[b.priority]);
+        return [...unread, ...mockStore.filter((n) => n.isRead)].slice(0, limit);
+    }
+    const response = await api.get<Notification[]>(`${BASE}/top`, { params: { limit } });
+    return response.data;
+}
+
+export async function getUnreadCount(): Promise<UnreadCountResponse> {
     if (isMockMode()) {
         await delay(100);
-        return mockStore.filter((n) => !n.isRead).length;
+        const unread = mockStore.filter((n) => !n.isRead);
+        return { count: unread.length, highCount: unread.filter((n) => n.priority === "HIGH").length };
     }
     const response = await api.get<UnreadCountResponse>(`${BASE}/unread-count`);
-    return response.data.count;
+    return response.data;
 }
 
 export async function markAsRead(notificationId: number): Promise<Notification> {

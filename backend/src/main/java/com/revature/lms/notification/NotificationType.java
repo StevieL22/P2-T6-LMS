@@ -1,11 +1,22 @@
 package com.revature.lms.notification;
 
-// Matches NotificationType in frontend/src/types/notification.ts
+import com.revature.lms.notification.Notification.Priority;
+
+// Same types as the frontend
 public enum NotificationType {
-    ENROLMENT_CREATED,
-    ATTEMPT_GRADED,
-    COURSE_PUBLISHED,
-    COURSE_COMPLETED,
-    REVIEW_MODERATED,
-    SYSTEM
+    ENROLMENT_CREATED(Priority.MEDIUM),
+    ATTEMPT_GRADED(Priority.MEDIUM),
+    COURSE_PUBLISHED(Priority.LOW),
+    COURSE_COMPLETED(Priority.MEDIUM),
+    REVIEW_MODERATED(Priority.LOW),
+    SYSTEM(Priority.MEDIUM);
+
+    private final Priority defaultPriority;
+
+    NotificationType(Priority defaultPriority) {
+        this.defaultPriority = defaultPriority;
+    }
+    public Priority defaultPriority() {
+        return defaultPriority;
+    }
 }

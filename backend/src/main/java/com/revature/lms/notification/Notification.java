@@ -12,10 +12,13 @@ import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.Instant;
 
-// Maps monolith.notification from V1; updated_at is left to the column default
+// Maps monolith.notification
 @Entity
 @Table(name = "notification", schema = "monolith")
 public class Notification {
+
+    // Urgency order used for sorting
+    public enum Priority { HIGH, MEDIUM, LOW }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -35,6 +38,10 @@ public class Notification {
     @Column(name = "notification_type", nullable = false)
     private NotificationType notificationType;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "priority", nullable = false)
+    private Priority priority = Priority.MEDIUM;
+
     @Column(name = "is_read", nullable = false)
     private boolean read = false;
 
@@ -48,14 +55,15 @@ public class Notification {
     protected Notification() {
     }
 
-    public Notification(Long recipientId, NotificationType notificationType, String title, String message) {
+    public Notification(Long recipientId, NotificationType notificationType, Priority priority, String title, String message) {
         this.recipientId = recipientId;
         this.notificationType = notificationType;
+        this.priority = priority;
         this.title = title;
         this.message = message;
     }
 
-    /** Marks as read once; later calls keep the first read time. */
+    /** Marks as read once */
     public void markRead(Instant now) {
         if (!read) {
             read = true;
@@ -81,6 +89,10 @@ public class Notification {
 
     public NotificationType getNotificationType() {
         return notificationType;
+    }
+
+    public Priority getPriority() {
+        return priority;
     }
 
     public boolean isRead() {

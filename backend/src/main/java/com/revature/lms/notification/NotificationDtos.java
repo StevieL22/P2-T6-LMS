@@ -1,13 +1,18 @@
 package com.revature.lms.notification;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.revature.lms.notification.Notification.Priority;
+import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import org.springframework.data.domain.Page;
 
 import java.time.Instant;
 import java.util.List;
 import java.util.function.Function;
 
-// Response shapes for M6, matching frontend types/notification.ts and types/report.ts
+// M6 API response shapes
 public final class NotificationDtos {
 
     private NotificationDtos() {
@@ -19,6 +24,7 @@ public final class NotificationDtos {
             String title,
             String message,
             NotificationType notificationType,
+            Priority priority,
             @JsonProperty("isRead") boolean isRead,
             Instant readAt,
             Instant createdAt
@@ -30,6 +36,7 @@ public final class NotificationDtos {
                     n.getTitle(),
                     n.getMessage(),
                     n.getNotificationType(),
+                    n.getPriority(),
                     n.isRead(),
                     n.getReadAt(),
                     n.getCreatedAt()
@@ -37,7 +44,7 @@ public final class NotificationDtos {
         }
     }
 
-    // Flat page shape the frontend expects (not Spring's nested one)
+    // Flat page shape for frontend
     public record PageResponse<T>(List<T> content, int page, int size, long totalElements, int totalPages) {
         static <E, T> PageResponse<T> from(Page<E> page, Function<E, T> mapper) {
             return new PageResponse<>(
@@ -50,7 +57,7 @@ public final class NotificationDtos {
         }
     }
 
-    public record UnreadCountResponse(long count) {
+    public record UnreadCountResponse(long count, long highCount) {
     }
 
     public record MarkAllReadResponse(int updated) {
@@ -75,6 +82,40 @@ public final class NotificationDtos {
             long assessmentAttempts,
             double passRatePercent,
             Instant generatedAt
+    ) {
+    }
+
+    public enum Audience { ALL, ADMIN, TRAINER, LEARNER }
+
+    // Audience or specific user ids
+    public record BroadcastRequest(
+            Audience audience,
+            List<Long> userIds,
+            @NotNull Priority priority,
+            @NotBlank @Size(max = 120) String title,
+            @NotBlank @Size(max = 500) String message
+    ) {
+        @AssertTrue(message = "Choose an audience or user ids")
+        public boolean isTargeted() {
+            return audience != null || (userIds != null && !userIds.isEmpty());
+        }
+    }
+
+    public record BroadcastResponse(int sent) {
+    }
+
+    // Learner whose latest attempt failed
+    public record AtRiskLearner(
+            Long userId,
+            String firstName,
+            String lastName,
+            Long assessmentId,
+            String assessmentTitle,
+            long lastScore,
+            long passingScore,
+            long attemptsUsed,
+            long maxAttempts,
+            long attemptsLeft
     ) {
     }
 }

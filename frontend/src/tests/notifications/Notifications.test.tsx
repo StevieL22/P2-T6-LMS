@@ -12,7 +12,7 @@ import api from "@/services/api";
 import { MOCK_NOTIFICATIONS } from "@/services/mocks/notifications.mock";
 import { markAllAsRead, resetMockNotifications } from "@/services/notification-service";
 
-// Only used by the tests in API mode
+// Used by API mode tests
 jest.mock("@/services/api", () => ({
     __esModule: true,
     default: { get: jest.fn(), patch: jest.fn() },
@@ -38,6 +38,7 @@ const listProps = {
     totalPages: 1,
     unreadCount: 2,
     onFilterChange: jest.fn(),
+    onPriorityChange: jest.fn(),
     onPageChange: jest.fn(),
     onSelect: jest.fn(),
     onMarkAll: jest.fn(),
@@ -71,6 +72,56 @@ describe("NotificationItem", () => {
 
         await userEvent.click(screen.getByRole("button"));
         expect(onSelect).toHaveBeenCalledWith(unreadItem.notificationId);
+    });
+});
+
+describe("priority", () => {
+    const high = MOCK_NOTIFICATIONS.find((n) => n.priority === "HIGH")!;
+
+    test("each item shows its priority", () => {
+        render(
+            <ul>
+                <NotificationItem notification={high} onSelect={jest.fn()} />
+            </ul>,
+        );
+
+        expect(screen.getByTestId("notification-item")).toHaveAttribute("data-priority", "HIGH");
+        expect(screen.getByText("! High")).toBeInTheDocument();
+    });
+
+    test("bell puts HIGH first and turns red until it is read", async () => {
+        render(
+            <NotificationsProvider>
+                <NotificationBell />
+            </NotificationsProvider>,
+        );
+        expect(await screen.findByTestId("unread-badge")).toHaveAttribute("data-high", "true");
+        await userEvent.click(screen.getByTestId("notification-bell"));
+
+        const [first] = await screen.findAllByTestId("notification-item");
+        expect(first).toHaveAttribute("data-priority", "HIGH");
+        await userEvent.click(within(first).getByRole("button"));
+
+        await waitFor(() => expect(screen.getByTestId("unread-badge")).toHaveAttribute("data-high", "false"));
+    });
+
+    test("list reports a priority choice", async () => {
+        const onPriorityChange = jest.fn();
+        render(<NotificationList {...listProps} onPriorityChange={onPriorityChange} />);
+
+        await userEvent.selectOptions(screen.getByLabelText("Priority"), "HIGH");
+        expect(onPriorityChange).toHaveBeenCalledWith("HIGH");
+    });
+
+    test("page filters to HIGH only", async () => {
+        render(<NotificationsPage />);
+        await screen.findAllByTestId("notification-item");
+
+        await userEvent.selectOptions(screen.getByLabelText("Priority"), "HIGH");
+
+        const list = screen.getByRole("region", { name: "Notifications list" });
+        await waitFor(() => expect(within(list).getAllByTestId("notification-item")).toHaveLength(1));
+        expect(within(list).getByTestId("notification-item")).toHaveAttribute("data-priority", "HIGH");
     });
 });
 
@@ -147,9 +198,8 @@ describe("NotificationBell", () => {
 
     test("puts the item back to unread if marking it fails", async () => {
         process.env.NEXT_PUBLIC_USE_MOCKS = "false";
-        const page = { content: MOCK_NOTIFICATIONS.slice(0, 5), page: 0, size: 5, totalElements: 12, totalPages: 3 };
         mockedApi.get.mockImplementation(async (url: string) =>
-            url.endsWith("unread-count") ? { data: { count: 6 } } : { data: page },
+            url.endsWith("unread-count") ? { data: { count: 6, highCount: 0 } } : { data: MOCK_NOTIFICATIONS.slice(0, 5) },
         );
         mockedApi.patch.mockRejectedValueOnce(new Error("down"));
         renderBell();

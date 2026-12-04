@@ -6,12 +6,15 @@ export type NotificationType =
 | "REVIEW_MODERATED"
 | "SYSTEM";
 
+export type Priority = "HIGH" | "MEDIUM" | "LOW";
+
 export interface Notification {
     notificationId: number;
     recipientId: number;
     title: string;
     message: string;
     notificationType: NotificationType;
+    priority: Priority;
     isRead: boolean;
     readAt: string | null;
     createdAt: string;
@@ -27,4 +30,5 @@ export interface Page<T> {
 
 export interface UnreadCountResponse {
     count: number;
+    highCount: number;
 }

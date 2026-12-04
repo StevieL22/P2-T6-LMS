@@ -2,25 +2,28 @@
 
 import { useEffect, useState } from "react";
 
+import { AtRiskLearners, BroadcastForm } from "@/components/reports/AdminTools";
 import ReportsSummary from "@/components/reports/ReportsSummary";
-import { getReportSummary } from "@/services/report-service";
-import type { ReportSummary } from "@/types/report";
+import { getAtRiskLearners, getReportSummary } from "@/services/report-service";
+import type { AtRiskLearner, ReportSummary } from "@/types/report";
 
-// admin reports page (Sprint 1). Admin only access comes from M1's (protected) layout
+// Admin reports page for Sprint 1
 
 export default function AdminReportsPage() {
     const [summary, setSummary] = useState<ReportSummary | null>(null);
+    const [atRisk, setAtRisk] = useState<AtRiskLearner[]>([]);
     const [error, setError] = useState<string | null>(null);
-    // Bump to re-fetch
+    // Bump to fetch again
     const [reloadKey, setReloadKey] = useState(0);
     const [loadedKey, setLoadedKey] = useState(-1);
     const loading = loadedKey !== reloadKey;
     useEffect(() => {
         let cancelled = false;
-        getReportSummary()
-            .then((data) => {
+        Promise.all([getReportSummary(), getAtRiskLearners()])
+            .then(([data, learners]) => {
                 if (cancelled) return;
                 setSummary(data);
+                setAtRisk(learners);
                 setError(null);
             })
             .catch(() => {
@@ -62,7 +65,13 @@ export default function AdminReportsPage() {
                     </button>
                 </div>
             ) : summary ? (
-                <ReportsSummary summary={summary} />
+                <div className="space-y-6">
+                    <ReportsSummary summary={summary} />
+                    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                        <AtRiskLearners learners={atRisk} />
+                        <BroadcastForm />
+                    </div>
+                </div>
             ) : (
                 <p className="text-sm text-gray-500">Loading report...</p>
             )}

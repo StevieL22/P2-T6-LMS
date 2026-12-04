@@ -1,5 +1,5 @@
 import NotificationItem from "@/components/notifications/NotificationItem";
-import type { Notification } from "@/types/notification";
+import type { Notification, Priority } from "@/types/notification";
 
 export type NotificationFilter = "all" | "unread";
 
@@ -8,10 +8,12 @@ interface NotificationListProps {
     loading: boolean;
     error: string | null;
     filter: NotificationFilter;
+    priority?: Priority;
     page: number;
     totalPages: number;
     unreadCount: number;
     onFilterChange: (filter: NotificationFilter) => void;
+    onPriorityChange: (priority?: Priority) => void;
     onPageChange: (page: number) => void;
     onSelect: (notificationId: number) => void;
     onMarkAll: () => void;
@@ -24,10 +26,12 @@ export default function NotificationList({
     loading,
     error,
     filter,
+    priority,
     page,
     totalPages,
     unreadCount,
     onFilterChange,
+    onPriorityChange,
     onPageChange,
     onSelect,
     onMarkAll,
@@ -47,6 +51,19 @@ export default function NotificationList({
                         Unread ({unreadCount})
                     </button>
                 </div>
+                <label className="flex items-center gap-2 text-sm text-gray-700">
+                    Priority
+                    <select
+                        value={priority ?? ""}
+                        onChange={(event) => onPriorityChange((event.target.value || undefined) as Priority | undefined)}
+                        className="rounded-md border border-gray-300 px-2 py-1"
+                    >
+                        <option value="">All</option>
+                        <option value="HIGH">High</option>
+                        <option value="MEDIUM">Medium</option>
+                        <option value="LOW">Low</option>
+                    </select>
+                </label>
                 <button
                     type="button"
                     data-testid="mark-all-read"
@@ -71,7 +88,7 @@ export default function NotificationList({
                 <div className="px-4 py-10 text-center">
                     <p className="font-medium text-gray-900">You&apos;re all caught up</p>
                     <p className="text-sm text-gray-500">
-                        {filter === "unread" ? "No unread notifications." : "No notifications yet."}
+                        {filter === "unread" ? "No unread notifications." : priority ? "Nothing at this priority." : "No notifications yet."}
                     </p>
                 </div>
             ) : (

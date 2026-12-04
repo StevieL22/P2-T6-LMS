@@ -1,4 +1,4 @@
-import type { Notification, NotificationType } from "@/types/notification";
+import type { Notification, NotificationType, Priority } from "@/types/notification";
 
 // Short label above each notification
 const TYPE_LABELS: Record<NotificationType, string> = {
@@ -8,6 +8,13 @@ const TYPE_LABELS: Record<NotificationType, string> = {
     COURSE_COMPLETED: "Completion",
     REVIEW_MODERATED: "Review",
     SYSTEM: "Announcement",
+};
+
+// Badge text and colours per priority
+const PRIORITY_STYLES: Record<Priority, { label: string; className: string }> = {
+    HIGH: { label: "! High", className: "bg-red-100 text-red-700" },
+    MEDIUM: { label: "Medium", className: "bg-amber-100 text-amber-800" },
+    LOW: { label: "Low", className: "bg-gray-100 text-gray-600" },
 };
 
 /** Turns date into "just now" etc */
@@ -26,9 +33,10 @@ interface NotificationItemProps {
 }
 export default function NotificationItem({ notification, onSelect }: NotificationItemProps) {
     const unread = !notification.isRead;
+    const priority = PRIORITY_STYLES[notification.priority];
 
     return (
-        <li data-testid="notification-item" data-unread={unread}>
+        <li data-testid="notification-item" data-unread={unread} data-priority={notification.priority}>
             <button
                 type="button"
                 onClick={() => onSelect(notification.notificationId)}
@@ -40,7 +48,13 @@ export default function NotificationItem({ notification, onSelect }: Notificatio
                 />
                 <span className="min-w-0 flex-1">
                     <span className="flex items-center justify-between gap-2 text-xs text-gray-500">
-                        <span>{TYPE_LABELS[notification.notificationType]}</span>
+                        <span className="flex items-center gap-2">
+                            {TYPE_LABELS[notification.notificationType]}
+                            <span className={`rounded px-1.5 py-0.5 font-semibold ${priority.className}`}>
+                                {priority.label}
+                                <span className="sr-only"> priority</span>
+                            </span>
+                        </span>
                         <time dateTime={notification.createdAt}>{timeAgo(notification.createdAt)}</time>
                     </span>
                     <span className={`block text-sm ${unread ? "font-semibold text-gray-900" : "text-gray-700"}`}>

@@ -9,7 +9,7 @@ interface StatCardProps {
     hint?: string;
 }
 
-// One card; only used by ReportsSummary, so it lives here
+// Single KPI card used here only
 function StatCard({ label, value, hint }: StatCardProps) {
     return (
         <div data-testid="stat-card" className="rounded-lg border border-gray-200 bg-white p-4">
@@ -24,7 +24,7 @@ interface ReportsSummaryProps {
     summary: ReportSummary;
 }
 
-/** Admin KPI cards plus a users-by-role breakdown. Display only; the page fetches the data. */
+/** Admin KPI cards and role breakdown */
 export default function ReportsSummary({ summary }: ReportsSummaryProps) {
     const roles = Object.entries(summary.usersByRole) as [keyof ReportSummary["usersByRole"], number][];
 

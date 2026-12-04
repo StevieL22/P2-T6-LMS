@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type React from "react";
 
+import type { Notification, UnreadCountResponse } from "@/types/notification";
 import {
     getUnreadCount,
     markAllAsRead as markAllAsReadRequest,
@@ -12,27 +13,29 @@ import {
 // Shares the unread count for sync
 interface NotificationsContextValue {
     unreadCount: number;
+    highUnreadCount: number;
     refreshUnread: () => Promise<void>;
-    markAsRead: (notificationId: number) => Promise<void>;
+    markAsRead: (notification: Notification) => Promise<void>;
     markAllAsRead: () => Promise<void>;
 }
 
 interface NotificationsProviderProps {
     children: React.ReactNode;
-    // while m1's being devloped itll be temp
+    // Temporary until M1 is merged
     enabled?: boolean;
-    /** How often to re check unread count. */
+    /** How often to recheck unread */
     pollMs?: number;
 }
 
 const NotificationsContext = createContext<NotificationsContextValue | undefined>(undefined);
+const NONE: UnreadCountResponse = { count: 0, highCount: 0 };
 
 export function NotificationsProvider({ children, enabled = true, pollMs = 30000 }: NotificationsProviderProps) {
-    const [unreadCount, setUnreadCount] = useState(0);
+    const [counts, setCounts] = useState<UnreadCountResponse>(NONE);
 
     const refreshUnread = useCallback(async () => {
         try {
-            setUnreadCount(await getUnreadCount());
+            setCounts(await getUnreadCount());
         } catch {
             // keep the last known count
         }
@@ -42,7 +45,7 @@ export function NotificationsProvider({ children, enabled = true, pollMs = 30000
     useEffect(() => {
         if (!enabled) return;
         getUnreadCount()
-            .then(setUnreadCount)
+            .then(setCounts)
             .catch(() => {});
         const timer = setInterval(() => {
             if (document.visibilityState === "visible") {
@@ -52,26 +55,30 @@ export function NotificationsProvider({ children, enabled = true, pollMs = 30000
         return () => clearInterval(timer);
     }, [enabled, pollMs, refreshUnread]);
 
-    // Optimistic: drop the count and put it back if the request fails
-    const markAsRead = useCallback(async (notificationId: number) => {
-        setUnreadCount((count) => Math.max(0, count - 1));
+    // Optimistic update rolled back on failure
+    const markAsRead = useCallback(async (notification: Notification) => {
+        const high = notification.priority === "HIGH" ? 1 : 0;
+        setCounts((c) => ({ count: Math.max(0, c.count - 1), highCount: Math.max(0, c.highCount - high) }));
         try {
-            await markAsReadRequest(notificationId);
+            await markAsReadRequest(notification.notificationId);
         } catch (error) {
-            setUnreadCount((count) => count + 1);
+            setCounts((c) => ({ count: c.count + 1, highCount: c.highCount + high }));
             throw error;
         }
     }, []);
 
     const markAllAsRead = useCallback(async () => {
         await markAllAsReadRequest();
-        setUnreadCount(0);
+        setCounts(NONE);
     }, []);
 
-    // Signed out shows 0 without clearing it
+    // Signed out users see zero
     const value = useMemo(
-        () => ({ unreadCount: enabled ? unreadCount : 0, refreshUnread, markAsRead, markAllAsRead }),
-        [enabled, unreadCount, refreshUnread, markAsRead, markAllAsRead],
+        () => {
+            const shown = enabled ? counts : NONE;
+            return { unreadCount: shown.count, highUnreadCount: shown.highCount, refreshUnread, markAsRead, markAllAsRead };
+        },
+        [enabled, counts, refreshUnread, markAsRead, markAllAsRead],
     );
 
     return <NotificationsContext.Provider value={value}>{children}</NotificationsContext.Provider>;

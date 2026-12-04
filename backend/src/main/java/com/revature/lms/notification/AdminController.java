@@ -1,0 +1,59 @@
+package com.revature.lms.notification;
+
+import com.revature.lms.notification.NotificationDtos.AtRiskLearner;
+import com.revature.lms.notification.NotificationDtos.BroadcastRequest;
+import com.revature.lms.notification.NotificationDtos.BroadcastResponse;
+import com.revature.lms.notification.NotificationDtos.ReportSummaryResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+// Admin dashboard endpoints
+@RestController
+@RequestMapping("/api/v1/admin")
+@PreAuthorize("hasRole('ADMIN')")
+@SecurityRequirement(name = "bearerAuth")
+@Tag(name = "Admin reports", description = "Admin only reports and announcements")
+public class AdminController {
+    private static final Logger log = LoggerFactory.getLogger(AdminController.class);
+    private final ReportService reportService;
+    private final NotificationService notificationService;
+    public AdminController(ReportService reportService, NotificationService notificationService) {
+        this.reportService = reportService;
+        this.notificationService = notificationService;
+    }
+    @GetMapping("/reports/summary")
+    @Operation(summary = "LMS totals and rates")
+    public ReportSummaryResponse getSummary() {
+        return reportService.getSummary();
+    }
+    @GetMapping("/reports/at-risk")
+    @Operation(summary = "Learners whose latest attempt failed")
+    public List<AtRiskLearner> getAtRiskLearners() {
+        return reportService.getAtRiskLearners();
+    }
+    @PostMapping("/notifications/broadcast")
+    @Operation(summary = "Send an announcement with priority")
+    public BroadcastResponse broadcast(
+            @AuthenticationPrincipal(expression = "userId()") Long adminId,
+            @Valid @RequestBody BroadcastRequest request
+    ) {
+        List<Long> recipients = reportService.findRecipients(request.audience(), request.userIds());
+        int sent = notificationService.broadcast(recipients, request.priority(), request.title(), request.message());
+        // Audit trail for announcements
+        log.info("Admin {} broadcast {} priority to {} users", adminId, request.priority(), sent);
+        return new BroadcastResponse(sent);
+    }
+}

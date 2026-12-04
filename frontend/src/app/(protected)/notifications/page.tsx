@@ -7,9 +7,9 @@ import NotificationList from "@/components/notifications/NotificationList";
 import type { NotificationFilter } from "@/components/notifications/NotificationList";
 import { NotificationsProvider, useNotifications } from "@/contexts/NotificationsContext";
 import { getNotifications } from "@/services/notification-service";
-import type { Notification } from "@/types/notification";
+import type { Notification, Priority } from "@/types/notification";
 
-//  The provider wraps this page for now
+// Provider wraps this page for now
 
 const PAGE_SIZE = 10;
 
@@ -24,22 +24,23 @@ export default function NotificationsPage() {
 function NotificationsView() {
     const { unreadCount, markAsRead, markAllAsRead } = useNotifications();
     const [filter, setFilter] = useState<NotificationFilter>("all");
+    const [priority, setPriority] = useState<Priority | undefined>();
     const [page, setPage] = useState(0);
     const [items, setItems] = useState<Notification[]>([]);
     const [totalPages, setTotalPages] = useState(1);
     const [error, setError] = useState<string | null>(null);
 
-    // Bump to re-fetch the current page
+    // Bump to fetch the page again
     const [reloadKey, setReloadKey] = useState(0);
 
-    // Loading until the response for the current page/filter/reload has arrived
-    const requestKey = `${page}-${filter}-${reloadKey}`;
+    // Loading until this request returns
+    const requestKey = `${page}-${filter}-${priority}-${reloadKey}`;
     const [loadedKey, setLoadedKey] = useState<string | null>(null);
     const loading = loadedKey !== requestKey;
 
     useEffect(() => {
         let cancelled = false;
-        getNotifications(page, PAGE_SIZE, filter === "unread")
+        getNotifications(page, PAGE_SIZE, filter === "unread", priority)
             .then((result) => {
                 if (cancelled) return;
                 setItems(result.content);
@@ -55,10 +56,14 @@ function NotificationsView() {
         return () => {
             cancelled = true;
         };
-    }, [page, filter, reloadKey, requestKey]);
+    }, [page, filter, priority, reloadKey, requestKey]);
 
     function changeFilter(next: NotificationFilter) {
         setFilter(next);
+        setPage(0);
+    }
+    function changePriority(next?: Priority) {
+        setPriority(next);
         setPage(0);
     }
 
@@ -69,7 +74,7 @@ function NotificationsView() {
             current.map((n) => (n.notificationId === notificationId ? { ...n, isRead: true } : n)),
         );
         try {
-            await markAsRead(notificationId);
+            await markAsRead(item);
         } catch {
             setItems((current) =>
                 current.map((n) => (n.notificationId === notificationId ? { ...n, isRead: false } : n)),
@@ -102,10 +107,12 @@ function NotificationsView() {
                 loading={loading}
                 error={error}
                 filter={filter}
+                priority={priority}
                 page={page}
                 totalPages={totalPages}
                 unreadCount={unreadCount}
                 onFilterChange={changeFilter}
+                onPriorityChange={changePriority}
                 onPageChange={setPage}
                 onSelect={handleSelect}
                 onMarkAll={handleMarkAll}
