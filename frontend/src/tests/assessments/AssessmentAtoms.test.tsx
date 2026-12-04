@@ -12,15 +12,15 @@ import EmptyState from "@/components/molecules/EmptyState/EmptyState";
 import ErrorAlert from "@/components/molecules/ErrorAlert/ErrorAlert";
 import ViewAsToggle from "@/components/molecules/ViewAsToggle/ViewAsToggle";
 import { getCurrentUser, setViewAs } from "@/services/assessment-session";
-import type { ApiError, AttemptResult, QuestionView } from "@/types/assessment";
+import type { ApiError, AssessmentStatus, AttemptResult, QuestionView } from "@/types/assessment";
 
 describe("StatusBadge", () => {
-    test.each([
+    test.each<[AssessmentStatus, string]>([
         ["DRAFT", "Draft"],
         ["PUBLISHED", "Published"],
         ["CLOSED", "Closed"],
         ["ARCHIVED", "Archived"],
-    ] as const)("%s is shown as %s", (status, label) => {
+    ])("%s is shown as %s", (status, label) => {
         render(<StatusBadge status={status} />);
         expect(screen.getByText(label)).toBeInTheDocument();
     });

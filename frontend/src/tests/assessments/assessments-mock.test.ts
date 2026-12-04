@@ -17,7 +17,7 @@ import {
     mockUpdateSettings,
     resetAssessmentMocks,
 } from "@/services/mocks/assessments.mock";
-import type { Assessment, CreateAssessmentRequest, CurrentUser } from "@/types/assessment";
+import type { Assessment, CreateAssessmentRequest, CurrentUser, LifecycleAction } from "@/types/assessment";
 
 // The mock is an in-memory copy of the backend rules, so mock-mode demos behave like the real API.
 // Seed: course 1 (trainer 5) has 101 Java Basics PUBLISHED (15 min, 3 attempts), 102 OOP DRAFT,
@@ -199,13 +199,13 @@ describe("lifecycle", () => {
         expect(mockChangeStatus(TRAINER, 102, "publish").publishedAt).toBe(NOW.toISOString());
     });
 
-    test.each([
+    test.each<[number, LifecycleAction]>([
         [101, "publish"],
         [102, "close"],
         [101, "reopen"],
         [102, "archive"],
         [104, "reopen"],
-    ] as const)("quiz %i cannot %s from its current status (409)", (id, action) => {
+    ])("quiz %i cannot %s from its current status (409)", (id, action) => {
         expectApiError(() => mockChangeStatus(TRAINER, id, action), 409, "INVALID_STATUS_TRANSITION");
     });
 
