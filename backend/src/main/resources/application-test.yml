@@ -1,0 +1,15 @@
+spring:
+  datasource:
+    # Create the schema before Hibernate runs DDL for the explicitly mapped tables.
+    url: jdbc:h2:mem:lms_test;INIT=CREATE SCHEMA IF NOT EXISTS monolith
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: true
+
+  flyway:
+    enabled: false
