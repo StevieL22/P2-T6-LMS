@@ -11,6 +11,7 @@ import {
 import { getApiErrorMessage } from "@/lib/api-error";
 import type { UserProfile, UserRole } from "@/types/api";
 import styles from "./admin.module.css";
+import Link from "next/link";
 
 export const instant = false;
 
@@ -201,6 +202,12 @@ export default function AdminDashboard() {
                     <p>Team 6 Learning Management System</p>
                 </div>
 
+                <Link
+                    href="/profile"
+                    className={styles.logoutButton}
+                >
+                    My Profile
+                </Link>
                 <button
                     className={styles.logoutButton}
                     onClick={handleLogout}

@@ -27,6 +27,7 @@ interface AuthContextValue {
     login: (response: AuthenticationResponse) => Promise<void>;
     demoLogin: (role: RoleName) => void;
     logout: () => void;
+    updateUser: (profile: UserProfileResponse) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -84,6 +85,11 @@ export function AuthProvider({
         setIsLoading(false);
     }, []);
 
+    const updateUser = useCallback(
+        (profile: UserProfileResponse) => {
+            setUser(profile);
+    }, []);
+
     const logout = useCallback(() => {
         setUser(null);
         setAccessToken(null);
@@ -102,6 +108,7 @@ export function AuthProvider({
             login,
             demoLogin,
             logout,
+            updateUser,
         }),
         [
             user,
@@ -111,6 +118,7 @@ export function AuthProvider({
             login,
             demoLogin,
             logout,
+            updateUser,
         ],
     );
 
