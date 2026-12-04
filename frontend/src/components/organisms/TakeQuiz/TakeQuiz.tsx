@@ -10,17 +10,35 @@ import ErrorAlert from "@/components/molecules/ErrorAlert/ErrorAlert";
 import { useAssessmentResource } from "@/hooks/useAssessmentResource";
 import { startAttempt, submitAttempt, toApiError } from "@/services/assessment-service";
 import { useCurrentUser } from "@/services/assessment-session";
-import type { ApiError, AttemptResult } from "@/types/assessment";
+import type { ApiError, AttemptResult, AttemptStart } from "@/types/assessment";
+
+function BackLink({ assessmentId }: { assessmentId: number }) {
+    return <Link href={`/assessments/${assessmentId}`} className="text-blue-700 underline">Back to quiz</Link>;
+}
 
 /**
  * Organism (learner): start or resume an attempt, answer, submit, see the result.
  * The countdown shows the SERVER's deadline and submits automatically at zero; if the browser was
  * asleep and the server says it's too late, the server wins and its message is shown.
+ *
+ * Every visit asks the server again (POST .../attempts): it returns the attempt IN_PROGRESS (resumed)
+ * or starts a new one. The answers and the result live in <AttemptForm key={attemptId}>, so another
+ * attempt always starts clean - Next 16 keeps a left page's state, which once showed an old result.
  */
 export default function TakeQuiz({ assessmentId }: { assessmentId: number }) {
     const user = useCurrentUser();
     const { loading, data: attempt, error } = useAssessmentResource(
         `${assessmentId}:${user.userId}`, () => startAttempt(assessmentId));
+
+    if (loading) return <LoadingIndicator label="Starting your attempt..." />;
+    if (error || !attempt) {
+        return <div className="space-y-3">{error && <ErrorAlert error={error} />}<BackLink assessmentId={assessmentId} /></div>;
+    }
+    return <AttemptForm key={attempt.attemptId} assessmentId={assessmentId} attempt={attempt} />;
+}
+
+/** One attempt: questions, countdown, submit, then its result. */
+function AttemptForm({ assessmentId, attempt }: { assessmentId: number; attempt: AttemptStart }) {
     const [answers, setAnswers] = useState<Record<number, number>>({});
     const answersRef = useRef<Record<number, number>>({});
     const submittingRef = useRef(false);
@@ -28,12 +46,7 @@ export default function TakeQuiz({ assessmentId }: { assessmentId: number }) {
     const [result, setResult] = useState<AttemptResult | null>(null);
     const [submitError, setSubmitError] = useState<ApiError | null>(null);
 
-    const backLink = (
-        <Link href={`/assessments/${assessmentId}`} className="text-blue-700 underline">Back to quiz</Link>
-    );
-
-    if (loading) return <LoadingIndicator label="Starting your attempt..." />;
-    if (error || !attempt) return <div className="space-y-3">{error && <ErrorAlert error={error} />}{backLink}</div>;
+    const backLink = <BackLink assessmentId={assessmentId} />;
 
     const questions = attempt.assessment.questions;
 
@@ -43,7 +56,7 @@ export default function TakeQuiz({ assessmentId }: { assessmentId: number }) {
     }
 
     async function submit() {
-        if (!attempt || submittingRef.current) return;
+        if (submittingRef.current) return;
         submittingRef.current = true;
         setSubmitting(true);
         setSubmitError(null);

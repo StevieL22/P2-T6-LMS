@@ -39,6 +39,10 @@ export function useAssessmentResource<T>(key: string, load: () => Promise<T>) {
         );
         return () => {
             cancelled = true;
+            // Next 16 (cacheComponents) HIDES a page you leave instead of unmounting it, keeping its state,
+            // and runs this cleanup. Forget the result, so coming back shows "loading" and then FRESH data
+            // (this effect runs again when the page is shown) - never an old result.
+            setState({ key: null });
         };
     }, [fullKey]);
 

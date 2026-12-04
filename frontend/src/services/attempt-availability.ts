@@ -26,7 +26,14 @@ const MESSAGES: Record<BlockReason, string> = {
 
 const blocked = (reason: BlockReason): NextAttemptAction => ({ kind: "blocked", reason, message: MESSAGES[reason] });
 
-/** The server still accepts the attempt until deadline + grace (AttemptService.SUBMIT_GRACE). */
+/**
+ * Can this IN_PROGRESS attempt still be resumed? The server accepts it until deadline + grace
+ * (AttemptService.SUBMIT_GRACE); after that, the next start marks it EXPIRED.
+ */
+export function canResume(attempt: AttemptResult, now: number = Date.now()): boolean {
+    return attempt.status === "IN_PROGRESS" && hasTimeLeft(attempt, now);
+}
+
 function hasTimeLeft(attempt: AttemptResult, now: number): boolean {
     return attempt.deadlineAt === null || now <= Date.parse(attempt.deadlineAt) + SUBMIT_GRACE_MS;
 }
@@ -51,7 +58,7 @@ export function attemptAvailability(
     const remaining = Math.max(0, max - used);
     const summary = { used, max, remaining, usedText: `${used} of ${max} attempts used` };
 
-    const open = attempts.find((a) => a.status === "IN_PROGRESS" && hasTimeLeft(a, now));
+    const open = attempts.find((a) => canResume(a, now));
     if (open) return { ...summary, action: { kind: "resume", attemptId: open.attemptId } };
 
     if (!quiz.acceptingAttempts) {

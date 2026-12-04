@@ -10,9 +10,13 @@ import { useAssessmentResource } from "@/hooks/useAssessmentResource";
 import { formatDate } from "@/services/assessment-routes";
 import { getMyAttempts } from "@/services/assessment-service";
 import { useCurrentUser } from "@/services/assessment-session";
+import { canResume } from "@/services/attempt-availability";
 import type { AttemptResult } from "@/types/assessment";
 
-/** The learner's attempts as a table, each linking to its result (no loading of its own). */
+/**
+ * The learner's attempts as a table (no loading of its own). A finished attempt links to its result;
+ * an attempt still IN_PROGRESS links back to the take page ("Resume") while the server would accept it.
+ */
 export function AttemptHistoryTable({ assessmentId, attempts }: { assessmentId: number; attempts: AttemptResult[] }) {
     if (attempts.length === 0) return <EmptyState message="You have not attempted this quiz yet." />;
     return (
@@ -28,16 +32,26 @@ export function AttemptHistoryTable({ assessmentId, attempts }: { assessmentId: 
                         <td>{attempt.score === null ? "-" : `${attempt.score}%`}</td>
                         <td><PassFailBadge passed={attempt.passed} /></td>
                         <td>{formatDate(attempt.submittedAt)}</td>
-                        <td>
-                            <Link href={`/assessments/${assessmentId}/results/${attempt.attemptId}`} className="text-blue-700 underline">
-                                View result
-                            </Link>
-                        </td>
+                        <td><AttemptLink assessmentId={assessmentId} attempt={attempt} /></td>
                     </tr>
                 ))}
             </tbody>
         </table>
     );
+}
+
+function AttemptLink({ assessmentId, attempt }: { assessmentId: number; attempt: AttemptResult }) {
+    if (attempt.status !== "IN_PROGRESS") {
+        return (
+            <Link href={`/assessments/${assessmentId}/results/${attempt.attemptId}`} className="text-blue-700 underline">
+                View result
+            </Link>
+        );
+    }
+    if (canResume(attempt)) {
+        return <Link href={`/assessments/${assessmentId}/take`} className="text-blue-700 underline">Resume</Link>;
+    }
+    return <span className="text-gray-500">Time ran out</span>;
 }
 
 /** Organism (learner): loads my attempts at one quiz and shows them. */
