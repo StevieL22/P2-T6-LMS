@@ -1,0 +1,2124 @@
+{
+  "info": {
+    "_postman_id": "5d372f3d-8a91-55a1-bcf4-f2b58957546c",
+    "name": "M5 - Assessment Management API",
+    "description": "Every /api/v1 endpoint of the Assessment module (M5), in order: run the whole collection with the Collection Runner. Each request has tests for its status code (incl. 401/403/409) and the error code. See DOCS/postman/README.md for setup (secret, test users, course, enrolments).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Signs test tokens in the Identity module's format (HS256, sub = user id, claim role) from the",
+          "// jwtSecretBase64 environment value - the SAME secret the backend runs with (APP_SECURITY_JWT_SECRET).",
+          "// If jwtSecretBase64 is empty, put tokens from the real login into the *Token variables instead.",
+          "const secret = pm.environment.get('jwtSecretBase64');",
+          "if (secret) {",
+          "    const b64url = (words) => CryptoJS.enc.Base64.stringify(words).replace(/=+$/, '').replace(/\\+/g, '-').replace(/\\//g, '_');",
+          "    const now = Math.floor(Date.now() / 1000);",
+          "    const sign = (userId, role) => {",
+          "        const header = b64url(CryptoJS.enc.Utf8.parse(JSON.stringify({ alg: 'HS256', typ: 'JWT' })));",
+          "        const payload = b64url(CryptoJS.enc.Utf8.parse(JSON.stringify({",
+          "            iss: pm.environment.get('issuer'), sub: String(userId), role, iat: now, exp: now + 900 })));",
+          "        const signature = b64url(CryptoJS.HmacSHA256(header + '.' + payload, CryptoJS.enc.Base64.parse(secret)));",
+          "        return header + '.' + payload + '.' + signature;",
+          "    };",
+          "    pm.collectionVariables.set('trainerToken', sign(pm.environment.get('trainerId'), 'TRAINER'));",
+          "    pm.collectionVariables.set('otherTrainerToken', sign(pm.environment.get('otherTrainerId'), 'TRAINER'));",
+          "    pm.collectionVariables.set('learnerToken', sign(pm.environment.get('learnerId'), 'LEARNER'));",
+          "    pm.collectionVariables.set('otherLearnerToken', sign(pm.environment.get('otherLearnerId'), 'LEARNER'));",
+          "    pm.collectionVariables.set('notEnrolledToken', sign(pm.environment.get('notEnrolledId'), 'LEARNER'));",
+          "    if (!pm.environment.get('token')) { pm.variables.set('token', pm.collectionVariables.get('trainerToken')); }",
+          "}",
+          "pm.collectionVariables.set('brokenToken', 'not.a.valid-token');"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "trainerToken",
+      "value": ""
+    },
+    {
+      "key": "otherTrainerToken",
+      "value": ""
+    },
+    {
+      "key": "learnerToken",
+      "value": ""
+    },
+    {
+      "key": "otherLearnerToken",
+      "value": ""
+    },
+    {
+      "key": "notEnrolledToken",
+      "value": ""
+    },
+    {
+      "key": "brokenToken",
+      "value": ""
+    },
+    {
+      "key": "assessmentId",
+      "value": ""
+    },
+    {
+      "key": "attemptId",
+      "value": ""
+    },
+    {
+      "key": "q1Id",
+      "value": ""
+    },
+    {
+      "key": "q2Id",
+      "value": ""
+    },
+    {
+      "key": "q1RightOptionId",
+      "value": ""
+    },
+    {
+      "key": "q2RightOptionId",
+      "value": ""
+    },
+    {
+      "key": "codingAssessmentId",
+      "value": ""
+    },
+    {
+      "key": "codingAttemptId",
+      "value": ""
+    },
+    {
+      "key": "codingQuestionId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "0. Security - who are you? (401)",
+      "description": "No token, or a token the server can't verify, is 401 UNAUTHENTICATED.",
+      "item": [
+        {
+          "name": "List quizzes WITHOUT a token -> 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"error code is UNAUTHENTICATED\", () => pm.expect(pm.response.json().code).to.eql(\"UNAUTHENTICATED\"));",
+                  "pm.test(\"error JSON has the standard fields\", () => pm.expect(pm.response.json()).to.include.keys(\"timestamp\", \"status\", \"code\", \"message\", \"path\", \"fieldErrors\", \"traceId\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/courses/{{courseId}}/assessments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "courses",
+                "{{courseId}}",
+                "assessments"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "List quizzes with a BROKEN token -> 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"error code is UNAUTHENTICATED\", () => pm.expect(pm.response.json().code).to.eql(\"UNAUTHENTICATED\"));",
+                  "pm.test(\"error JSON has the standard fields\", () => pm.expect(pm.response.json()).to.include.keys(\"timestamp\", \"status\", \"code\", \"message\", \"path\", \"fieldErrors\", \"traceId\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/courses/{{courseId}}/assessments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "courses",
+                "{{courseId}}",
+                "assessments"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{brokenToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Trainer - build and publish a quiz",
+      "description": "",
+      "item": [
+        {
+          "name": "Create quiz with invalid fields -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"error code is VALIDATION_FAILED\", () => pm.expect(pm.response.json().code).to.eql(\"VALIDATION_FAILED\"));",
+                  "pm.test(\"error JSON has the standard fields\", () => pm.expect(pm.response.json()).to.include.keys(\"timestamp\", \"status\", \"code\", \"message\", \"path\", \"fieldErrors\", \"traceId\"));",
+                  "pm.test(\"field errors listed\", () => pm.expect(pm.response.json().fieldErrors.length).to.be.above(0));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/courses/{{courseId}}/assessments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "courses",
+                "{{courseId}}",
+                "assessments"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{trainerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"\",\n  \"passingScore\": 150,\n  \"maxAttempts\": 1,\n  \"questions\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Create quiz (DRAFT) -> 201",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 201\", () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set(\"assessmentId\", body.id);",
+                  "pm.test(\"starts as DRAFT\", () => pm.expect(body.status).to.eql(\"DRAFT\"));",
+                  "pm.test(\"Location header points to the quiz\", () => pm.expect(pm.response.headers.get(\"Location\")).to.include(\"/api/v1/assessments/\" + body.id));",
+                  "pm.test(\"trainer sees the correct option\", () => pm.expect(body.questions[0].options[0].correct).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/courses/{{courseId}}/assessments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "courses",
+                "{{courseId}}",
+                "assessments"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{trainerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Java Basics (Postman)\",\n  \"description\": \"Created by the Postman collection\",\n  \"passingScore\": 60,\n  \"maxAttempts\": 3,\n  \"timeLimitMinutes\": 15,\n  \"dueAt\": null,\n  \"questions\": [\n    {\n      \"prompt\": \"Which type holds whole numbers?\",\n      \"type\": \"SINGLE_CHOICE\",\n      \"points\": 2,\n      \"options\": [\n        {\n          \"text\": \"int\",\n          \"correct\": true\n        },\n        {\n          \"text\": \"String\",\n          \"correct\": false\n        },\n        {\n          \"text\": \"boolean\",\n          \"correct\": false\n        }\n      ]\n    },\n    {\n      \"prompt\": \"Java is statically typed.\",\n      \"type\": \"TRUE_FALSE\",\n      \"points\": 1,\n      \"options\": [\n        {\n          \"text\": \"True\",\n          \"correct\": true\n        },\n        {\n          \"text\": \"False\",\n          \"correct\": false\n        }\n      ]\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Edit the draft (replace questions) -> 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"title changed\", () => pm.expect(pm.response.json().title).to.eql(\"Java Basics v2 (Postman)\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/assessments/{{assessmentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assessments",
+                "{{assessmentId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{trainerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Java Basics v2 (Postman)\",\n  \"description\": \"Created by the Postman collection\",\n  \"passingScore\": 60,\n  \"maxAttempts\": 3,\n  \"timeLimitMinutes\": 15,\n  \"dueAt\": null,\n  \"questions\": [\n    {\n      \"prompt\": \"Which type holds whole numbers?\",\n      \"type\": \"SINGLE_CHOICE\",\n      \"points\": 2,\n      \"options\": [\n        {\n          \"text\": \"int\",\n          \"correct\": true\n        },\n        {\n          \"text\": \"String\",\n          \"correct\": false\n        },\n        {\n          \"text\": \"boolean\",\n          \"correct\": false\n        }\n      ]\n    },\n    {\n      \"prompt\": \"Java is statically typed.\",\n      \"type\": \"TRUE_FALSE\",\n      \"points\": 1,\n      \"options\": [\n        {\n          \"text\": \"True\",\n          \"correct\": true\n        },\n        {\n          \"text\": \"False\",\n          \"correct\": false\n        }\n      ]\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Get quiz as its trainer -> 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/assessments/{{assessmentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assessments",
+                "{{assessmentId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{trainerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "List course quizzes as trainer -> 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"the new quiz is listed\", () => pm.expect(pm.response.json().map(q => q.id)).to.include(pm.collectionVariables.get(\"assessmentId\")));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/courses/{{courseId}}/assessments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "courses",
+                "{{courseId}}",
+                "assessments"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{trainerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Learner opens the DRAFT -> 404 (drafts are hidden)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"error code is ASSESSMENT_NOT_FOUND\", () => pm.expect(pm.response.json().code).to.eql(\"ASSESSMENT_NOT_FOUND\"));",
+                  "pm.test(\"error JSON has the standard fields\", () => pm.expect(pm.response.json()).to.include.keys(\"timestamp\", \"status\", \"code\", \"message\", \"path\", \"fieldErrors\", \"traceId\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/assessments/{{assessmentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assessments",
+                "{{assessmentId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Publish -> 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"now PUBLISHED\", () => pm.expect(pm.response.json().status).to.eql(\"PUBLISHED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/assessments/{{assessmentId}}/publish",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assessments",
+                "{{assessmentId}}",
+                "publish"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{trainerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Publish again -> 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"error code is INVALID_STATUS_TRANSITION\", () => pm.expect(pm.response.json().code).to.eql(\"INVALID_STATUS_TRANSITION\"));",
+                  "pm.test(\"error JSON has the standard fields\", () => pm.expect(pm.response.json()).to.include.keys(\"timestamp\", \"status\", \"code\", \"message\", \"path\", \"fieldErrors\", \"traceId\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/assessments/{{assessmentId}}/publish",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assessments",
+                "{{assessmentId}}",
+                "publish"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{trainerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Edit questions after publishing -> 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"error code is ASSESSMENT_NOT_EDITABLE\", () => pm.expect(pm.response.json().code).to.eql(\"ASSESSMENT_NOT_EDITABLE\"));",
+                  "pm.test(\"error JSON has the standard fields\", () => pm.expect(pm.response.json()).to.include.keys(\"timestamp\", \"status\", \"code\", \"message\", \"path\", \"fieldErrors\", \"traceId\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/assessments/{{assessmentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assessments",
+                "{{assessmentId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{trainerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Java Basics (Postman)\",\n  \"description\": \"Created by the Postman collection\",\n  \"passingScore\": 60,\n  \"maxAttempts\": 3,\n  \"timeLimitMinutes\": 15,\n  \"dueAt\": null,\n  \"questions\": [\n    {\n      \"prompt\": \"Which type holds whole numbers?\",\n      \"type\": \"SINGLE_CHOICE\",\n      \"points\": 2,\n      \"options\": [\n        {\n          \"text\": \"int\",\n          \"correct\": true\n        },\n        {\n          \"text\": \"String\",\n          \"correct\": false\n        },\n        {\n          \"text\": \"boolean\",\n          \"correct\": false\n        }\n      ]\n    },\n    {\n      \"prompt\": \"Java is statically typed.\",\n      \"type\": \"TRUE_FALSE\",\n      \"points\": 1,\n      \"options\": [\n        {\n          \"text\": \"True\",\n          \"correct\": true\n        },\n        {\n          \"text\": \"False\",\n          \"correct\": false\n        }\n      ]\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Change settings (1 attempt, no time limit) -> 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"maxAttempts is 1\", () => pm.expect(pm.response.json().maxAttempts).to.eql(1));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/assessments/{{assessmentId}}/settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assessments",
+                "{{assessmentId}}",
+                "settings"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{trainerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"maxAttempts\": 1,\n  \"timeLimitMinutes\": null,\n  \"dueAt\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Security - you may not (403)",
+      "description": "",
+      "item": [
+        {
+          "name": "Learner tries to create a quiz -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"error code is ACCESS_DENIED\", () => pm.expect(pm.response.json().code).to.eql(\"ACCESS_DENIED\"));",
+                  "pm.test(\"error JSON has the standard fields\", () => pm.expect(pm.response.json()).to.include.keys(\"timestamp\", \"status\", \"code\", \"message\", \"path\", \"fieldErrors\", \"traceId\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/courses/{{courseId}}/assessments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "courses",
+                "{{courseId}}",
+                "assessments"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Java Basics (Postman)\",\n  \"description\": \"Created by the Postman collection\",\n  \"passingScore\": 60,\n  \"maxAttempts\": 3,\n  \"timeLimitMinutes\": 15,\n  \"dueAt\": null,\n  \"questions\": [\n    {\n      \"prompt\": \"Which type holds whole numbers?\",\n      \"type\": \"SINGLE_CHOICE\",\n      \"points\": 2,\n      \"options\": [\n        {\n          \"text\": \"int\",\n          \"correct\": true\n        },\n        {\n          \"text\": \"String\",\n          \"correct\": false\n        },\n        {\n          \"text\": \"boolean\",\n          \"correct\": false\n        }\n      ]\n    },\n    {\n      \"prompt\": \"Java is statically typed.\",\n      \"type\": \"TRUE_FALSE\",\n      \"points\": 1,\n      \"options\": [\n        {\n          \"text\": \"True\",\n          \"correct\": true\n        },\n        {\n          \"text\": \"False\",\n          \"correct\": false\n        }\n      ]\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Another course's trainer opens the quiz -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"error code is NOT_COURSE_OWNER\", () => pm.expect(pm.response.json().code).to.eql(\"NOT_COURSE_OWNER\"));",
+                  "pm.test(\"error JSON has the standard fields\", () => pm.expect(pm.response.json()).to.include.keys(\"timestamp\", \"status\", \"code\", \"message\", \"path\", \"fieldErrors\", \"traceId\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/assessments/{{assessmentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assessments",
+                "{{assessmentId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{otherTrainerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Another course's trainer closes the quiz -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"error code is NOT_COURSE_OWNER\", () => pm.expect(pm.response.json().code).to.eql(\"NOT_COURSE_OWNER\"));",
+                  "pm.test(\"error JSON has the standard fields\", () => pm.expect(pm.response.json()).to.include.keys(\"timestamp\", \"status\", \"code\", \"message\", \"path\", \"fieldErrors\", \"traceId\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/assessments/{{assessmentId}}/close",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assessments",
+                "{{assessmentId}}",
+                "close"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{otherTrainerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Not-enrolled learner lists the course -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"error code is NOT_ENROLLED\", () => pm.expect(pm.response.json().code).to.eql(\"NOT_ENROLLED\"));",
+                  "pm.test(\"error JSON has the standard fields\", () => pm.expect(pm.response.json()).to.include.keys(\"timestamp\", \"status\", \"code\", \"message\", \"path\", \"fieldErrors\", \"traceId\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/courses/{{courseId}}/assessments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "courses",
+                "{{courseId}}",
+                "assessments"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{notEnrolledToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Trainer tries to take the quiz -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"error code is ACCESS_DENIED\", () => pm.expect(pm.response.json().code).to.eql(\"ACCESS_DENIED\"));",
+                  "pm.test(\"error JSON has the standard fields\", () => pm.expect(pm.response.json()).to.include.keys(\"timestamp\", \"status\", \"code\", \"message\", \"path\", \"fieldErrors\", \"traceId\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/assessments/{{assessmentId}}/attempts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assessments",
+                "{{assessmentId}}",
+                "attempts"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{trainerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Learner - take the quiz",
+      "description": "",
+      "item": [
+        {
+          "name": "List course quizzes as learner -> 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"the published quiz is listed\", () => pm.expect(pm.response.json().map(q => q.id)).to.include(pm.collectionVariables.get(\"assessmentId\")));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/courses/{{courseId}}/assessments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "courses",
+                "{{courseId}}",
+                "assessments"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get quiz as learner -> 200, no correct answers",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"no \\\"correct\\\" flags\", () => pm.expect(pm.response.text()).to.not.include(\"\\\"correct\\\"\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/assessments/{{assessmentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assessments",
+                "{{assessmentId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Start attempt -> 201",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 201\", () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set(\"attemptId\", body.attemptId);",
+                  "const [q1, q2] = body.assessment.questions;",
+                  "pm.collectionVariables.set(\"q1Id\", q1.id);",
+                  "pm.collectionVariables.set(\"q2Id\", q2.id);",
+                  "// The learner's view has no \"correct\" flag, so pick options by their text (the right answers here).",
+                  "pm.collectionVariables.set(\"q1RightOptionId\", q1.options.find(o => o.text === \"int\").id);",
+                  "pm.collectionVariables.set(\"q2RightOptionId\", q2.options.find(o => o.text === \"True\").id);",
+                  "pm.test(\"learner never receives correct answers\", () => pm.expect(pm.response.text()).to.not.include(\"\\\"correct\\\"\"));",
+                  "pm.test(\"attempt 1, new\", () => { pm.expect(body.attemptNumber).to.eql(1); pm.expect(body.resumed).to.eql(false); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/assessments/{{assessmentId}}/attempts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assessments",
+                "{{assessmentId}}",
+                "attempts"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Start again -> 200, resumes the SAME attempt",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"same attempt, resumed\", () => { const b = pm.response.json(); pm.expect(b.attemptId).to.eql(pm.collectionVariables.get(\"attemptId\")); pm.expect(b.resumed).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/assessments/{{assessmentId}}/attempts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assessments",
+                "{{assessmentId}}",
+                "attempts"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Another learner submits my attempt -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"error code is NOT_ATTEMPT_OWNER\", () => pm.expect(pm.response.json().code).to.eql(\"NOT_ATTEMPT_OWNER\"));",
+                  "pm.test(\"error JSON has the standard fields\", () => pm.expect(pm.response.json()).to.include.keys(\"timestamp\", \"status\", \"code\", \"message\", \"path\", \"fieldErrors\", \"traceId\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/attempts/{{attemptId}}/submit",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "attempts",
+                "{{attemptId}}",
+                "submit"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{otherLearnerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"answers\": [\n    { \"questionId\": {{q1Id}}, \"selectedOptionId\": {{q1RightOptionId}} },\n    { \"questionId\": {{q2Id}}, \"selectedOptionId\": {{q2RightOptionId}} }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Submit with neither option nor code -> 400",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"error code is VALIDATION_FAILED\", () => pm.expect(pm.response.json().code).to.eql(\"VALIDATION_FAILED\"));",
+                  "pm.test(\"error JSON has the standard fields\", () => pm.expect(pm.response.json()).to.include.keys(\"timestamp\", \"status\", \"code\", \"message\", \"path\", \"fieldErrors\", \"traceId\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/attempts/{{attemptId}}/submit",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "attempts",
+                "{{attemptId}}",
+                "submit"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{ \"answers\": [ { \"questionId\": {{q1Id}} } ] }",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Submit answers -> 200, scored",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test(\"submitted, 3/3 = 100%, passed\", () => { pm.expect(r.status).to.eql(\"SUBMITTED\"); pm.expect(r.earnedPoints).to.eql(3); pm.expect(r.score).to.eql(100); pm.expect(r.passed).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/attempts/{{attemptId}}/submit",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "attempts",
+                "{{attemptId}}",
+                "submit"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"answers\": [\n    { \"questionId\": {{q1Id}}, \"selectedOptionId\": {{q1RightOptionId}} },\n    { \"questionId\": {{q2Id}}, \"selectedOptionId\": {{q2RightOptionId}} }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Submit the same attempt again -> 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"error code is ATTEMPT_NOT_IN_PROGRESS\", () => pm.expect(pm.response.json().code).to.eql(\"ATTEMPT_NOT_IN_PROGRESS\"));",
+                  "pm.test(\"error JSON has the standard fields\", () => pm.expect(pm.response.json()).to.include.keys(\"timestamp\", \"status\", \"code\", \"message\", \"path\", \"fieldErrors\", \"traceId\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/attempts/{{attemptId}}/submit",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "attempts",
+                "{{attemptId}}",
+                "submit"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"answers\": [\n    { \"questionId\": {{q1Id}}, \"selectedOptionId\": {{q1RightOptionId}} },\n    { \"questionId\": {{q2Id}}, \"selectedOptionId\": {{q2RightOptionId}} }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Start a 2nd attempt (max is 1) -> 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"error code is MAX_ATTEMPTS_REACHED\", () => pm.expect(pm.response.json().code).to.eql(\"MAX_ATTEMPTS_REACHED\"));",
+                  "pm.test(\"error JSON has the standard fields\", () => pm.expect(pm.response.json()).to.include.keys(\"timestamp\", \"status\", \"code\", \"message\", \"path\", \"fieldErrors\", \"traceId\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/assessments/{{assessmentId}}/attempts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assessments",
+                "{{assessmentId}}",
+                "attempts"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "My attempt history -> 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"one attempt\", () => pm.expect(pm.response.json().length).to.eql(1));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/assessments/{{assessmentId}}/attempts/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assessments",
+                "{{assessmentId}}",
+                "attempts",
+                "me"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get my attempt -> 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/attempts/{{attemptId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "attempts",
+                "{{attemptId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Another learner reads my attempt -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"error code is NOT_ATTEMPT_OWNER\", () => pm.expect(pm.response.json().code).to.eql(\"NOT_ATTEMPT_OWNER\"));",
+                  "pm.test(\"error JSON has the standard fields\", () => pm.expect(pm.response.json()).to.include.keys(\"timestamp\", \"status\", \"code\", \"message\", \"path\", \"fieldErrors\", \"traceId\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/attempts/{{attemptId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "attempts",
+                "{{attemptId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{otherLearnerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Trainer - results and lifecycle",
+      "description": "",
+      "item": [
+        {
+          "name": "All attempts for the quiz (paged) -> 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"page shape\", () => pm.expect(pm.response.json()).to.include.keys(\"content\", \"page\", \"size\", \"totalElements\", \"totalPages\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/assessments/{{assessmentId}}/attempts?page=0&size=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assessments",
+                "{{assessmentId}}",
+                "attempts"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "20"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{trainerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Trainer opens the learner's attempt -> 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/attempts/{{attemptId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "attempts",
+                "{{attemptId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{trainerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Close -> 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"CLOSED\", () => pm.expect(pm.response.json().status).to.eql(\"CLOSED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/assessments/{{assessmentId}}/close",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assessments",
+                "{{assessmentId}}",
+                "close"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{trainerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Learner starts on a CLOSED quiz -> 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"error code is ASSESSMENT_NOT_ACCEPTING_ATTEMPTS\", () => pm.expect(pm.response.json().code).to.eql(\"ASSESSMENT_NOT_ACCEPTING_ATTEMPTS\"));",
+                  "pm.test(\"error JSON has the standard fields\", () => pm.expect(pm.response.json()).to.include.keys(\"timestamp\", \"status\", \"code\", \"message\", \"path\", \"fieldErrors\", \"traceId\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/assessments/{{assessmentId}}/attempts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assessments",
+                "{{assessmentId}}",
+                "attempts"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Reopen -> 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"PUBLISHED again\", () => pm.expect(pm.response.json().status).to.eql(\"PUBLISHED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/assessments/{{assessmentId}}/reopen",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assessments",
+                "{{assessmentId}}",
+                "reopen"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{trainerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Archive -> 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"ARCHIVED\", () => pm.expect(pm.response.json().status).to.eql(\"ARCHIVED\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/assessments/{{assessmentId}}/archive",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assessments",
+                "{{assessmentId}}",
+                "archive"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{trainerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Soft delete -> 204",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/assessments/{{assessmentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assessments",
+                "{{assessmentId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{trainerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get the deleted quiz -> 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"error code is ASSESSMENT_NOT_FOUND\", () => pm.expect(pm.response.json().code).to.eql(\"ASSESSMENT_NOT_FOUND\"));",
+                  "pm.test(\"error JSON has the standard fields\", () => pm.expect(pm.response.json()).to.include.keys(\"timestamp\", \"status\", \"code\", \"message\", \"path\", \"fieldErrors\", \"traceId\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/assessments/{{assessmentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assessments",
+                "{{assessmentId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{trainerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. CODING questions (dev profile only)",
+      "description": "Needs assessment.coding.enabled=true (only the dev profile sets it); elsewhere these return 400 INVALID_QUESTION / 503 CODING_DISABLED.",
+      "item": [
+        {
+          "name": "Create coding quiz -> 201",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"codingAssessmentId\", pm.response.json().id);",
+                  "pm.test(\"trainer sees all 3 test cases\", () => pm.expect(pm.response.json().questions[0].testCases.length).to.eql(3));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/courses/{{courseId}}/assessments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "courses",
+                "{{courseId}}",
+                "assessments"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{trainerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Java Coding (Postman)\",\n  \"passingScore\": 50,\n  \"maxAttempts\": 3,\n  \"questions\": [\n    {\n      \"prompt\": \"Greeting: read a name, print Hello, <name>\",\n      \"type\": \"CODING\",\n      \"points\": 9,\n      \"language\": \"JAVA\",\n      \"starterCode\": \"public class Main {\\n    public static void main(String[] args) {\\n    }\\n}\",\n      \"testCases\": [\n        {\n          \"input\": \"Ada\",\n          \"expectedOutput\": \"Hello, Ada\",\n          \"sample\": true\n        },\n        {\n          \"input\": \"Linus\",\n          \"expectedOutput\": \"Hello, Linus\",\n          \"sample\": false\n        },\n        {\n          \"input\": \"Grace\",\n          \"expectedOutput\": \"Hello, Grace\",\n          \"sample\": false\n        }\n      ]\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Publish coding quiz -> 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/assessments/{{codingAssessmentId}}/publish",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assessments",
+                "{{codingAssessmentId}}",
+                "publish"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{trainerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Start coding attempt -> 201, hidden tests not sent",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 201\", () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json(); const q = b.assessment.questions[0];",
+                  "pm.collectionVariables.set(\"codingAttemptId\", b.attemptId);",
+                  "pm.collectionVariables.set(\"codingQuestionId\", q.id);",
+                  "pm.test(\"1 sample + a count of 2 hidden\", () => { pm.expect(q.sampleTests.length).to.eql(1); pm.expect(q.hiddenTestCount).to.eql(2); pm.expect(q.testCases).to.be.undefined; });",
+                  "pm.test(\"hidden inputs never sent\", () => pm.expect(pm.response.text()).to.not.include(\"Linus\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/assessments/{{codingAssessmentId}}/attempts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "assessments",
+                "{{codingAssessmentId}}",
+                "attempts"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Run samples -> 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"sample passed\", () => pm.expect(pm.response.json().results[0].passed).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/attempts/{{codingAttemptId}}/questions/{{codingQuestionId}}/run",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "attempts",
+                "{{codingAttemptId}}",
+                "questions",
+                "{{codingQuestionId}}",
+                "run"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"import java.util.Scanner;\\npublic class Main {\\n    public static void main(String[] args) {\\n        System.out.println(\\\"Hello, \\\" + new Scanner(System.in).nextLine().trim());\\n    }\\n}\\n\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Submit code -> 200, graded on ALL tests",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"3 of 3 tests passed\", () => { const a = pm.response.json().answers[0]; pm.expect(a.testsPassed).to.eql(3); pm.expect(a.testsTotal).to.eql(3); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/attempts/{{codingAttemptId}}/submit",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "attempts",
+                "{{codingAttemptId}}",
+                "submit"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"answers\": [\n    {\n      \"questionId\": {{codingQuestionId}},\n      \"code\": \"import java.util.Scanner;\\npublic class Main {\\n    public static void main(String[] args) {\\n        System.out.println(\\\"Hello, \\\" + new Scanner(System.in).nextLine().trim());\\n    }\\n}\\n\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
