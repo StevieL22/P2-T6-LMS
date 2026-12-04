@@ -1,5 +1,6 @@
 package com.revature.lms.assessment.application.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.revature.lms.assessment.domain.enums.AssessmentStatus;
 import com.revature.lms.assessment.domain.enums.QuestionType;
 
@@ -33,6 +34,11 @@ public record AssessmentResponse(
                                List<OptionView> options) {
     }
 
-    public record OptionView(Long id, String text, Long position, Boolean correct) {
+    /**
+     * correct is null for learners, and NON_NULL leaves the key out of the JSON completely,
+     * so a learner's response contains nothing that hints at the answer.
+     */
+    public record OptionView(Long id, String text, Long position,
+                             @JsonInclude(JsonInclude.Include.NON_NULL) Boolean correct) {
     }
 }

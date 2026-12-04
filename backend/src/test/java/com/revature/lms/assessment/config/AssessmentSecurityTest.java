@@ -1,5 +1,6 @@
 package com.revature.lms.assessment.config;
 
+import com.revature.lms.assessment.application.dto.AttemptStartResponse;
 import com.revature.lms.assessment.application.service.AttemptService;
 import com.revature.lms.assessment.application.service.CurrentUser;
 import com.revature.lms.assessment.domain.enums.UserRole;
@@ -17,6 +18,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.Base64;
 import java.util.List;
 
@@ -127,6 +129,9 @@ class AssessmentSecurityTest {
     @Test
     void postsWorkWithATokenAloneBecauseThereIsNoCsrfOrSession() throws Exception {
         // Stateless JWT API: no cookie is ever issued, so CSRF protection isn't needed (and would block POSTs).
+        when(attemptService.start(50L, new CurrentUser(7L, UserRole.LEARNER))).thenReturn(new AttemptStartResponse(
+                900L, 50L, 1L, 3L, OffsetDateTime.now(), null, false, null));
+
         mockMvc.perform(post("/api/v1/assessments/50/attempts").header("Authorization", "Bearer " + validLearnerToken()))
                 .andExpect(status().is2xxSuccessful())
                 .andExpect(header().doesNotExist("Set-Cookie"));
