@@ -1,6 +1,7 @@
 
 package com.revature.lms.course.service;
 
+import com.revature.lms.common.exception.CourseExistsException;
 import com.revature.lms.course.domain.Course;
 import com.revature.lms.course.domain.Category;
 import com.revature.lms.course.domain.CourseStatus;
@@ -33,8 +34,16 @@ public class CourseService {
                         new RuntimeException("Category not found"));
 
         Course course = new Course();
+        String courseName = request.getCourseName().trim();
 
-        course.setCourseName(request.getCourseName());
+        if (repository.existsByTrainerIdAndCourseNameIgnoreCase(
+                request.getTrainerId(), courseName)) {
+            throw new CourseExistsException(
+                    "You already have a course with this name."
+            );
+        }
+
+        course.setCourseName(courseName);
         course.setDescription(request.getDescription());
         course.setStatus(request.getStatus());
         course.setTrainerId(request.getTrainerId());
@@ -105,10 +114,16 @@ public class CourseService {
                 .orElseThrow(() ->
                         new RuntimeException("Course Not Found with ID: " + id
                         ));
+        String courseName = request.getCourseName().trim();
 
-        course.setCourseName(request.getCourseName());
+        if (repository.existsByTrainerIdAndCourseNameIgnoreCaseAndCourseIdNot(
+                course.getTrainerId(), courseName, id)) {
+            throw new CourseExistsException(
+                    "You already have a course with this name."
+            );
+        }
+        course.setCourseName(courseName);
         course.setDescription(request.getDescription());
-
         course.setStatus(CourseStatus.valueOf(request.getStatus()));
 
         Category category = categoryRepository.findById(request.getCategory())
