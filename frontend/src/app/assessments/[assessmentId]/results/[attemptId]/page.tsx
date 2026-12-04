@@ -1,5 +1,7 @@
 "use client";
 
+import { Suspense } from "react";
+
 import Link from "next/link";
 import { useParams } from "next/navigation";
 
@@ -24,8 +26,7 @@ function AttemptResult({ assessmentId, attemptId }: { assessmentId: number; atte
     return <AttemptResultView result={result} questions={quiz?.questions} />;
 }
 
-/** /assessments/[assessmentId]/results/[attemptId] - one attempt's result. */
-export default function AttemptResultPage() {
+function AttemptResultContent() {
     const params = useParams<{ assessmentId: string; attemptId: string }>();
     const assessmentId = parseId(params.assessmentId);
     const attemptId = parseId(params.attemptId);
@@ -39,5 +40,16 @@ export default function AttemptResultPage() {
                 ? <p role="alert" className="text-red-600">Invalid result link.</p>
                 : <AttemptResult assessmentId={assessmentId} attemptId={attemptId} />}
         </main>
+    );
+}
+
+/** /assessments/[assessmentId]/results/[attemptId] - one attempt's result. */
+export default function AttemptResultPage() {
+    // useParams() reads the URL, which Next only knows at request time. The Suspense boundary
+    // lets Next stream the page: it sends the fallback first, then the real content.
+    return (
+        <Suspense fallback={<main className="p-4"><LoadingIndicator label="Loading page..." /></main>}>
+            <AttemptResultContent />
+        </Suspense>
     );
 }

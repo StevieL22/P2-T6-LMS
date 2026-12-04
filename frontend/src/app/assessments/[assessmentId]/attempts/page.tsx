@@ -1,13 +1,15 @@
 "use client";
 
+import { Suspense } from "react";
+
 import Link from "next/link";
 import { useParams } from "next/navigation";
 
+import LoadingIndicator from "@/components/atoms/LoadingIndicator/LoadingIndicator";
 import AttemptsTable from "@/components/organisms/AttemptsTable/AttemptsTable";
 import { parseId } from "@/services/assessment-routes";
 
-/** /assessments/[assessmentId]/attempts - the course trainer reviews every learner's attempts. */
-export default function AssessmentAttemptsPage() {
+function AssessmentAttemptsContent() {
     const params = useParams<{ assessmentId: string }>();
     const assessmentId = parseId(params.assessmentId);
 
@@ -21,5 +23,16 @@ export default function AssessmentAttemptsPage() {
                 ? <p role="alert" className="text-red-600">Invalid quiz link.</p>
                 : <AttemptsTable assessmentId={assessmentId} />}
         </main>
+    );
+}
+
+/** /assessments/[assessmentId]/attempts - the course trainer reviews every learner's attempts. */
+export default function AssessmentAttemptsPage() {
+    // useParams() reads the URL, which Next only knows at request time. The Suspense boundary
+    // lets Next stream the page: it sends the fallback first, then the real content.
+    return (
+        <Suspense fallback={<main className="p-4"><LoadingIndicator label="Loading page..." /></main>}>
+            <AssessmentAttemptsContent />
+        </Suspense>
     );
 }

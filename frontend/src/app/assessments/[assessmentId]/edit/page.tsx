@@ -1,5 +1,7 @@
 "use client";
 
+import { Suspense } from "react";
+
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 
@@ -32,8 +34,7 @@ function EditDraft({ assessmentId }: { assessmentId: number }) {
     return <QuizBuilderForm initial={data} submitLabel="Save changes" onSubmit={handleSubmit} />;
 }
 
-/** /assessments/[assessmentId]/edit - replace a DRAFT's details and questions. */
-export default function EditAssessmentPage() {
+function EditAssessmentContent() {
     const params = useParams<{ assessmentId: string }>();
     const assessmentId = parseId(params.assessmentId);
 
@@ -47,5 +48,16 @@ export default function EditAssessmentPage() {
                 ? <p role="alert" className="text-red-600">Invalid quiz link.</p>
                 : <EditDraft assessmentId={assessmentId} />}
         </main>
+    );
+}
+
+/** /assessments/[assessmentId]/edit - replace a DRAFT's details and questions. */
+export default function EditAssessmentPage() {
+    // useParams() reads the URL, which Next only knows at request time. The Suspense boundary
+    // lets Next stream the page: it sends the fallback first, then the real content.
+    return (
+        <Suspense fallback={<main className="p-4"><LoadingIndicator label="Loading page..." /></main>}>
+            <EditAssessmentContent />
+        </Suspense>
     );
 }
