@@ -72,6 +72,14 @@ public class Assessment extends TimestampedEntity {
     @Column(name = "published_at")
     private OffsetDateTime publishedAt;
 
+    /** Optional: minutes from starting an attempt to submitting it. null = no limit. */
+    @Column(name = "time_limit_minutes")
+    private Long timeLimitMinutes;
+
+    /** Optional: after this moment no new attempts. null = no due date. */
+    @Column(name = "due_at")
+    private OffsetDateTime dueAt;
+
     @Column(name = "created_by")
     private Long createdBy;
 
@@ -90,8 +98,34 @@ public class Assessment extends TimestampedEntity {
         questions.add(question);
     }
 
+    /**
+     * Removes every question (and, by cascade, their options). Used when a DRAFT is edited:
+     * the service flushes the deletes to the database before adding the new questions.
+     */
+    public void clearQuestions() {
+        questions.clear();
+    }
+
     /** Sum of all question points; a score is earned points out of this total. */
     public long getTotalPoints() {
         return questions.stream().mapToLong(Question::getPoints).sum();
+    }
+
+    /** Learners may see PUBLISHED and CLOSED quizzes (CLOSED so they can still see their results). */
+    public boolean isVisibleToLearners() {
+        return AssessmentStatus.VISIBLE_TO_LEARNERS.contains(status);
+    }
+
+    /** True if the due date is set and has been reached at the given moment. */
+    public boolean isPastDue(OffsetDateTime now) {
+        return dueAt != null && !now.isBefore(dueAt);
+    }
+
+    /**
+     * Can a learner start a new attempt right now? Only when PUBLISHED and before the due date.
+     * A PUBLISHED quiz past its due date therefore behaves exactly like a CLOSED one.
+     */
+    public boolean acceptsNewAttempts(OffsetDateTime now) {
+        return status == AssessmentStatus.PUBLISHED && !isPastDue(now);
     }
 }

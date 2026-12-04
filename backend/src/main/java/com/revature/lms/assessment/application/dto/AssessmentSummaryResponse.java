@@ -10,8 +10,11 @@ public record AssessmentSummaryResponse(
         Long courseId,
         String title,
         AssessmentStatus status,
+        boolean acceptingAttempts,
         Long passingScore,
         Long maxAttempts,
+        Long timeLimitMinutes,
+        OffsetDateTime dueAt,
         int questionCount,
         long totalPoints,
         OffsetDateTime publishedAt

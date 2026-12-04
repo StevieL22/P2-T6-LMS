@@ -1,9 +1,14 @@
 package com.revature.lms.assessment.domain.enums;
 
 /**
- * Status of an attempt. An attempt is created and graded in one request, so the only status
- * today is SUBMITTED. Kept as an enum so a future "IN_PROGRESS" (e.g. timed quizzes) is easy to add.
+ * Status of an attempt. Attempts have two phases so the server can enforce time limits:
+ * the learner STARTS (IN_PROGRESS, start time and deadline recorded), then SUBMITS.
  */
 public enum AttemptStatus {
-    SUBMITTED
+    /** Started, not submitted yet. At most one per learner per quiz (database index). */
+    IN_PROGRESS,
+    /** Submitted in time and graded. */
+    SUBMITTED,
+    /** The deadline passed before a valid submission. Counts as a used attempt. */
+    EXPIRED
 }

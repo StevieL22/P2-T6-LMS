@@ -5,29 +5,41 @@ import com.revature.lms.assessment.application.dto.AssessmentSummaryResponse;
 import com.revature.lms.assessment.application.dto.CreateAssessmentRequest;
 import com.revature.lms.assessment.application.dto.OptionRequest;
 import com.revature.lms.assessment.application.dto.QuestionRequest;
+import com.revature.lms.assessment.application.dto.UpdateSettingsRequest;
 import com.revature.lms.assessment.application.mapper.AssessmentMapper;
 import com.revature.lms.assessment.application.service.CourseGateway.CourseSummary;
+import com.revature.lms.assessment.config.AssessmentConfig;
 import com.revature.lms.assessment.domain.entity.Assessment;
 import com.revature.lms.assessment.domain.enums.AssessmentStatus;
 import com.revature.lms.assessment.domain.enums.QuestionType;
 import com.revature.lms.assessment.exception.AssessmentAccessDeniedException;
+import com.revature.lms.assessment.exception.AssessmentNotEditableException;
 import com.revature.lms.assessment.exception.AssessmentNotFoundException;
 import com.revature.lms.assessment.exception.CourseNotFoundException;
 import com.revature.lms.assessment.exception.InvalidQuestionException;
+import com.revature.lms.assessment.exception.InvalidSettingsException;
 import com.revature.lms.assessment.exception.InvalidStatusTransitionException;
 import com.revature.lms.assessment.repository.AssessmentRepository;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.List;
 
 /**
- * Business rules for quizzes: create, publish, list and view.
+ * Business rules for quizzes.
  *
  * Who may do what:
- * - Manage (create, publish, see correct answers): the course's own trainer, or an admin.
- * - Read: learners with an ACTIVE enrolment, and only PUBLISHED quizzes, never the correct answers.
+ * - Manage (create, edit, settings, publish/close/reopen/archive, delete, see correct answers):
+ *   the course's own trainer, or an admin.
+ * - Read: learners with an ACTIVE enrolment, only PUBLISHED or CLOSED quizzes, never the correct answers.
+ *
+ * Lifecycle: DRAFT -> PUBLISHED <-> CLOSED, PUBLISHED/CLOSED -> ARCHIVED. Soft delete in any status.
+ *
+ * Changes to a loaded entity inside a @Transactional method are saved automatically at commit
+ * (JPA "dirty checking"), so most methods don't call save().
  */
 @Service
 public class AssessmentService {
@@ -36,16 +48,21 @@ public class AssessmentService {
     private final CourseGateway courseGateway;
     private final LearnerEnrollmentGateway enrollmentGateway;
     private final AssessmentMapper mapper;
+    private final Clock clock;
 
     public AssessmentService(AssessmentRepository assessmentRepository,
                              CourseGateway courseGateway,
                              LearnerEnrollmentGateway enrollmentGateway,
-                             AssessmentMapper mapper) {
+                             AssessmentMapper mapper,
+                             @Qualifier(AssessmentConfig.CLOCK) Clock clock) {
         this.assessmentRepository = assessmentRepository;
         this.courseGateway = courseGateway;
         this.enrollmentGateway = enrollmentGateway;
         this.mapper = mapper;
+        this.clock = clock;
     }
+
+    // ================================================================== trainer / admin: build
 
     /** Creates a DRAFT quiz with all its questions and options in one transaction. */
     @Transactional
@@ -53,6 +70,7 @@ public class AssessmentService {
         CourseSummary course = requireCourse(courseId);
         requireCanManage(course, actor);
         validateQuestions(request.questions());
+        validateDueDate(request.dueAt());
 
         Assessment assessment = mapper.toNewAssessment(courseId, request);
         assessment.setCreatedBy(actor.userId());
@@ -62,29 +80,115 @@ public class AssessmentService {
     }
 
     /**
-     * DRAFT -> PUBLISHED. No explicit save() is needed: inside a @Transactional method, JPA notices
-     * the changed fields on a loaded entity and writes them at commit ("dirty checking").
+     * Replaces everything (details, settings and ALL questions) of a quiz that is still a DRAFT.
+     * Once published, questions are locked so every attempt matches the questions it answered.
      */
     @Transactional
-    public AssessmentResponse publish(Long assessmentId, CurrentUser actor) {
-        Assessment assessment = requireAssessment(assessmentId);
-        requireCanManage(requireCourse(assessment.getCourseId()), actor);
-
+    public AssessmentResponse updateDraft(Long assessmentId, CreateAssessmentRequest request, CurrentUser actor) {
+        Assessment assessment = requireManagedAssessment(assessmentId, actor);
         if (assessment.getStatus() != AssessmentStatus.DRAFT) {
-            throw new InvalidStatusTransitionException(
-                    "Only a DRAFT assessment can be published; this one is " + assessment.getStatus() + ".");
+            throw new AssessmentNotEditableException(
+                    "Questions can only be changed while the assessment is a DRAFT; this one is "
+                            + assessment.getStatus() + ".");
         }
-        if (assessment.getQuestions().isEmpty()) {
-            throw new InvalidStatusTransitionException("An assessment needs at least one question to be published.");
-        }
+        validateQuestions(request.questions());
+        validateDueDate(request.dueAt());
 
-        assessment.setStatus(AssessmentStatus.PUBLISHED);
-        assessment.setPublishedAt(OffsetDateTime.now());
+        mapper.applyDetails(assessment, request);
+        assessment.clearQuestions();
+        // Send the DELETEs now: otherwise Hibernate would INSERT the new question 1 first and clash
+        // with the old question 1 on UNIQUE (assessment_id, position).
+        assessmentRepository.flush();
+        mapper.addQuestions(assessment, request.questions());
         assessment.setUpdatedBy(actor.userId());
         return mapper.toResponse(assessment, true);
     }
 
-    /** A course's quizzes: everything for its trainer/admins, only PUBLISHED ones for enrolled learners. */
+    /**
+     * Changes max attempts, time limit and due date - allowed even while PUBLISHED or CLOSED,
+     * because none of them changes what earlier attempts answered. Lowering maxAttempts never
+     * removes attempts: it only stops new ones.
+     */
+    @Transactional
+    public AssessmentResponse updateSettings(Long assessmentId, UpdateSettingsRequest request, CurrentUser actor) {
+        Assessment assessment = requireManagedAssessment(assessmentId, actor);
+        if (assessment.getStatus() == AssessmentStatus.ARCHIVED) {
+            throw new AssessmentNotEditableException("An archived assessment cannot be changed.");
+        }
+        validateDueDate(request.dueAt());
+
+        assessment.setMaxAttempts(request.maxAttempts());
+        assessment.setTimeLimitMinutes(request.timeLimitMinutes());
+        assessment.setDueAt(request.dueAt());
+        assessment.setUpdatedBy(actor.userId());
+        return mapper.toResponse(assessment, true);
+    }
+
+    // ================================================================== trainer / admin: lifecycle
+
+    /** DRAFT -> PUBLISHED. Needs at least one question and a due date (if any) in the future. */
+    @Transactional
+    public AssessmentResponse publish(Long assessmentId, CurrentUser actor) {
+        Assessment assessment = requireManagedAssessment(assessmentId, actor);
+        requireStatus(assessment, AssessmentStatus.DRAFT, "published");
+        if (assessment.getQuestions().isEmpty()) {
+            throw new InvalidStatusTransitionException("An assessment needs at least one question to be published.");
+        }
+        if (assessment.isPastDue(now())) {
+            throw new InvalidStatusTransitionException("The due date has already passed; move it to the future first.");
+        }
+
+        assessment.setStatus(AssessmentStatus.PUBLISHED);
+        assessment.setPublishedAt(now());
+        assessment.setUpdatedBy(actor.userId());
+        return mapper.toResponse(assessment, true);
+    }
+
+    /** PUBLISHED -> CLOSED: learners keep seeing it (and their results) but can't start new attempts. */
+    @Transactional
+    public AssessmentResponse close(Long assessmentId, CurrentUser actor) {
+        Assessment assessment = requireManagedAssessment(assessmentId, actor);
+        requireStatus(assessment, AssessmentStatus.PUBLISHED, "closed");
+        return changeStatus(assessment, AssessmentStatus.CLOSED, actor);
+    }
+
+    /** CLOSED -> PUBLISHED. Blocked while the due date is in the past (it would still be closed). */
+    @Transactional
+    public AssessmentResponse reopen(Long assessmentId, CurrentUser actor) {
+        Assessment assessment = requireManagedAssessment(assessmentId, actor);
+        requireStatus(assessment, AssessmentStatus.CLOSED, "reopened");
+        if (assessment.isPastDue(now())) {
+            throw new InvalidStatusTransitionException(
+                    "The due date has passed; move it to the future (settings) before reopening.");
+        }
+        return changeStatus(assessment, AssessmentStatus.PUBLISHED, actor);
+    }
+
+    /** PUBLISHED or CLOSED -> ARCHIVED (hidden from learners). A DRAFT is simply deleted instead. */
+    @Transactional
+    public AssessmentResponse archive(Long assessmentId, CurrentUser actor) {
+        Assessment assessment = requireManagedAssessment(assessmentId, actor);
+        if (assessment.getStatus() != AssessmentStatus.PUBLISHED && assessment.getStatus() != AssessmentStatus.CLOSED) {
+            throw new InvalidStatusTransitionException(
+                    "Only a PUBLISHED or CLOSED assessment can be archived; this one is " + assessment.getStatus() + ".");
+        }
+        return changeStatus(assessment, AssessmentStatus.ARCHIVED, actor);
+    }
+
+    /**
+     * Soft delete, allowed in any status: the row stays (is_active = false) so attempts and results
+     * are never lost; the quiz just disappears from every list and lookup.
+     */
+    @Transactional
+    public void delete(Long assessmentId, CurrentUser actor) {
+        Assessment assessment = requireManagedAssessment(assessmentId, actor);
+        assessment.setActive(false);
+        assessment.setUpdatedBy(actor.userId());
+    }
+
+    // ================================================================== reading
+
+    /** A course's quizzes: everything for its trainer/admins; PUBLISHED and CLOSED ones for enrolled learners. */
     @Transactional(readOnly = true)
     public List<AssessmentSummaryResponse> listForCourse(Long courseId, CurrentUser actor) {
         CourseSummary course = requireCourse(courseId);
@@ -92,8 +196,8 @@ public class AssessmentService {
         List<Assessment> assessments;
         if (actor.isLearner()) {
             requireEnrolled(actor, courseId);
-            assessments = assessmentRepository.findByCourseIdAndStatusAndActiveTrueOrderByIdAsc(
-                    courseId, AssessmentStatus.PUBLISHED);
+            assessments = assessmentRepository.findByCourseIdAndStatusInAndActiveTrueOrderByIdAsc(
+                    courseId, AssessmentStatus.VISIBLE_TO_LEARNERS);
         } else {
             requireCanManage(course, actor);
             assessments = assessmentRepository.findByCourseIdAndActiveTrueOrderByIdAsc(courseId);
@@ -103,7 +207,7 @@ public class AssessmentService {
 
     /**
      * One quiz with its questions. Learners get it without the correct answers, and a learner asking
-     * for a quiz that isn't PUBLISHED gets 404 (not 403), so they can't even tell a draft exists.
+     * for a quiz they may not see (DRAFT/ARCHIVED) gets 404, not 403, so they can't tell it exists.
      */
     @Transactional(readOnly = true)
     public AssessmentResponse getById(Long assessmentId, CurrentUser actor) {
@@ -112,7 +216,7 @@ public class AssessmentService {
 
         if (actor.isLearner()) {
             requireEnrolled(actor, course.id());
-            if (assessment.getStatus() != AssessmentStatus.PUBLISHED) {
+            if (!assessment.isVisibleToLearners()) {
                 throw new AssessmentNotFoundException(assessmentId);
             }
             return mapper.toResponse(assessment, false);
@@ -122,11 +226,22 @@ public class AssessmentService {
         return mapper.toResponse(assessment, true);
     }
 
-    // ------------------------------------------------------------------ rule helpers
+    // ================================================================== rule helpers
+
+    private OffsetDateTime now() {
+        return OffsetDateTime.now(clock);
+    }
 
     private Assessment requireAssessment(Long assessmentId) {
         return assessmentRepository.findByIdAndActiveTrue(assessmentId)
                 .orElseThrow(() -> new AssessmentNotFoundException(assessmentId));
+    }
+
+    /** Loads an active quiz and checks the caller may manage it (404 first, then 403). */
+    private Assessment requireManagedAssessment(Long assessmentId, CurrentUser actor) {
+        Assessment assessment = requireAssessment(assessmentId);
+        requireCanManage(requireCourse(assessment.getCourseId()), actor);
+        return assessment;
     }
 
     private CourseSummary requireCourse(Long courseId) {
@@ -145,6 +260,26 @@ public class AssessmentService {
     private void requireEnrolled(CurrentUser learner, Long courseId) {
         if (!enrollmentGateway.isActivelyEnrolled(learner.userId(), courseId)) {
             throw AssessmentAccessDeniedException.notEnrolled();
+        }
+    }
+
+    private static void requireStatus(Assessment assessment, AssessmentStatus expected, String action) {
+        if (assessment.getStatus() != expected) {
+            throw new InvalidStatusTransitionException("Only a " + expected + " assessment can be " + action
+                    + "; this one is " + assessment.getStatus() + ".");
+        }
+    }
+
+    private AssessmentResponse changeStatus(Assessment assessment, AssessmentStatus newStatus, CurrentUser actor) {
+        assessment.setStatus(newStatus);
+        assessment.setUpdatedBy(actor.userId());
+        return mapper.toResponse(assessment, true);
+    }
+
+    /** A due date is optional, but if given it must be in the future. */
+    private void validateDueDate(OffsetDateTime dueAt) {
+        if (dueAt != null && !dueAt.isAfter(now())) {
+            throw new InvalidSettingsException("The due date must be in the future.");
         }
     }
 

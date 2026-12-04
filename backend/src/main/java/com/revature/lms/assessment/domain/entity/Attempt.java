@@ -26,7 +26,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * One graded submission of a quiz by a learner (table monolith.attempt). Never deleted.
+ * One try at a quiz by a learner (table monolith.attempt). Never deleted.
+ * Two phases: started (IN_PROGRESS, no result yet), then SUBMITTED and graded (or EXPIRED).
  * score is the percentage (0-100); earnedPoints/totalPoints keep the exact numbers.
  */
 @Entity
@@ -56,17 +57,28 @@ public class Attempt extends TimestampedEntity {
     @Column(name = "attempt_number", nullable = false)
     private Long attemptNumber;
 
+    /** When the learner pressed "Start". */
+    @Column(name = "started_at", nullable = false)
+    private OffsetDateTime startedAt;
+
+    /** startedAt + the quiz's time limit, fixed at start. null = no time limit. */
+    @Column(name = "deadline_at")
+    private OffsetDateTime deadlineAt;
+
+    // The result fields below stay null while the attempt is IN_PROGRESS.
+    // (passed is a Boolean, not a boolean, so it CAN be null.)
+
     @Column(name = "score")
     private Long score;
 
-    @Column(name = "earned_points", nullable = false)
+    @Column(name = "earned_points")
     private Long earnedPoints;
 
-    @Column(name = "total_points", nullable = false)
+    @Column(name = "total_points")
     private Long totalPoints;
 
-    @Column(name = "passed", nullable = false)
-    private boolean passed;
+    @Column(name = "passed")
+    private Boolean passed;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)

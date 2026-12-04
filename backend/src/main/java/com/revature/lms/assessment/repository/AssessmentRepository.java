@@ -4,6 +4,7 @@ import com.revature.lms.assessment.domain.entity.Assessment;
 import com.revature.lms.assessment.domain.enums.AssessmentStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -20,6 +21,6 @@ public interface AssessmentRepository extends JpaRepository<Assessment, Long> {
     /** All of a course's quizzes in any status (trainer/admin view). */
     List<Assessment> findByCourseIdAndActiveTrueOrderByIdAsc(Long courseId);
 
-    /** A course's quizzes in one status - learners only get PUBLISHED. */
-    List<Assessment> findByCourseIdAndStatusAndActiveTrueOrderByIdAsc(Long courseId, AssessmentStatus status);
+    /** A course's quizzes in the given statuses - learners get PUBLISHED and CLOSED ("WHERE status IN (...)"). */
+    List<Assessment> findByCourseIdAndStatusInAndActiveTrueOrderByIdAsc(Long courseId, Collection<AssessmentStatus> statuses);
 }

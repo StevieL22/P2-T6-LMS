@@ -7,28 +7,52 @@ import com.revature.lms.assessment.application.dto.AssessmentSummaryResponse;
 import com.revature.lms.assessment.application.dto.CreateAssessmentRequest;
 import com.revature.lms.assessment.application.dto.OptionRequest;
 import com.revature.lms.assessment.application.dto.QuestionRequest;
+import com.revature.lms.assessment.config.AssessmentConfig;
 import com.revature.lms.assessment.domain.entity.Assessment;
 import com.revature.lms.assessment.domain.entity.Question;
 import com.revature.lms.assessment.domain.entity.QuestionOption;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
+
+import java.time.Clock;
+import java.time.OffsetDateTime;
+import java.util.List;
 
 /**
  * Converts between entities (database shape) and DTOs (API shape). Keeping this in one class means
  * entities never leak out of the API, and the "hide correct answers" rule lives in one place.
+ * It needs the clock only to work out acceptingAttempts (the due date may have passed).
  */
 @Component
 public class AssessmentMapper {
 
-    /** Request -> new DRAFT entity. Positions are numbered by addQuestion/addOption. */
+    private final Clock clock;
+
+    public AssessmentMapper(@Qualifier(AssessmentConfig.CLOCK) Clock clock) {
+        this.clock = clock;
+    }
+
+    /** Request -> new DRAFT entity with all its questions and options. */
     public Assessment toNewAssessment(Long courseId, CreateAssessmentRequest request) {
-        Assessment assessment = Assessment.builder()
-                .courseId(courseId)
-                .title(request.title().trim())
-                .description(request.description())
-                .passingScore(request.passingScore())
-                .maxAttempts(request.maxAttempts())
-                .build();
-        for (QuestionRequest questionRequest : request.questions()) {
+        Assessment assessment = Assessment.builder().courseId(courseId).build();
+        applyDetails(assessment, request);
+        addQuestions(assessment, request.questions());
+        return assessment;
+    }
+
+    /** Copies everything except the questions (title, description, scores, attempts, timing). */
+    public void applyDetails(Assessment assessment, CreateAssessmentRequest request) {
+        assessment.setTitle(request.title().trim());
+        assessment.setDescription(request.description());
+        assessment.setPassingScore(request.passingScore());
+        assessment.setMaxAttempts(request.maxAttempts());
+        assessment.setTimeLimitMinutes(request.timeLimitMinutes());
+        assessment.setDueAt(request.dueAt());
+    }
+
+    /** Appends the questions in list order; addQuestion/addOption number the positions 1, 2, 3... */
+    public void addQuestions(Assessment assessment, List<QuestionRequest> questionRequests) {
+        for (QuestionRequest questionRequest : questionRequests) {
             Question question = Question.builder()
                     .prompt(questionRequest.prompt().trim())
                     .questionType(questionRequest.type())
@@ -42,7 +66,6 @@ public class AssessmentMapper {
             }
             assessment.addQuestion(question);
         }
-        return assessment;
     }
 
     /**
@@ -59,7 +82,10 @@ public class AssessmentMapper {
                 assessment.getDescription(),
                 assessment.getPassingScore(),
                 assessment.getMaxAttempts(),
+                assessment.getTimeLimitMinutes(),
+                assessment.getDueAt(),
                 assessment.getStatus(),
+                assessment.acceptsNewAttempts(now()),
                 assessment.getTotalPoints(),
                 assessment.getPublishedAt(),
                 assessment.getQuestions().stream()
@@ -74,11 +100,18 @@ public class AssessmentMapper {
                 assessment.getCourseId(),
                 assessment.getTitle(),
                 assessment.getStatus(),
+                assessment.acceptsNewAttempts(now()),
                 assessment.getPassingScore(),
                 assessment.getMaxAttempts(),
+                assessment.getTimeLimitMinutes(),
+                assessment.getDueAt(),
                 assessment.getQuestions().size(),
                 assessment.getTotalPoints(),
                 assessment.getPublishedAt());
+    }
+
+    private OffsetDateTime now() {
+        return OffsetDateTime.now(clock);
     }
 
     private QuestionView toQuestionView(Question question, boolean showCorrectAnswers) {
