@@ -34,7 +34,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Proves the Flyway migrations (V1 + V5 + V5_1 + V5_2) and the JPA entities match on REAL PostgreSQL.
+ * Proves the Flyway migrations (V1 + V5 + V5_1 + V5_2 + V5_3) and the JPA entities match on REAL PostgreSQL.
  *
  * Why this test exists: the normal test profile uses H2 and builds tables from the entities, so it
  * can never notice a wrong migration. Here Flyway builds the schema and Hibernate runs with
@@ -211,6 +211,52 @@ class AssessmentSchemaPostgresTest {
 
         assertThatThrownBy(() -> attemptRepository.saveAndFlush(broken))
                 .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    // ---- Task C: V5_3 (CODING questions, test cases, code answers)
+
+    @Test
+    void codingQuestionsTestCasesAndCodeAnswersRoundTrip() {
+        Assessment quiz = AssessmentFixtures.javaQuiz(courseId, trainerId);
+        quiz.addQuestion(AssessmentFixtures.codingQuestion(9L));
+        quiz = assessmentRepository.saveAndFlush(quiz);
+        Question coding = quiz.getQuestions().get(2);
+        Attempt attempt = AssessmentFixtures.attempt(quiz, learnerId, 1, OffsetDateTime.now());
+        attempt.addAnswer(AttemptAnswer.builder()
+                .questionId(coding.getId()).codeAnswer("public class Main {}")
+                .testsPassed(1L).testsTotal(3L).correct(false).pointsAwarded(3L).build());
+        Long attemptId = attemptRepository.saveAndFlush(attempt).getId();
+        entityManager.clear();
+
+        AttemptAnswer loaded = attemptRepository.findById(attemptId).orElseThrow().getAnswers().getFirst();
+        assertThat(loaded.getSelectedOptionId()).isNull();
+        assertThat(loaded.getCodeAnswer()).isEqualTo("public class Main {}");
+        assertThat(assessmentRepository.findById(quiz.getId()).orElseThrow().getQuestions().get(2).getTestCases())
+                .hasSize(3);
+    }
+
+    @Test
+    void databaseRejectsAnAnswerWithBothAnOptionAndCode() {
+        Assessment quiz = assessmentRepository.saveAndFlush(AssessmentFixtures.javaQuiz(courseId, trainerId));
+        Question q1 = quiz.getQuestions().get(0);
+        Attempt attempt = AssessmentFixtures.attempt(quiz, learnerId, 1, OffsetDateTime.now());
+        attempt.addAnswer(AttemptAnswer.builder()
+                .questionId(q1.getId()).selectedOptionId(q1.getOptions().get(0).getId()).codeAnswer("x")
+                .correct(true).pointsAwarded(2L).build());
+
+        assertThatThrownBy(() -> attemptRepository.saveAndFlush(attempt))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void databaseRejectsACodingQuestionWithoutALanguage() {
+        Assessment quiz = assessmentRepository.saveAndFlush(AssessmentFixtures.javaQuiz(courseId, trainerId));
+
+        assertThatThrownBy(() -> entityManager.getEntityManager()
+                .createNativeQuery("UPDATE monolith.question SET question_type = 'CODING' WHERE assessment_id = ?1")
+                .setParameter(1, quiz.getId())
+                .executeUpdate())
+                .isInstanceOf(PersistenceException.class);
     }
 
     private Long insertUser(String email, String firstName) {

@@ -106,7 +106,10 @@ class AttemptServiceTest {
     @BeforeEach
     void setUp() {
         service = new AttemptService(attemptRepository, assessmentRepository, courseGateway, enrollmentGateway,
-                new AssessmentMapper(CLOCK), new AttemptMapper(), CLOCK);
+                new AssessmentMapper(CLOCK), new AttemptMapper(),
+                new CodingGrader((language, code, inputs) -> {
+                    throw new AssertionError("no coding questions in this quiz");
+                }, new CodingSettings(true)), CLOCK);
 
         quiz = savedQuiz(AssessmentStatus.PUBLISHED);
         // "lenient" = these answers are available to every test, but a test that doesn't need them won't fail.
@@ -362,9 +365,12 @@ class AttemptServiceTest {
                 assertThat(answer.selectedOptionId()).isEqualTo(21L);
                 assertThat(answer.correct()).isFalse();
             });
+            // code / testsPassed / testsTotal are only for CODING answers (the learner's own code + counts).
             assertThat(Arrays.stream(AttemptResultResponse.AnswerResult.class.getRecordComponents())
                     .map(java.lang.reflect.RecordComponent::getName))
-                    .containsExactly("questionId", "selectedOptionId", "correct", "pointsAwarded");
+                    .containsExactly("questionId", "selectedOptionId", "correct", "pointsAwarded",
+                            "code", "testsPassed", "testsTotal");
+            assertThat(result.answers().getFirst().code()).isNull();
         }
 
         @Test

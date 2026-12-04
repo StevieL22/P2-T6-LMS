@@ -4,7 +4,9 @@ import com.revature.lms.assessment.domain.entity.Assessment;
 import com.revature.lms.assessment.domain.entity.Attempt;
 import com.revature.lms.assessment.domain.entity.Question;
 import com.revature.lms.assessment.domain.entity.QuestionOption;
+import com.revature.lms.assessment.domain.entity.QuestionTestCase;
 import com.revature.lms.assessment.domain.enums.AttemptStatus;
+import com.revature.lms.assessment.domain.enums.CodeLanguage;
 import com.revature.lms.assessment.domain.enums.QuestionType;
 
 import java.time.OffsetDateTime;
@@ -49,6 +51,37 @@ public final class AssessmentFixtures {
         quiz.addQuestion(q1);
         quiz.addQuestion(q2);
         return quiz;
+    }
+
+    /** Starter code for the CODING question: reads a name, should print "Hello, <name>". */
+    public static final String GREETING_STARTER = """
+            import java.util.Scanner;
+
+            public class Main {
+                public static void main(String[] args) {
+                    Scanner in = new Scanner(System.in);
+                    String name = in.nextLine();
+                    // print "Hello, " + name
+                }
+            }
+            """;
+
+    /**
+     * A CODING question (Java): 1 sample test case learners see, 2 hidden ones they never see.
+     *   "Ada" -> "Hello, Ada" (sample), "Linus" -> "Hello, Linus" (hidden), "Grace" -> "Hello, Grace" (hidden)
+     */
+    public static Question codingQuestion(long points) {
+        Question question = Question.builder()
+                .prompt("Read a name and greet it.")
+                .questionType(QuestionType.CODING)
+                .points(points)
+                .language(CodeLanguage.JAVA)
+                .starterCode(GREETING_STARTER)
+                .build();
+        question.addTestCase(QuestionTestCase.builder().input("Ada").expectedOutput("Hello, Ada").sample(true).build());
+        question.addTestCase(QuestionTestCase.builder().input("Linus").expectedOutput("Hello, Linus").sample(false).build());
+        question.addTestCase(QuestionTestCase.builder().input("Grace").expectedOutput("Hello, Grace").sample(false).build());
+        return question;
     }
 
     /** A graded attempt (started 10 minutes before it was submitted) with no answers. */

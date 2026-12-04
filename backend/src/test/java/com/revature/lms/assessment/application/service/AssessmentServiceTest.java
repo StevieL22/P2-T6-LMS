@@ -90,7 +90,7 @@ class AssessmentServiceTest {
         // The mapper is a real object: testing through it proves what the API will really return
         // (e.g. no correct answers for learners).
         service = new AssessmentService(assessmentRepository, courseGateway, enrollmentGateway,
-                new AssessmentMapper(CLOCK), CLOCK);
+                new AssessmentMapper(CLOCK), new CodingSettings(true), CLOCK);
         lenient().when(courseGateway.findCourse(COURSE_ID))
                 .thenReturn(Optional.of(new CourseSummary(COURSE_ID, OWNER.userId(), "Java Fundamentals")));
     }

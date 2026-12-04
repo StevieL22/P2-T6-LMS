@@ -4,7 +4,10 @@ import com.revature.lms.assessment.AssessmentFixtures;
 import com.revature.lms.assessment.domain.entity.Assessment;
 import com.revature.lms.assessment.domain.entity.Question;
 import com.revature.lms.assessment.domain.entity.QuestionOption;
+import com.revature.lms.assessment.domain.entity.QuestionTestCase;
 import com.revature.lms.assessment.domain.enums.AssessmentStatus;
+import com.revature.lms.assessment.domain.enums.CodeLanguage;
+import com.revature.lms.assessment.domain.enums.QuestionType;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -47,6 +50,24 @@ class AssessmentRepositoryTest {
                 .containsExactly("int", "String", "boolean");
         assertThat(loaded.getQuestions().get(0).getOptions()).extracting(QuestionOption::isCorrect)
                 .containsExactly(true, false, false);
+    }
+
+    @Test
+    void aCodingQuestionIsSavedWithItsTestCasesInOrder() {
+        Assessment quiz = AssessmentFixtures.javaQuiz(COURSE_ID, TRAINER_ID);
+        quiz.addQuestion(AssessmentFixtures.codingQuestion(9L));
+        Long id = assessmentRepository.save(quiz).getId();
+        entityManager.flush();
+        entityManager.clear();
+
+        Question coding = assessmentRepository.findById(id).orElseThrow().getQuestions().get(2);
+
+        assertThat(coding.getQuestionType()).isEqualTo(QuestionType.CODING);
+        assertThat(coding.getLanguage()).isEqualTo(CodeLanguage.JAVA);
+        assertThat(coding.getStarterCode()).contains("public class Main");
+        assertThat(coding.getTestCases()).extracting(QuestionTestCase::getInput).containsExactly("Ada", "Linus", "Grace");
+        assertThat(coding.getTestCases()).extracting(QuestionTestCase::isSample).containsExactly(true, false, false);
+        assertThat(assessmentRepository.findById(id).orElseThrow().getTotalPoints()).isEqualTo(12L);
     }
 
     @Test

@@ -171,12 +171,23 @@ class AttemptControllerTest {
         }
 
         @Test
-        void eachAnswerNeedsAnOption() throws Exception {
+        void eachAnswerNeedsAnOptionOrCode() throws Exception {
+            // Since CODING questions, an answer is an option OR code - exactly one of them.
             mockMvc.perform(post("/api/v1/attempts/{attemptId}/submit", ATTEMPT_ID).with(as(LEARNER))
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{ \"answers\": [ { \"questionId\": 10 } ] }"))
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.fieldErrors[0].field").value("answers[0].selectedOptionId"));
+                    .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+                    .andExpect(jsonPath("$.fieldErrors[0].field").value("answers[0].optionOrCode"));
+        }
+
+        @Test
+        void anAnswerCannotHaveBothAnOptionAndCode() throws Exception {
+            mockMvc.perform(post("/api/v1/attempts/{attemptId}/submit", ATTEMPT_ID).with(as(LEARNER))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{ \"answers\": [ { \"questionId\": 10, \"selectedOptionId\": 20, \"code\": \"x\" } ] }"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.fieldErrors[0].field").value("answers[0].optionOrCode"));
         }
 
         @Test
