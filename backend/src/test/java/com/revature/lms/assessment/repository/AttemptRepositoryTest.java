@@ -102,6 +102,22 @@ class AttemptRepositoryTest {
     }
 
     @Test
+    void inProgressAttemptIsSavedWithStartTimeAndDeadlineButNoScore() {
+        Attempt started = AssessmentFixtures.inProgressAttempt(quiz, LEARNER_ID, 1, NOW, NOW.plusMinutes(15));
+        Long id = attemptRepository.saveAndFlush(started).getId();
+        entityManager.clear();
+
+        Attempt loaded = attemptRepository.findById(id).orElseThrow();
+
+        assertThat(loaded.getStatus().name()).isEqualTo("IN_PROGRESS");
+        assertThat(loaded.getStartedAt().toInstant()).isEqualTo(NOW.toInstant());
+        assertThat(loaded.getDeadlineAt().toInstant()).isEqualTo(NOW.plusMinutes(15).toInstant());
+        assertThat(loaded.getEarnedPoints()).isNull();
+        assertThat(loaded.getPassed()).isNull();
+        assertThat(loaded.getSubmittedAt()).isNull();
+    }
+
+    @Test
     void databaseRejectsTheSameAttemptNumberTwiceForOneLearner() {
         attemptRepository.saveAndFlush(AssessmentFixtures.attempt(quiz, LEARNER_ID, 1, NOW));
 

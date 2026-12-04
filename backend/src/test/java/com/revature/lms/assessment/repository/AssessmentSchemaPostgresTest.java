@@ -34,7 +34,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Proves the Flyway migrations (V1 + V5 + V5_1) and the JPA entities match on REAL PostgreSQL.
+ * Proves the Flyway migrations (V1 + V5 + V5_1 + V5_2) and the JPA entities match on REAL PostgreSQL.
  *
  * Why this test exists: the normal test profile uses H2 and builds tables from the entities, so it
  * can never notice a wrong migration. Here Flyway builds the schema and Hibernate runs with
@@ -162,6 +162,55 @@ class AssessmentSchemaPostgresTest {
                 .setParameter(1, quiz.getId())
                 .executeUpdate())
                 .isInstanceOf(PersistenceException.class);
+    }
+
+    // ---- step 2b: V5_2 (CLOSED status, timing, in-progress attempts)
+
+    @Test
+    void databaseAcceptsTheClosedStatusAndTimingColumns() {
+        Assessment quiz = assessmentRepository.saveAndFlush(AssessmentFixtures.javaQuiz(courseId, trainerId));
+
+        int updated = entityManager.getEntityManager().createNativeQuery("""
+                UPDATE monolith.assessment
+                SET status = 'CLOSED', time_limit_minutes = 20, due_at = now() + interval '7 days'
+                WHERE assessment_id = ?1
+                """).setParameter(1, quiz.getId()).executeUpdate();
+
+        assertThat(updated).isEqualTo(1);
+    }
+
+    @Test
+    void databaseRejectsATimeLimitOfZeroMinutes() {
+        Assessment quiz = assessmentRepository.saveAndFlush(AssessmentFixtures.javaQuiz(courseId, trainerId));
+
+        assertThatThrownBy(() -> entityManager.getEntityManager()
+                .createNativeQuery("UPDATE monolith.assessment SET time_limit_minutes = 0 WHERE assessment_id = ?1")
+                .setParameter(1, quiz.getId())
+                .executeUpdate())
+                .isInstanceOf(PersistenceException.class);
+    }
+
+    @Test
+    void databaseAllowsOnlyOneInProgressAttemptPerLearnerAndQuiz() {
+        Assessment quiz = assessmentRepository.saveAndFlush(AssessmentFixtures.javaQuiz(courseId, trainerId));
+        OffsetDateTime now = OffsetDateTime.now();
+        attemptRepository.saveAndFlush(AssessmentFixtures.inProgressAttempt(quiz, learnerId, 1, now, now.plusMinutes(15)));
+
+        // Two browser tabs pressing "Start" at the same time must not create two open attempts.
+        assertThatThrownBy(() -> attemptRepository.saveAndFlush(
+                AssessmentFixtures.inProgressAttempt(quiz, learnerId, 2, now, now.plusMinutes(15))))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void databaseRejectsASubmittedAttemptWithoutAScore() {
+        Assessment quiz = assessmentRepository.saveAndFlush(AssessmentFixtures.javaQuiz(courseId, trainerId));
+        Attempt broken = AssessmentFixtures.attempt(quiz, learnerId, 1, OffsetDateTime.now());
+        broken.setEarnedPoints(null);
+        broken.setPassed(null);
+
+        assertThatThrownBy(() -> attemptRepository.saveAndFlush(broken))
+                .isInstanceOf(DataIntegrityViolationException.class);
     }
 
     private Long insertUser(String email, String firstName) {

@@ -50,6 +50,68 @@ class AssessmentEntityTest {
                 .isEqualTo(QuestionType.SINGLE_CHOICE);
     }
 
+    // ---- step 2b: lifecycle and timing
+
+    private static final OffsetDateTime NOW = OffsetDateTime.parse("2026-12-03T10:00:00Z");
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"DRAFT,false", "PUBLISHED,true", "CLOSED,true", "ARCHIVED,false"})
+    void learnersSeePublishedAndClosedQuizzesOnly(AssessmentStatus status, boolean visible) {
+        Assessment quiz = AssessmentFixtures.javaQuiz(1L, 2L);
+        quiz.setStatus(status);
+
+        assertThat(quiz.isVisibleToLearners()).isEqualTo(visible);
+    }
+
+    @Test
+    void publishedQuizWithoutDueDateAcceptsAttempts() {
+        Assessment quiz = AssessmentFixtures.javaQuiz(1L, 2L);
+        quiz.setStatus(AssessmentStatus.PUBLISHED);
+
+        assertThat(quiz.acceptsNewAttempts(NOW)).isTrue();
+    }
+
+    @Test
+    void publishedQuizAcceptsAttemptsOnlyBeforeItsDueDate() {
+        Assessment quiz = AssessmentFixtures.javaQuiz(1L, 2L);
+        quiz.setStatus(AssessmentStatus.PUBLISHED);
+        quiz.setDueAt(NOW);
+
+        assertThat(quiz.acceptsNewAttempts(NOW.minusSeconds(1))).isTrue();
+        assertThat(quiz.acceptsNewAttempts(NOW)).isFalse();          // due date reached = acts like CLOSED
+        assertThat(quiz.acceptsNewAttempts(NOW.plusDays(1))).isFalse();
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(value = AssessmentStatus.class, names = {"DRAFT", "CLOSED", "ARCHIVED"})
+    void onlyPublishedQuizzesAcceptAttempts(AssessmentStatus status) {
+        Assessment quiz = AssessmentFixtures.javaQuiz(1L, 2L);
+        quiz.setStatus(status);
+
+        assertThat(quiz.acceptsNewAttempts(NOW)).isFalse();
+    }
+
+    @Test
+    void clearQuestionsRemovesEveryQuestionSoNewOnesStartAtPositionOne() {
+        Assessment quiz = AssessmentFixtures.javaQuiz(1L, 2L);
+
+        quiz.clearQuestions();
+        quiz.addQuestion(Question.builder().prompt("New").points(1L).build());
+
+        assertThat(quiz.getQuestions()).extracting(Question::getPosition).containsExactly(1L);
+    }
+
+    @Test
+    void inProgressAttemptHasNoScoreYet() {
+        Attempt attempt = AssessmentFixtures.inProgressAttempt(AssessmentFixtures.javaQuiz(1L, 2L), 9L, 1,
+                NOW, NOW.plusMinutes(15));
+
+        assertThat(attempt.getStatus()).isEqualTo(AttemptStatus.IN_PROGRESS);
+        assertThat(attempt.getDeadlineAt()).isEqualTo(NOW.plusMinutes(15));
+        assertThat(attempt.getScore()).isNull();
+        assertThat(attempt.getPassed()).isNull();
+    }
+
     @Test
     void newAttemptIsSubmittedAndAddAnswerLinksAnswerToAttempt() {
         Attempt attempt = AssessmentFixtures.attempt(AssessmentFixtures.javaQuiz(1L, 2L), 9L, 1, OffsetDateTime.now());

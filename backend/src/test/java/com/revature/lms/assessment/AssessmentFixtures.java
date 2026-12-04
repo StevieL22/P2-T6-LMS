@@ -4,6 +4,7 @@ import com.revature.lms.assessment.domain.entity.Assessment;
 import com.revature.lms.assessment.domain.entity.Attempt;
 import com.revature.lms.assessment.domain.entity.Question;
 import com.revature.lms.assessment.domain.entity.QuestionOption;
+import com.revature.lms.assessment.domain.enums.AttemptStatus;
 import com.revature.lms.assessment.domain.enums.QuestionType;
 
 import java.time.OffsetDateTime;
@@ -50,17 +51,31 @@ public final class AssessmentFixtures {
         return quiz;
     }
 
-    /** A graded attempt with no answers; tests add answers when they need them. */
+    /** A graded attempt (started 10 minutes before it was submitted) with no answers. */
     public static Attempt attempt(Assessment assessment, Long userId, long attemptNumber, OffsetDateTime submittedAt) {
         return Attempt.builder()
                 .assessment(assessment)
                 .userId(userId)
                 .attemptNumber(attemptNumber)
+                .startedAt(submittedAt.minusMinutes(10))
                 .earnedPoints(2L)
                 .totalPoints(3L)
                 .score(67L)
                 .passed(false)
                 .submittedAt(submittedAt)
+                .build();
+    }
+
+    /** An attempt the learner has started but not submitted yet: no score, no points, no pass/fail. */
+    public static Attempt inProgressAttempt(Assessment assessment, Long userId, long attemptNumber,
+                                            OffsetDateTime startedAt, OffsetDateTime deadlineAt) {
+        return Attempt.builder()
+                .assessment(assessment)
+                .userId(userId)
+                .attemptNumber(attemptNumber)
+                .status(AttemptStatus.IN_PROGRESS)
+                .startedAt(startedAt)
+                .deadlineAt(deadlineAt)
                 .build();
     }
 }

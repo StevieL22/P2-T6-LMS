@@ -101,15 +101,61 @@ class AssessmentRepositoryTest {
     }
 
     @Test
-    void findByCourseAndStatusReturnsOnlyPublishedOnesForLearners() {
-        Assessment published = AssessmentFixtures.javaQuiz(COURSE_ID, TRAINER_ID);
-        published.setStatus(AssessmentStatus.PUBLISHED);
-        published = assessmentRepository.save(published);
-        assessmentRepository.save(AssessmentFixtures.javaQuiz(COURSE_ID, TRAINER_ID)); // still DRAFT
+    void findByCourseAndStatusInReturnsOnlyTheRequestedStatusesForLearners() {
+        Assessment published = saveWithStatus(AssessmentStatus.PUBLISHED);
+        Assessment closed = saveWithStatus(AssessmentStatus.CLOSED);
+        saveWithStatus(AssessmentStatus.DRAFT);
+        saveWithStatus(AssessmentStatus.ARCHIVED);
 
-        List<Assessment> result = assessmentRepository
-                .findByCourseIdAndStatusAndActiveTrueOrderByIdAsc(COURSE_ID, AssessmentStatus.PUBLISHED);
+        List<Assessment> result = assessmentRepository.findByCourseIdAndStatusInAndActiveTrueOrderByIdAsc(
+                COURSE_ID, java.util.Set.of(AssessmentStatus.PUBLISHED, AssessmentStatus.CLOSED));
 
-        assertThat(result).extracting(Assessment::getId).containsExactly(published.getId());
+        assertThat(result).extracting(Assessment::getId).containsExactly(published.getId(), closed.getId());
+    }
+
+    @Test
+    void timeLimitAndDueDateAreSavedAndReadBack() {
+        var dueAt = java.time.OffsetDateTime.parse("2026-12-31T23:59:00Z");
+        Assessment quiz = AssessmentFixtures.javaQuiz(COURSE_ID, TRAINER_ID);
+        quiz.setTimeLimitMinutes(15L);
+        quiz.setDueAt(dueAt);
+        Long id = assessmentRepository.saveAndFlush(quiz).getId();
+        entityManager.clear();
+
+        Assessment loaded = assessmentRepository.findById(id).orElseThrow();
+
+        assertThat(loaded.getTimeLimitMinutes()).isEqualTo(15L);
+        assertThat(loaded.getDueAt().toInstant()).isEqualTo(dueAt.toInstant());
+    }
+
+    /**
+     * Editing a DRAFT replaces all its questions. The old rows must be DELETED before the new rows
+     * are INSERTED, otherwise the new question 1 clashes with the old question 1 on the
+     * UNIQUE (assessment_id, position) constraint. Hibernate normally runs inserts before deletes,
+     * so the service clears the list and calls flush() in between - this test proves that works.
+     */
+    @Test
+    void replacingAllQuestionsOfADraftWorksWhenOldOnesAreFlushedFirst() {
+        Assessment quiz = assessmentRepository.saveAndFlush(AssessmentFixtures.javaQuiz(COURSE_ID, TRAINER_ID));
+
+        quiz.clearQuestions();
+        assessmentRepository.flush();
+        Question replacement = Question.builder().prompt("Brand new question").points(5L).build();
+        replacement.addOption(QuestionOption.builder().optionText("Yes").correct(true).build());
+        replacement.addOption(QuestionOption.builder().optionText("No").correct(false).build());
+        quiz.addQuestion(replacement);
+        assessmentRepository.flush();
+        entityManager.clear();
+
+        Assessment loaded = assessmentRepository.findById(quiz.getId()).orElseThrow();
+        assertThat(loaded.getQuestions()).extracting(Question::getPrompt).containsExactly("Brand new question");
+        assertThat(loaded.getQuestions().get(0).getPosition()).isEqualTo(1L);
+        assertThat(loaded.getTotalPoints()).isEqualTo(5L);
+    }
+
+    private Assessment saveWithStatus(AssessmentStatus status) {
+        Assessment quiz = AssessmentFixtures.javaQuiz(COURSE_ID, TRAINER_ID);
+        quiz.setStatus(status);
+        return assessmentRepository.save(quiz);
     }
 }
