@@ -5,7 +5,7 @@ import { useState } from "react";
 import { ErrorAlert, InvalidId, Loading } from "@/components/m4/Ui";
 import { quiz, QuizShell } from "@/components/m4/QuizTheme";
 import { useAsync } from "@/hooks/useAsync";
-import { useCanManage } from "@/hooks/useAuth";
+import { useCanManage, useIsLearner } from "@/hooks/useAuth";
 import { useNumericParam } from "@/hooks/useNumericParam";
 import { getCourseAssessments, publishAssessment, toM4ApiError } from "@/services/m4Api";
 import type { M4ApiError } from "@/services/m4Errors";
@@ -20,6 +20,7 @@ const STATUS_STYLE: Record<string, { stripe: string; label: string; pill: string
 export function CourseAssessments() {
   const courseId = useNumericParam("courseId");
   const canManage = useCanManage();
+  const isLearner = useIsLearner();
   const [publishError, setPublishError] = useState<M4ApiError | null>(null);
   const [publishingId, setPublishingId] = useState<number | null>(null);
   const { data, error, loading, setData } = useAsync(
@@ -112,11 +113,14 @@ export function CourseAssessments() {
                   {a.maxAttempts ? `${a.maxAttempts} attempts allowed` : "unlimited attempts"}
                 </p>
                 <div className="mt-5 flex flex-wrap gap-2">
-                  {a.status === "PUBLISHED" && (
+                  {isLearner && a.status === "PUBLISHED" && (
                     <>
                       <Link className={quiz.primary} href={`/assessments/${a.id}`}>Take quiz</Link>
                       <Link className={quiz.ghost} href={`/assessments/${a.id}/attempts`}>My attempts</Link>
                     </>
+                  )}
+                  {canManage && (
+                    <Link className={quiz.ghost} href={`/assessments/${a.id}`}>Preview with answers</Link>
                   )}
                   {canManage && a.status === "DRAFT" && (
                     <button

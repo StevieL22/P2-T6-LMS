@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { isMockMode } from "@/services/m4Api";
+import { DemoRoleBar } from "./DemoRoleBar";
 import type { M4ApiError } from "@/services/m4Errors";
 
 export const btn = {
@@ -30,6 +31,7 @@ export function PageShell({ title, back, actions, children }: {
         <Link href="/" className="font-semibold text-gray-700 hover:underline">Home</Link>
         <Link href="/enrolments" className="text-blue-700 hover:underline">My enrolments</Link>
         <Link href="/login" className="text-blue-700 hover:underline">Sign in</Link>
+        <DemoRoleBar />
       </nav>
       {isMockMode() && (
         <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900" role="note">

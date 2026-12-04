@@ -8,7 +8,7 @@ export default function Home() {
   return (
     <main>
       <h1 className="mb-2 text-2xl font-bold">Team 6 Learning Management System</h1>
-      <p>Placeholder home page (M1). Module 3 Student Management screens:</p>
+      <p>Placeholder home page (M1). Module 4 Student Management screens:</p>
       <ul className="list-disc pl-6 text-blue-700 underline">
         <li><Link href="/login">Sign in (stub)</Link></li>
         <li><Link href="/enrolments">My enrolments</Link></li>

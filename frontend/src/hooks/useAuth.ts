@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { AUTH_CHANGED_EVENT, getCurrentRoles, getToken, isMockMode, type Role } from "@/services/m4Api";
+import { AUTH_CHANGED_EVENT, getCurrentRoles, getDemoRole, getToken, isMockMode, type Role } from "@/services/m4Api";
 
 function subscribe(onChange: () => void) {
   window.addEventListener("storage", onChange);
@@ -17,7 +17,7 @@ let cachedRoles: Role[] = [];
 const NO_ROLES: Role[] = [];
 
 function rolesSnapshot(): Role[] {
-  const key = `${isMockMode()}|${getToken() ?? ""}`;
+  const key = `${isMockMode()}|${getToken() ?? ""}|${isMockMode() ? getDemoRole() : ""}`;
   if (key !== cachedKey) {
     cachedKey = key;
     cachedRoles = getCurrentRoles();
@@ -25,7 +25,7 @@ function rolesSnapshot(): Role[] {
   return cachedRoles;
 }
 
-/** The signed-in user's roles, read from the stored JWT (all roles in demo mode). */
+/** The signed-in user's roles: from the stored JWT, or the role picked on /login in sample-data mode. */
 export function useRoles(): Role[] {
   return useSyncExternalStore(subscribe, rolesSnapshot, () => NO_ROLES);
 }
@@ -39,4 +39,9 @@ export function useCanManage(): boolean {
 /** The stored JWT, or null. */
 export function useToken(): string | null {
   return useSyncExternalStore(subscribe, getToken, () => null);
+}
+
+/** True when the signed-in user is a LEARNER: shows enrol, take quiz and attempt history. */
+export function useIsLearner(): boolean {
+  return useRoles().includes("LEARNER");
 }

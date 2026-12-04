@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { btn, Card, ErrorAlert, formatDate, Loading, PageShell, StatusBadge } from "@/components/m4/Ui";
 import { useAsync } from "@/hooks/useAsync";
+import { useIsLearner } from "@/hooks/useAuth";
 import { getMyEnrolments } from "@/services/m4Api";
 
 const PAGE_SIZE = 10;
@@ -11,6 +12,7 @@ const PAGE_SIZE = 10;
 /** /enrolments — the signed-in learner's enrolments (GET /enrolments/me). */
 export function MyEnrolments() {
   const [page, setPage] = useState(0);
+  const isLearner = useIsLearner();
   const { data, error, loading } = useAsync(() => getMyEnrolments(page, PAGE_SIZE), [page]);
 
   return (
@@ -19,7 +21,11 @@ export function MyEnrolments() {
       {loading && !data && <Loading />}
       {data && data.content.length === 0 && (
         <Card>
-          <p className="text-sm text-gray-700">You haven&apos;t enrolled in any courses yet. Browse the course catalogue to find one.</p>
+          <p className="text-sm text-gray-700">
+            {isLearner
+              ? "You haven't enrolled in any courses yet. Browse the course catalogue to find one."
+              : "Only learners have their own enrolments. To see who is enrolled in a course, open the course page."}
+          </p>
         </Card>
       )}
       {data && data.content.length > 0 && (

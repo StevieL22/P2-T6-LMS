@@ -12,6 +12,9 @@ import axios from "axios";
 import api from "./api";
 import { M4ApiError } from "./m4Errors";
 import { m4Mock } from "./m4Mock";
+import { AUTH_CHANGED_EVENT, getDemoRole, parseRole, ROLES, setDemoRole, type Role } from "./m4DemoRole";
+export { AUTH_CHANGED_EVENT, getDemoRole, parseRole, ROLES, setDemoRole };
+export type { Role };
 
 export { M4ApiError };
 import type {
@@ -53,8 +56,6 @@ export function isTokenExpired(token: string, nowMs: number = Date.now()): boole
   return typeof exp === "number" && exp * 1000 <= nowMs;
 }
 
-/** Fired on window when the token changes in this tab. */
-export const AUTH_CHANGED_EVENT = "m4-auth-changed";
 
 export function setToken(token: string | null) {
   if (typeof window === "undefined") return;
@@ -82,6 +83,21 @@ export function isDemoLoginEnabled(): boolean {
  * TEMPORARY, DEV ONLY: asks the backend's m4demo profile for a signed token
  * (POST /api/v1/dev/m4-token) and stores it. Stands in for M1's login; delete with LoginStub.
  */
+/** Seeded users from backend/docs/demo/m4-demo-seed.sql, one per role. */
+export const DEMO_USER_FOR_ROLE: Record<Role, number> = { TRAINER: 9001, LEARNER: 9002, ADMIN: 9003 };
+
+/**
+ * Demo sign-in by role name. Sample-data mode: switches the pretend role.
+ * Live demo mode: fetches a token for that role's seeded user.
+ */
+export async function signInAsRole(role: Role): Promise<void> {
+  if (isMockMode()) {
+    setDemoRole(role);
+    return;
+  }
+  await requestDemoToken(DEMO_USER_FOR_ROLE[role], [role]);
+}
+
 export async function requestDemoToken(userId: number, roles: Role[]): Promise<string> {
   const res = await call(() =>
     api.post<{ accessToken: string }>(`${BASE}/dev/m4-token`, { userId, roles }),
@@ -138,6 +154,14 @@ export function getMyEnrolments(page = 0, size = 20): Promise<PageResponse<Enrol
   if (isMockMode()) return m4Mock.getMyEnrolments(page, size);
   return call(() =>
     api.get<PageResponse<EnrolmentResponse>>(`${BASE}/enrolments/me`, { params: { page, size }, headers: authHeaders() }),
+  );
+}
+
+/** 11. GET /courses/{courseId}/enrolments (course trainer / admin), paged, newest first. */
+export function getCourseEnrolments(courseId: number, page = 0, size = 20): Promise<PageResponse<EnrolmentResponse>> {
+  if (isMockMode()) return m4Mock.getCourseEnrolments(courseId, page, size);
+  return call(() =>
+    api.get<PageResponse<EnrolmentResponse>>(`${BASE}/courses/${courseId}/enrolments`, { params: { page, size }, headers: authHeaders() }),
   );
 }
 
@@ -203,15 +227,13 @@ export function getAttempt(attemptId: number): Promise<AttemptResultResponse> {
 
 // --------------------------------------------------------------------- Roles
 
-export type Role = "ADMIN" | "TRAINER" | "LEARNER";
-
 /**
  * Best-effort read of the signed-in user's roles from the JWT payload, only to
  * decide which buttons to show. The backend still enforces every rule.
- * In mock mode every role is returned so all screens can be demoed.
+ * In sample-data mode it is the role picked on /login (ADMIN by default).
  */
 export function getCurrentRoles(): Role[] {
-  if (isMockMode()) return ["ADMIN", "TRAINER", "LEARNER"];
+  if (isMockMode()) return [getDemoRole()];
   const token = getToken();
   if (!token || isTokenExpired(token)) return [];
   const payload = decodeTokenPayload(token);

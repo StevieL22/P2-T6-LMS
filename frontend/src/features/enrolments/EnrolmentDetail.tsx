@@ -25,6 +25,7 @@ export function EnrolmentDetail() {
           <dl className="grid gap-4 text-sm sm:grid-cols-2">
             <div><dt className="text-gray-500">Status</dt><dd className="mt-1"><StatusBadge status={data.status} /></dd></div>
             <div><dt className="text-gray-500">Enrolment ID</dt><dd className="mt-1 font-semibold">#{data.id}</dd></div>
+            <div><dt className="text-gray-500">Learner</dt><dd className="mt-1 font-semibold">User #{data.learnerId}</dd></div>
             <div><dt className="text-gray-500">Enrolled</dt><dd className="mt-1 font-semibold">{formatDate(data.enrolledAt)}</dd></div>
             <div><dt className="text-gray-500">Completed</dt><dd className="mt-1 font-semibold">{formatDate(data.completedAt)}</dd></div>
           </dl>

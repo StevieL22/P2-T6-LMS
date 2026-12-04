@@ -15,11 +15,15 @@ import { EnrolButton } from "@/features/enrolments/EnrolButton";
 import { validateAssessment } from "@/features/assessments/CreateAssessmentForm";
 import { QuizForm, formatClock } from "@/features/assessments/QuizForm";
 import { m4Mock, resetMockState } from "@/services/m4Mock";
-import { toM4ApiError } from "@/services/m4Api";
+import { getCurrentRoles, getDemoRole, parseRole, setDemoRole, toM4ApiError } from "@/services/m4Api";
+import { LoginStub } from "@/features/auth/LoginStub";
 import type { AssessmentResponse, CreateAssessmentRequest } from "@/services/m4Types";
 
 beforeEach(() => {
   resetMockState();
+  window.localStorage.clear();
+  // Most tests act as the learner; the role tests below switch it.
+  setDemoRole("LEARNER");
   mockPush.mockReset();
 });
 
@@ -63,6 +67,7 @@ describe("mock backend rules", () => {
   });
 
   test("publishing twice gives INVALID_STATUS_TRANSITION", async () => {
+    setDemoRole("TRAINER");
     await m4Mock.publishAssessment(78);
     const err = await m4Mock.publishAssessment(78).catch((e) => toM4ApiError(e));
     expect(err).toMatchObject({ status: 409, code: "INVALID_STATUS_TRANSITION" });
@@ -116,5 +121,61 @@ describe("QuizForm", () => {
 
   test("formats the countdown", () => {
     expect(formatClock(905)).toBe("15:05");
+  });
+});
+
+describe("demo roles (sample-data mode)", () => {
+  test("ADMIN is the default and role names are read loosely", () => {
+    window.localStorage.clear();
+    expect(getDemoRole()).toBe("ADMIN");
+    expect(getCurrentRoles()).toEqual(["ADMIN"]);
+    expect(parseRole(" learner ")).toBe("LEARNER");
+    expect(parseRole("ROLE_TRAINER")).toBe("TRAINER");
+    expect(parseRole("eyJhbGciOi.x.y")).toBeNull();
+  });
+
+  test("typing a role on the sign-in page switches to it", async () => {
+    window.localStorage.clear();
+    render(<LoginStub />);
+    expect(await screen.findByText("ADMIN", { selector: "strong" })).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Role or JWT token"), "learner");
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(getDemoRole()).toBe("LEARNER");
+    expect(await screen.findByText("LEARNER", { selector: "strong" })).toBeInTheDocument();
+  });
+
+  test("an admin cannot enrol or take a quiz, but sees drafts and answers", async () => {
+    setDemoRole("ADMIN");
+    await expect(m4Mock.enrolInCourse(2)).rejects.toMatchObject({ status: 403, code: "NOT_A_LEARNER" });
+    await expect(m4Mock.getMyAttempts(77)).rejects.toMatchObject({ code: "NOT_A_LEARNER" });
+    const list = await m4Mock.getCourseAssessments(1);
+    expect(list.some((a) => a.status === "DRAFT")).toBe(true);
+    const a = await m4Mock.getAssessment(77);
+    expect(a.questions[0].options.some((o) => o.correct === true)).toBe(true);
+    expect((await m4Mock.getMyEnrolments(0, 10)).totalElements).toBe(0);
+  });
+
+  test("a learner cannot build or publish and never sees drafts", async () => {
+    setDemoRole("LEARNER");
+    await expect(m4Mock.publishAssessment(78)).rejects.toMatchObject({ status: 403, code: "NOT_COURSE_OWNER" });
+    const list = await m4Mock.getCourseAssessments(1);
+    expect(list.every((a) => a.status === "PUBLISHED")).toBe(true);
+  });
+});
+
+describe("trainer sees course enrolments (sample-data mode)", () => {
+  test("the trainer lists everyone on the course and can open one", async () => {
+    setDemoRole("TRAINER");
+    const page = await m4Mock.getCourseEnrolments(1, 0, 20);
+    expect(page.totalElements).toBe(3);
+    expect(page.content.map((e) => e.learnerId)).toEqual(expect.arrayContaining([9002, 9004, 9005]));
+    expect((await m4Mock.getEnrolment(502)).learnerId).toBe(9004);
+  });
+
+  test("a learner cannot see the course list, only their own enrolments", async () => {
+    setDemoRole("LEARNER");
+    await expect(m4Mock.getCourseEnrolments(1, 0, 20)).rejects.toMatchObject({ status: 403, code: "NOT_COURSE_OWNER" });
+    expect((await m4Mock.getMyEnrolments(0, 20)).content.map((e) => e.id)).toEqual([501]);
+    await expect(m4Mock.getEnrolment(502)).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 });

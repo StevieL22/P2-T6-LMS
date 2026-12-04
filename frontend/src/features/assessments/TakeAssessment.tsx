@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
 import { ErrorAlert, InvalidId, Loading } from "@/components/m4/Ui";
-import { quiz, QuizShell, Stat } from "@/components/m4/QuizTheme";
+import { LetterChip, quiz, QuizShell, Stat } from "@/components/m4/QuizTheme";
+import { useIsLearner, useRoles } from "@/hooks/useAuth";
 import { useAsync } from "@/hooks/useAsync";
 import { useNumericParam } from "@/hooks/useNumericParam";
 import { getAssessment, getMyAttempts, submitAttempt, toM4ApiError } from "@/services/m4Api";
@@ -19,12 +20,18 @@ export function TakeAssessment() {
   const [started, setStarted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<M4ApiError | null>(null);
+  const isLearner = useIsLearner();
+  const roles = useRoles();
 
   const { data, error, loading } = useAsync(async () => {
     if (Number.isNaN(assessmentId)) return null;
-    const [assessment, attempts] = await Promise.all([getAssessment(assessmentId), getMyAttempts(assessmentId)]);
+    // Only learners have attempts; trainers and admins get a read-only preview.
+    const [assessment, attempts] = await Promise.all([
+      getAssessment(assessmentId),
+      isLearner ? getMyAttempts(assessmentId) : Promise.resolve([]),
+    ]);
     return { assessment, attempts };
-  }, [assessmentId]);
+  }, [assessmentId, isLearner]);
 
   const handleSubmit = useCallback(
     async (body: SubmitAttemptRequest) => {
@@ -77,7 +84,29 @@ export function TakeAssessment() {
       )}
     >
       {submitError && <ErrorAlert error={submitError} />}
-      {!started ? (
+      {!isLearner ? (
+        <section className={quiz.panel} aria-label="Preview">
+          <p className="mb-4 rounded-xl bg-amber-50 px-4 py-2 text-sm text-amber-900">
+            Preview as <strong>{roles.join(", ") || "a guest"}</strong>: correct answers are marked. Only learners can take the quiz.
+          </p>
+          <ol className="space-y-4">
+            {[...assessment.questions].sort((a, b) => a.order - b.order).map((q, i) => (
+              <li key={q.id}>
+                <p className="font-serif font-bold text-teal-950">{i + 1}. {q.text} <span className="text-xs font-normal text-teal-700">({q.points} pts · {assessment.status})</span></p>
+                <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+                  {[...q.options].sort((a, b) => a.order - b.order).map((o, oi) => (
+                    <li key={o.id} className={`flex items-center gap-2 rounded-xl border-2 px-3 py-2 text-sm ${o.correct ? "border-emerald-500 bg-emerald-50 font-semibold" : "border-teal-100"}`}>
+                      <LetterChip index={oi} state={o.correct ? "correct" : "idle"} />
+                      {o.text}
+                      {o.correct && <span className="ml-auto text-[11px] font-bold uppercase tracking-wider text-emerald-700">Correct</span>}
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ) : !started ? (
         <section className={`${quiz.panel} grid gap-6 md:grid-cols-[1fr_auto] md:items-center`}>
           <div>
             {assessment.description && <p className="mb-3 text-slate-700">{assessment.description}</p>}

@@ -5,12 +5,15 @@ import { useState, type FormEvent } from "react";
 import { useRoles, useToken } from "@/hooks/useAuth";
 import { ErrorAlert } from "@/components/m4/Ui";
 import type { M4ApiError } from "@/services/m4Errors";
+import { M4ApiError as ApiError } from "@/services/m4Errors";
 import {
   isDemoLoginEnabled,
   isMockMode,
   isTokenExpired,
+  parseRole,
   requestDemoToken,
   setToken,
+  signInAsRole,
   toM4ApiError,
   type Role,
 } from "@/services/m4Api";
@@ -35,9 +38,30 @@ export function LoginStub() {
   const roles = useRoles();
   const expired = token ? isTokenExpired(token) : false;
 
-  function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    setToken(text.trim() || null);
+    setError(null);
+    const value = text.trim();
+    const role = parseRole(value);
+    if (role) {
+      // A role name: switch the demo role (sample data) or fetch that role's demo token (live).
+      if (!isMockMode() && !isDemoLoginEnabled()) {
+        setError(new ApiError(400, "Role names only work in demo mode. Paste a JWT from M1's login instead."));
+        return;
+      }
+      try {
+        await signInAsRole(role);
+        setText("");
+      } catch (err) {
+        setError(toM4ApiError(err));
+      }
+      return;
+    }
+    if (isMockMode()) {
+      setError(new ApiError(400, "In sample-data mode, type LEARNER, TRAINER or ADMIN."));
+      return;
+    }
+    setToken(value || null);
     setText("");
   }
 
@@ -53,12 +77,17 @@ export function LoginStub() {
   return (
     <main>
       <h1 className="mb-2 text-2xl font-bold">Sign in (placeholder)</h1>
-      <p>The real login page belongs to M1. Paste a JWT bearer token to use the M4 screens.</p>
-      {isMockMode() && <p><strong>Demo mode is on:</strong> no token is needed.</p>}
-      <p>
-        Status: {!token ? "not signed in" : expired ? "token expired, sign in again" : "token saved"}
-        {roles.length > 0 && ` · roles: ${roles.join(", ")}`}
-      </p>
+      <p>The real login page belongs to M1. For the demo, type a role (LEARNER, TRAINER or ADMIN) or paste a JWT.</p>
+      {isMockMode() ? (
+        <p>
+          <strong>Sample-data mode.</strong> Signed in as <strong>{roles[0] ?? "ADMIN"}</strong> (ADMIN is the default).
+        </p>
+      ) : (
+        <p>
+          Status: {!token ? "not signed in" : expired ? "token expired, sign in again" : "token saved"}
+          {roles.length > 0 && ` · roles: ${roles.join(", ")}`}
+        </p>
+      )}
       {isDemoLoginEnabled() && (
         <section className="my-4 rounded-md border border-amber-300 bg-amber-50 p-3" aria-label="Demo sign-in">
           <p className="mb-2 text-sm">
@@ -74,14 +103,25 @@ export function LoginStub() {
           </div>
         </section>
       )}
+      {isMockMode() && (
+        <div className="my-4 flex flex-wrap gap-2" aria-label="Pick a role">
+          {(["ADMIN", "TRAINER", "LEARNER"] as Role[]).map((r) => (
+            <button key={r} type="button" aria-pressed={roles.includes(r)}
+              className={`border px-3 py-1 text-sm ${roles.includes(r) ? "border-slate-900 bg-slate-900 text-white" : "border-gray-500 bg-white"}`}
+              onClick={() => signInAsRole(r)}>
+              {r}
+            </button>
+          ))}
+        </div>
+      )}
       {error && <ErrorAlert error={error} />}
       <form onSubmit={handleSubmit} className="my-4 space-y-2">
-        <label htmlFor="token">JWT token</label>
+        <label htmlFor="token">Role or JWT token</label>
         <br />
-        <textarea id="token" rows={4} cols={60} className="block border border-gray-400 bg-white p-2 font-mono text-xs" value={text} onChange={(e) => setText(e.target.value)} />
+        <textarea id="token" rows={4} cols={60} placeholder="LEARNER, TRAINER, ADMIN, or a JWT" className="block border border-gray-400 bg-white p-2 font-mono text-xs" value={text} onChange={(e) => setText(e.target.value)} />
         <br />
-        <button type="submit" className="border border-gray-500 bg-white px-3 py-1">Save token</button>{" "}
-        {token && <button type="button" className="border border-gray-500 bg-white px-3 py-1" onClick={() => setToken(null)}>Sign out</button>}
+        <button type="submit" className="border border-gray-500 bg-white px-3 py-1">Sign in</button>{" "}
+        {token && !isMockMode() && <button type="button" className="border border-gray-500 bg-white px-3 py-1" onClick={() => setToken(null)}>Sign out</button>}
       </form>
       <p><Link className="text-blue-700 underline" href="/enrolments">Go to My enrolments</Link></p>
     </main>

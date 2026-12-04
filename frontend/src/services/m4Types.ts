@@ -8,6 +8,8 @@ export type QuestionType = "SINGLE_CHOICE" | "TRUE_FALSE";
 
 export interface EnrolmentResponse {
   id: number;
+  /** The enrolled learner's user id. */
+  learnerId: number;
   courseId: number;
   courseTitle: string;
   status: EnrolmentStatus;

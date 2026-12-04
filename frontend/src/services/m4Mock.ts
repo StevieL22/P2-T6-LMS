@@ -2,7 +2,12 @@
 // It follows the same rules as the design doc (409 duplicate enrolment, learners
 // never see correct answers, max attempts, scoring) so the screens behave the same
 // once the real endpoints are wired up. Data lives in sessionStorage per browser tab.
+// The caller's role is the one picked on /login (m4DemoRole.ts, ADMIN by default), and the
+// role rules match the backend: only learners enrol and take quizzes, only trainers/admins
+// build and publish, and learners never see drafts or correct answers. In sample-data mode
+// the trainer owns every course and there is one learner.
 
+import { getDemoRole } from "./m4DemoRole";
 import { M4ApiError } from "./m4Errors";
 import type {
   AssessmentResponse,
@@ -34,17 +39,31 @@ const COURSES: MockCourse[] = [
   { id: 3, title: "React Advanced (draft)", published: false },
 ];
 
+/** The one learner sample-data mode signs in as (same id as the backend demo learner). */
+export const MOCK_LEARNER_ID = 9002;
+const mine = (e: EnrolmentResponse) => e.learnerId === MOCK_LEARNER_ID;
+
 function seed(): MockState {
   return {
     nextId: 5000,
     enrolments: [
       {
         id: 501,
+        learnerId: MOCK_LEARNER_ID,
         courseId: 1,
         courseTitle: "Java Fundamentals",
         status: "ACTIVE",
         enrolledAt: "2026-12-01T14:00:00Z",
         completedAt: null,
+      },
+      // Other learners on course 1, so the trainer's enrolment list has something to show.
+      {
+        id: 502, learnerId: 9004, courseId: 1, courseTitle: "Java Fundamentals",
+        status: "ACTIVE", enrolledAt: "2026-12-02T09:30:00Z", completedAt: null,
+      },
+      {
+        id: 503, learnerId: 9005, courseId: 1, courseTitle: "Java Fundamentals",
+        status: "COMPLETED", enrolledAt: "2026-11-20T10:00:00Z", completedAt: "2026-12-03T16:45:00Z",
       },
     ],
     assessments: [
@@ -111,7 +130,7 @@ function seed(): MockState {
   };
 }
 
-const STORAGE_KEY = "m4-mock-state";
+const STORAGE_KEY = "m4-mock-state-v2"; // v2: enrolments carry learnerId
 let memory: MockState | null = null;
 
 function load(): MockState {
@@ -157,22 +176,40 @@ function findAssessment(state: MockState, id: number): AssessmentResponse {
 }
 
 function activeEnrolment(state: MockState, courseId: number): EnrolmentResponse {
-  const e = state.enrolments.find((x) => x.courseId === courseId && x.status === "ACTIVE");
+  const e = state.enrolments.find((x) => mine(x) && x.courseId === courseId && x.status === "ACTIVE");
   if (!e) throw new M4ApiError(403, "You are not enrolled in this course.", "NOT_ENROLLED");
   return e;
 }
 
+const isLearner = () => getDemoRole() === "LEARNER";
+const canManage = () => getDemoRole() === "TRAINER" || getDemoRole() === "ADMIN";
+
+function requireLearner(what: string) {
+  if (!isLearner()) throw new M4ApiError(403, `Only learners can ${what}.`, "NOT_A_LEARNER");
+}
+
+function requireManager() {
+  if (!canManage()) throw new M4ApiError(403, "Only the course's trainer or an admin can do this.", "NOT_COURSE_OWNER");
+}
+
+function requireEnrolled(state: MockState, courseId: number) {
+  const ok = state.enrolments.some((e) => mine(e) && e.courseId === courseId && e.status !== "CANCELLED");
+  if (!ok) throw new M4ApiError(403, "You are not enrolled in this course.", "NOT_ENROLLED");
+}
+
 export const m4Mock = {
   async enrolInCourse(courseId: number): Promise<EnrolmentResponse> {
+    requireLearner("enrol in courses");
     const state = load();
     const course = COURSES.find((c) => c.id === courseId);
     if (!course) throw new M4ApiError(404, "Course not found.", "COURSE_NOT_FOUND");
     if (!course.published) throw new M4ApiError(409, "This course is not open for enrolment yet.", "COURSE_NOT_PUBLISHED");
-    if (state.enrolments.some((e) => e.courseId === courseId)) {
+    if (state.enrolments.some((e) => mine(e) && e.courseId === courseId)) {
       throw new M4ApiError(409, "You are already enrolled in this course.", "ENROLMENT_DUPLICATE");
     }
     const enrolment: EnrolmentResponse = {
       id: state.nextId++,
+      learnerId: MOCK_LEARNER_ID,
       courseId,
       courseTitle: course.title,
       status: "ACTIVE",
@@ -185,7 +222,8 @@ export const m4Mock = {
   },
 
   async getMyEnrolments(page: number, size: number): Promise<PageResponse<EnrolmentResponse>> {
-    const all = load().enrolments;
+    // Only the learner has enrolments; a trainer or admin gets an empty list, like the backend.
+    const all = isLearner() ? load().enrolments.filter(mine) : [];
     return delay({
       content: all.slice(page * size, page * size + size),
       totalElements: all.length,
@@ -198,10 +236,28 @@ export const m4Mock = {
   async getEnrolment(id: number): Promise<EnrolmentResponse> {
     const e = load().enrolments.find((x) => x.id === id);
     if (!e) throw new M4ApiError(404, "Enrolment not found.", "ENROLMENT_NOT_FOUND");
+    // The learner sees their own; the trainer (owns every sample course) and admin see any.
+    if (isLearner() && !mine(e)) throw new M4ApiError(403, "You cannot view this enrolment.", "FORBIDDEN");
     return delay(e);
   },
 
+  async getCourseEnrolments(courseId: number, page: number, size: number): Promise<PageResponse<EnrolmentResponse>> {
+    requireManager();
+    if (!COURSES.some((c) => c.id === courseId)) throw new M4ApiError(404, "Course not found.", "COURSE_NOT_FOUND");
+    const all = load()
+      .enrolments.filter((e) => e.courseId === courseId)
+      .sort((a, b) => b.enrolledAt.localeCompare(a.enrolledAt));
+    return delay({
+      content: all.slice(page * size, page * size + size),
+      totalElements: all.length,
+      totalPages: Math.max(1, Math.ceil(all.length / size)),
+      page,
+      size,
+    });
+  },
+
   async createAssessment(courseId: number, body: CreateAssessmentRequest): Promise<AssessmentResponse> {
+    requireManager();
     const state = load();
     if (!COURSES.some((c) => c.id === courseId)) throw new M4ApiError(404, "Course not found.", "COURSE_NOT_FOUND");
     body.questions.forEach((q, i) => {
@@ -235,6 +291,7 @@ export const m4Mock = {
   },
 
   async publishAssessment(id: number): Promise<AssessmentResponse> {
+    requireManager();
     const state = load();
     const a = findAssessment(state, id);
     if (a.status !== "DRAFT") {
@@ -246,19 +303,27 @@ export const m4Mock = {
   },
 
   async getCourseAssessments(courseId: number): Promise<AssessmentSummaryResponse[]> {
-    // Mock mode acts as trainer and learner at once, so drafts are included.
+    // Trainer/admin see every status; an enrolled learner sees published ones only.
+    const state = load();
+    if (!canManage()) requireEnrolled(state, courseId);
     return delay(
-      load()
-        .assessments.filter((a) => a.courseId === courseId)
+      state
+        .assessments.filter((a) => a.courseId === courseId && (canManage() || a.status === "PUBLISHED"))
         .map(({ questions, ...rest }) => ({ ...rest, questionCount: questions.length })),
     );
   },
 
   async getAssessment(id: number): Promise<AssessmentResponse> {
-    return delay(hideAnswers(findAssessment(load(), id)));
+    const state = load();
+    const a = findAssessment(state, id);
+    if (canManage()) return delay(a);
+    requireEnrolled(state, a.courseId);
+    if (a.status !== "PUBLISHED") throw new M4ApiError(404, "Assessment not found.", "ASSESSMENT_NOT_FOUND");
+    return delay(hideAnswers(a));
   },
 
   async submitAttempt(assessmentId: number, body: SubmitAttemptRequest): Promise<AttemptResultResponse> {
+    requireLearner("submit attempts");
     const state = load();
     const a = findAssessment(state, assessmentId);
     if (a.status !== "PUBLISHED") {
@@ -302,6 +367,7 @@ export const m4Mock = {
   },
 
   async getMyAttempts(assessmentId: number): Promise<AttemptResultResponse[]> {
+    requireLearner("have attempt history");
     return delay(load().attempts.filter((x) => x.assessmentId === assessmentId));
   },
 

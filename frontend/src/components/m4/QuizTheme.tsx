@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { isMockMode } from "@/services/m4Api";
+import { DemoRoleBar } from "./DemoRoleBar";
 
 /*
  * Visual theme for the Student Management assessment screens ("Quiz Lab"):
@@ -41,6 +42,7 @@ export function QuizShell({ eyebrow, title, back, actions, meta, children }: {
           <Link href="/" className="font-semibold text-slate-700 hover:underline">Home</Link>
           <Link href="/enrolments" className="text-teal-800 hover:underline">My enrolments</Link>
           <Link href="/login" className="text-teal-800 hover:underline">Sign in</Link>
+          <DemoRoleBar />
         </nav>
         {isMockMode() && (
           <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900" role="note">
