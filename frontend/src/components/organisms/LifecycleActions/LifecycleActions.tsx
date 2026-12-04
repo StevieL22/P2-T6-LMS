@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { ui } from "@/styles/assessment-ui";
 import type { Assessment, AssessmentStatus, LifecycleAction } from "@/types/assessment";
 
 interface LifecycleActionsProps {
@@ -26,21 +27,21 @@ export default function LifecycleActions({ assessment, onAction, onDelete }: Lif
         <div className="flex flex-wrap gap-2">
             {ALLOWED[assessment.status].map(({ action, label }) => (
                 <button key={action} type="button" onClick={() => onAction(action)}
-                        className="rounded bg-blue-700 px-3 py-1 font-semibold text-white">
+                        className={ui.buttonPrimary}>
                     {label}
                 </button>
             ))}
             {confirming ? (
                 <>
-                    <button type="button" onClick={() => onDelete()} className="rounded bg-red-700 px-3 py-1 font-semibold text-white">
+                    <button type="button" onClick={() => onDelete()} className={ui.buttonDangerSolid}>
                         Yes, delete
                     </button>
-                    <button type="button" onClick={() => setConfirming(false)} className="rounded border border-gray-300 px-3 py-1">
+                    <button type="button" onClick={() => setConfirming(false)} className={ui.buttonSecondary}>
                         Cancel
                     </button>
                 </>
             ) : (
-                <button type="button" onClick={() => setConfirming(true)} className="rounded border border-red-300 px-3 py-1 text-red-700">
+                <button type="button" onClick={() => setConfirming(true)} className={ui.buttonDanger}>
                     Delete
                 </button>
             )}

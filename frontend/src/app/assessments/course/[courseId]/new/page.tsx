@@ -6,9 +6,12 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 
 import LoadingIndicator from "@/components/atoms/LoadingIndicator/LoadingIndicator";
+import PageHeader from "@/components/molecules/PageHeader/PageHeader";
 import QuizBuilderForm from "@/components/organisms/QuizBuilderForm/QuizBuilderForm";
+import AssessmentPageShell from "@/components/templates/AssessmentPageShell/AssessmentPageShell";
 import { parseId } from "@/services/assessment-routes";
 import { createAssessment } from "@/services/assessment-service";
+import { ui } from "@/styles/assessment-ui";
 import type { CreateAssessmentRequest } from "@/types/assessment";
 
 function NewAssessmentContent() {
@@ -17,7 +20,7 @@ function NewAssessmentContent() {
     const courseId = parseId(params.courseId);
 
     if (courseId === null) {
-        return <main className="p-4"><p role="alert" className="text-red-600">Invalid course link.</p></main>;
+        return <AssessmentPageShell><p role="alert" className={ui.fieldError}>Invalid course link.</p></AssessmentPageShell>;
     }
 
     async function handleSubmit(request: CreateAssessmentRequest) {
@@ -26,11 +29,11 @@ function NewAssessmentContent() {
     }
 
     return (
-        <main className="mx-auto max-w-3xl space-y-6 p-4">
-            <Link href="/assessments" className="text-blue-700 underline">All quizzes</Link>
-            <h1 className="text-2xl font-bold">New quiz</h1>
+        <AssessmentPageShell>
+            <Link href="/assessments" className={ui.link}>All quizzes</Link>
+            <PageHeader title="New quiz" subtitle="Build a draft quiz - publish it when it's ready." />
             <QuizBuilderForm submitLabel="Create quiz" onSubmit={handleSubmit} />
-        </main>
+        </AssessmentPageShell>
     );
 }
 
@@ -39,7 +42,7 @@ export default function NewAssessmentPage() {
     // useParams() reads the URL, which Next only knows at request time. The Suspense boundary
     // lets Next stream the page: it sends the fallback first, then the real content.
     return (
-        <Suspense fallback={<main className="p-4"><LoadingIndicator label="Loading page..." /></main>}>
+        <Suspense fallback={<AssessmentPageShell><LoadingIndicator label="Loading page..." /></AssessmentPageShell>}>
             <NewAssessmentContent />
         </Suspense>
     );

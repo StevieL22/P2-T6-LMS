@@ -10,10 +10,11 @@ import ErrorAlert from "@/components/molecules/ErrorAlert/ErrorAlert";
 import { useAssessmentResource } from "@/hooks/useAssessmentResource";
 import { startAttempt, submitAttempt, toApiError } from "@/services/assessment-service";
 import { useCurrentUser } from "@/services/assessment-session";
+import { ui } from "@/styles/assessment-ui";
 import type { ApiError, AttemptResult, AttemptStart } from "@/types/assessment";
 
 function BackLink({ assessmentId }: { assessmentId: number }) {
-    return <Link href={`/assessments/${assessmentId}`} className="text-blue-700 underline">Back to quiz</Link>;
+    return <Link href={`/assessments/${assessmentId}`} className={ui.link}>Back to quiz</Link>;
 }
 
 /**
@@ -75,7 +76,7 @@ function AttemptForm({ assessmentId, attempt }: { assessmentId: number; attempt:
     if (result) {
         return (
             <div className="space-y-3">
-                <h1 className="text-2xl font-bold">{attempt.assessment.title}</h1>
+                <h1 className={ui.title}>{attempt.assessment.title}</h1>
                 <AttemptResultView result={result} questions={questions} />
                 {backLink}
             </div>
@@ -86,22 +87,22 @@ function AttemptForm({ assessmentId, attempt }: { assessmentId: number; attempt:
 
     return (
         <div className="space-y-4">
-            <header className="flex flex-wrap items-center justify-between gap-2">
+            <header className="sticky top-0 z-10 -mx-2 flex flex-wrap items-center justify-between gap-2 bg-[#f4f6fb]/95 px-2 py-2 backdrop-blur">
                 <div>
-                    <h1 className="text-2xl font-bold">{attempt.assessment.title}</h1>
-                    <p className="text-gray-600">{`Attempt ${attempt.attemptNumber} of ${attempt.maxAttempts}`}</p>
+                    <h1 className={ui.title}>{attempt.assessment.title}</h1>
+                    <p className={ui.subtitle}>{`Attempt ${attempt.attemptNumber} of ${attempt.maxAttempts}`}</p>
                 </div>
                 <CountdownTimer deadlineAt={attempt.deadlineAt} onExpire={submit} />
             </header>
-            {attempt.resumed && <p className="text-amber-700">Resuming your attempt in progress.</p>}
+            {attempt.resumed && <p className={ui.notice}>Resuming your attempt in progress.</p>}
 
             {questions.map((question, index) => (
                 <div key={question.id} role="radiogroup"
                      aria-label={`${index + 1}. ${question.prompt} (${question.points} point${question.points === 1 ? "" : "s"})`}
-                     className="space-y-2 rounded-lg border border-gray-200 bg-white p-4">
-                    <p className="font-medium">{index + 1}. {question.prompt}</p>
+                     className={`space-y-3 ${ui.card}`}>
+                    <p className="font-medium text-[#172554]">{index + 1}. {question.prompt}</p>
                     {question.options.map((option) => (
-                        <label key={option.id} className="flex items-center gap-2">
+                        <label key={option.id} className="flex cursor-pointer items-center gap-3 rounded-[7px] border border-[#dfe4ed] px-3 py-2 text-[#334155] hover:bg-[#f8fafc] has-[:checked]:border-[#243b73] has-[:checked]:bg-[#f0f2f7]">
                             <input type="radio" name={`question-${question.id}`} checked={answers[question.id] === option.id}
                                    onChange={() => choose(question.id, option.id)} />
                             {option.text}
@@ -110,11 +111,11 @@ function AttemptForm({ assessmentId, attempt }: { assessmentId: number; attempt:
                 </div>
             ))}
 
-            <p className="text-sm text-gray-600">{`${answered} of ${questions.length} answered`}</p>
+            <p className={ui.muted}>{`${answered} of ${questions.length} answered`}</p>
             {submitError && <ErrorAlert error={submitError} />}
             <div className="flex items-center gap-4">
                 <button type="button" onClick={submit} disabled={submitting}
-                        className="rounded bg-blue-700 px-4 py-2 font-semibold text-white disabled:opacity-60">
+                        className={ui.buttonPrimary}>
                     Submit answers
                 </button>
                 {backLink}

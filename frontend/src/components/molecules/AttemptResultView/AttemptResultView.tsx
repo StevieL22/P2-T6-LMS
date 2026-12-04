@@ -1,4 +1,5 @@
 import PassFailBadge from "@/components/atoms/PassFailBadge/PassFailBadge";
+import { ui } from "@/styles/assessment-ui";
 import type { AttemptResult, QuestionView } from "@/types/assessment";
 
 interface AttemptResultViewProps {
@@ -18,15 +19,15 @@ export default function AttemptResultView({ result, questions = [] }: AttemptRes
         : result.answers.map((answer) => ({ id: answer.questionId, question: undefined, answer }));
 
     return (
-        <section aria-label="Result" className="space-y-3 rounded-lg border border-gray-200 bg-white p-4">
-            <h2 className="text-xl font-semibold">Attempt {result.attemptNumber}</h2>
+        <section aria-label="Result" className={`space-y-4 ${ui.card}`}>
+            <h2 className={ui.sectionTitle}>Attempt {result.attemptNumber}</h2>
             {result.status === "EXPIRED" && (
-                <p className="text-amber-700">The time limit ran out before this attempt was submitted.</p>
+                <p className={ui.notice}>The time limit ran out before this attempt was submitted.</p>
             )}
             <div className="flex flex-wrap items-center gap-4">
-                <p className="text-3xl font-bold">{result.score === null ? "-" : `${result.score}%`}</p>
-                {result.earnedPoints !== null && <p>{result.earnedPoints} / {result.totalPoints} points</p>}
-                <p>Pass mark: {result.passingScore}%</p>
+                <p className="text-[30px] font-bold leading-none text-[#172554]">{result.score === null ? "-" : `${result.score}%`}</p>
+                {result.earnedPoints !== null && <p className={ui.muted}>{result.earnedPoints} / {result.totalPoints} points</p>}
+                <p className={ui.muted}>Pass mark: {result.passingScore}%</p>
                 <PassFailBadge passed={result.passed} />
             </div>
             {items.length > 0 && (
@@ -34,17 +35,17 @@ export default function AttemptResultView({ result, questions = [] }: AttemptRes
                     {items.map(({ id, question, answer }, index) => {
                         const chosen = question?.options.find((o) => o.id === answer?.selectedOptionId);
                         return (
-                            <li key={id} aria-label={`Question ${index + 1}`} className="rounded border border-gray-100 p-2">
-                                {question && <p className="font-medium">{question.prompt}</p>}
+                            <li key={id} aria-label={`Question ${index + 1}`} className="rounded-lg border border-[#e2e8f0] p-3">
+                                {question && <p className="font-medium text-[#20283a]">{question.prompt}</p>}
                                 {answer ? (
-                                    <p>
+                                    <p className="text-sm text-[#334155]">
                                         {chosen && <>Your answer: {chosen.text} - </>}
-                                        <span className={answer.correct ? "text-green-700" : "text-red-700"}>
+                                        <span className={answer.correct ? "font-semibold text-[#166534]" : "font-semibold text-[#991b1b]"}>
                                             {answer.correct ? "Correct" : "Incorrect"}
                                         </span>
                                     </p>
                                 ) : (
-                                    <p className="text-gray-500">Not answered</p>
+                                    <p className={ui.muted}>Not answered</p>
                                 )}
                             </li>
                         );

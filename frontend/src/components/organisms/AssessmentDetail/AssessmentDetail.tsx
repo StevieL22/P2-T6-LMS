@@ -7,6 +7,7 @@ import LoadingIndicator from "@/components/atoms/LoadingIndicator/LoadingIndicat
 import StatusBadge from "@/components/atoms/StatusBadge/StatusBadge";
 import ErrorAlert from "@/components/molecules/ErrorAlert/ErrorAlert";
 import NextAttemptAction from "@/components/molecules/NextAttemptAction/NextAttemptAction";
+import PageHeader from "@/components/molecules/PageHeader/PageHeader";
 import { AttemptHistoryTable } from "@/components/organisms/AttemptHistory/AttemptHistory";
 import LifecycleActions from "@/components/organisms/LifecycleActions/LifecycleActions";
 import SettingsForm from "@/components/organisms/SettingsForm/SettingsForm";
@@ -22,6 +23,7 @@ import {
 } from "@/services/assessment-service";
 import { useCurrentUser } from "@/services/assessment-session";
 import { attemptAvailability } from "@/services/attempt-availability";
+import { ui } from "@/styles/assessment-ui";
 import type { ApiError, LifecycleAction, UpdateSettingsRequest } from "@/types/assessment";
 
 const NOTICES: Record<LifecycleAction, string> = {
@@ -87,23 +89,20 @@ export default function AssessmentDetail({ assessmentId, onDeleted }: Assessment
     }
 
     return (
-        <article className="space-y-4">
-            <header className="space-y-1">
-                <div className="flex items-center gap-3">
-                    <h1 className="text-2xl font-bold">{quiz.title}</h1>
-                    {!isLearner && <StatusBadge status={quiz.status} />}
-                </div>
-                {quiz.description && <p className="text-gray-700">{quiz.description}</p>}
-                <ul className="text-sm text-gray-600">
+        <article className="space-y-6">
+            <PageHeader title={quiz.title} subtitle={quiz.description}
+                        badge={!isLearner && <StatusBadge status={quiz.status} />} />
+            <section aria-label="Quiz rules" className={ui.card}>
+                <ul className="grid gap-x-6 gap-y-2 text-sm text-[#334155] sm:grid-cols-3">
                     <li>Pass mark: {quiz.passingScore}%</li>
                     <li>{quiz.timeLimitMinutes === null ? "No time limit" : `Time limit: ${quiz.timeLimitMinutes} minutes`}</li>
                     <li>Attempts allowed: {quiz.maxAttempts}</li>
                     {quiz.dueAt && <li>Due: {formatDate(quiz.dueAt)}</li>}
                     <li>{quiz.questions.length} question(s), {quiz.totalPoints} point(s)</li>
                 </ul>
-            </header>
+            </section>
 
-            {notice && <p role="status" className="text-green-700">{notice}</p>}
+            {notice && <p role="status" className={ui.success}>{notice}</p>}
             {actionError && <ErrorAlert error={actionError} />}
 
             {isLearner ? (
@@ -111,10 +110,12 @@ export default function AssessmentDetail({ assessmentId, onDeleted }: Assessment
                     {myAttempts.error && <ErrorAlert error={myAttempts.error} onRetry={myAttempts.reload} />}
                     {myAttempts.data && (
                         <>
-                            <NextAttemptAction assessmentId={quiz.id} startLabel="Start quiz"
-                                               availability={attemptAvailability(quiz, myAttempts.data)} />
-                            <section aria-label="My attempts" className="space-y-2">
-                                <h2 className="text-lg font-semibold">My attempts</h2>
+                            <div className={ui.card}>
+                                <NextAttemptAction assessmentId={quiz.id} startLabel="Start quiz"
+                                                   availability={attemptAvailability(quiz, myAttempts.data)} />
+                            </div>
+                            <section aria-label="My attempts" className="space-y-3">
+                                <h2 className={ui.sectionTitle}>My attempts</h2>
                                 <AttemptHistoryTable assessmentId={quiz.id} attempts={myAttempts.data} />
                             </section>
                         </>
@@ -122,29 +123,31 @@ export default function AssessmentDetail({ assessmentId, onDeleted }: Assessment
                 </>
             ) : (
                 <>
-                    <div className="flex flex-wrap gap-3">
-                        {quiz.status === "DRAFT" && (
-                            <Link href={`/assessments/${quiz.id}/edit`} className="text-blue-700 underline">Edit questions</Link>
-                        )}
-                        <Link href={`/assessments/${quiz.id}/attempts`} className="text-blue-700 underline">View attempts</Link>
+                    <div className={`flex flex-wrap items-center justify-between gap-3 ${ui.card}`}>
+                        <LifecycleActions assessment={quiz} onAction={handleAction} onDelete={handleDelete} />
+                        <div className="flex flex-wrap gap-4">
+                            {quiz.status === "DRAFT" && (
+                                <Link href={`/assessments/${quiz.id}/edit`} className={ui.link}>Edit questions</Link>
+                            )}
+                            <Link href={`/assessments/${quiz.id}/attempts`} className={ui.link}>View attempts</Link>
+                        </div>
                     </div>
-                    <LifecycleActions assessment={quiz} onAction={handleAction} onDelete={handleDelete} />
                     <SettingsForm key={quiz.id} assessment={quiz} onSave={handleSaveSettings} />
-                    <section aria-label="Questions" className="space-y-2">
-                        <h2 className="text-lg font-semibold">Questions</h2>
-                        <ol className="space-y-2">
+                    <section aria-label="Questions" className="space-y-3">
+                        <h2 className={ui.sectionTitle}>Questions</h2>
+                        <ol className="space-y-3">
                             {quiz.questions.map((question, index) => (
                                 <li key={question.id} aria-label={`Question ${index + 1}`}
-                                    className="rounded border border-gray-200 bg-white p-3">
-                                    <p className="font-medium">{question.prompt} ({question.points} point(s))</p>
-                                    <ul className="ml-5 list-disc">
+                                    className={ui.card}>
+                                    <p className="font-medium text-[#172554]">{question.prompt} ({question.points} point(s))</p>
+                                    <ul className="ml-5 mt-2 list-disc space-y-1 text-sm text-[#334155]">
                                         {question.options.map((option) => (
                                             <li key={option.id}>
                                                 <span data-correct={option.correct ? "true" : undefined}
-                                                      className={option.correct ? "font-semibold text-green-700" : undefined}>
+                                                      className={option.correct ? "font-semibold text-[#166534]" : undefined}>
                                                     {option.text}
                                                 </span>
-                                                {option.correct && <span className="ml-2 text-green-700" title="Right answer">✓</span>}
+                                                {option.correct && <span className="ml-2 text-[#166534]" title="Right answer">✓</span>}
                                             </li>
                                         ))}
                                     </ul>

@@ -9,11 +9,13 @@ import LoadingIndicator from "@/components/atoms/LoadingIndicator/LoadingIndicat
 import AttemptResultView from "@/components/molecules/AttemptResultView/AttemptResultView";
 import ErrorAlert from "@/components/molecules/ErrorAlert/ErrorAlert";
 import NextAttemptAction from "@/components/molecules/NextAttemptAction/NextAttemptAction";
+import AssessmentPageShell from "@/components/templates/AssessmentPageShell/AssessmentPageShell";
 import { useAssessmentResource } from "@/hooks/useAssessmentResource";
 import { parseId } from "@/services/assessment-routes";
 import { getAssessment, getAttempt, getMyAttempts } from "@/services/assessment-service";
 import { useCurrentUser } from "@/services/assessment-session";
 import { attemptAvailability } from "@/services/attempt-availability";
+import { ui } from "@/styles/assessment-ui";
 
 function AttemptResult({ assessmentId, attemptId }: { assessmentId: number; attemptId: number }) {
     const user = useCurrentUser();
@@ -49,14 +51,14 @@ function AttemptResultContent() {
     const attemptId = parseId(params.attemptId);
 
     return (
-        <main className="mx-auto max-w-3xl space-y-6 p-4">
-            <Link href={assessmentId ? `/assessments/${assessmentId}` : "/assessments"} className="text-blue-700 underline">
+        <AssessmentPageShell>
+            <Link href={assessmentId ? `/assessments/${assessmentId}` : "/assessments"} className={ui.link}>
                 Back to quiz
             </Link>
             {assessmentId === null || attemptId === null
-                ? <p role="alert" className="text-red-600">Invalid result link.</p>
+                ? <p role="alert" className={ui.fieldError}>Invalid result link.</p>
                 : <AttemptResult assessmentId={assessmentId} attemptId={attemptId} />}
-        </main>
+        </AssessmentPageShell>
     );
 }
 
@@ -65,7 +67,7 @@ export default function AttemptResultPage() {
     // useParams() reads the URL, which Next only knows at request time. The Suspense boundary
     // lets Next stream the page: it sends the fallback first, then the real content.
     return (
-        <Suspense fallback={<main className="p-4"><LoadingIndicator label="Loading page..." /></main>}>
+        <Suspense fallback={<AssessmentPageShell><LoadingIndicator label="Loading page..." /></AssessmentPageShell>}>
             <AttemptResultContent />
         </Suspense>
     );

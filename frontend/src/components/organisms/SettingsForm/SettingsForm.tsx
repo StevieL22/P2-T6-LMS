@@ -4,8 +4,9 @@ import { useId, useState } from "react";
 import type { FormEvent } from "react";
 
 import ErrorAlert from "@/components/molecules/ErrorAlert/ErrorAlert";
-import { toApiError } from "@/services/assessment-service";
 import { fromLocalInput, toLocalInput } from "@/services/assessment-routes";
+import { toApiError } from "@/services/assessment-service";
+import { ui } from "@/styles/assessment-ui";
 import type { ApiError, Assessment, UpdateSettingsRequest } from "@/types/assessment";
 import { LIMITS } from "@/types/assessment";
 
@@ -58,29 +59,29 @@ export default function SettingsForm({ assessment, onSave }: SettingsFormProps) 
     }
 
     return (
-        <form onSubmit={handleSubmit} noValidate aria-label="Quiz settings" className="space-y-3 rounded-lg border border-gray-200 bg-white p-4">
-            <h2 className="text-lg font-semibold">Settings</h2>
+        <form onSubmit={handleSubmit} noValidate aria-label="Quiz settings" className={`space-y-4 ${ui.card}`}>
+            <h2 className={ui.sectionTitle}>Settings</h2>
             <div className="grid gap-3 sm:grid-cols-3">
-                <label htmlFor={`${id}-max`} className="text-sm font-medium">Max attempts
+                <label htmlFor={`${id}-max`} className={ui.label}>Max attempts
                     <input id={`${id}-max`} type="number" min={1} max={10} value={maxAttempts}
-                           onChange={(e) => setMaxAttempts(e.target.value)} className="mt-1 w-full rounded border border-gray-300 p-2" />
+                           onChange={(e) => setMaxAttempts(e.target.value)} className={`mt-1 ${ui.input}`} />
                 </label>
-                <label htmlFor={`${id}-limit`} className="text-sm font-medium">Time limit (minutes)
+                <label htmlFor={`${id}-limit`} className={ui.label}>Time limit (minutes)
                     <input id={`${id}-limit`} type="number" min={1} max={600} value={timeLimit} placeholder="No limit"
-                           onChange={(e) => setTimeLimit(e.target.value)} className="mt-1 w-full rounded border border-gray-300 p-2" />
+                           onChange={(e) => setTimeLimit(e.target.value)} className={`mt-1 ${ui.input}`} />
                 </label>
-                <label htmlFor={`${id}-due`} className="text-sm font-medium">Due date
+                <label htmlFor={`${id}-due`} className={ui.label}>Due date
                     <input id={`${id}-due`} type="datetime-local" value={dueAt}
-                           onChange={(e) => setDueAt(e.target.value)} className="mt-1 w-full rounded border border-gray-300 p-2" />
+                           onChange={(e) => setDueAt(e.target.value)} className={`mt-1 ${ui.input}`} />
                 </label>
             </div>
             {problems.length > 0 && (
-                <ul role="alert" className="list-disc pl-5 text-red-600">
+                <ul role="alert" className="list-disc rounded-lg bg-[#fee2e2] p-3 pl-8 text-sm text-[#991b1b]">
                     {problems.map((p) => <li key={p}>{p}</li>)}
                 </ul>
             )}
             {serverError && <ErrorAlert error={serverError} />}
-            <button type="submit" disabled={saving} className="rounded bg-blue-700 px-4 py-2 font-semibold text-white disabled:opacity-60">
+            <button type="submit" disabled={saving} className={ui.buttonPrimary}>
                 Save settings
             </button>
         </form>

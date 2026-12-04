@@ -45,12 +45,12 @@ export default function CountdownTimer({ deadlineAt, onExpire }: CountdownTimerP
     }, [deadline]);
 
     if (deadline === null) {
-        return <p className="text-gray-600">No time limit</p>;
+        return <p className="text-sm text-[#64748b]">No time limit</p>;
     }
     const warning = remaining < 60_000;
     return (
         <p role="timer" aria-live="off" data-warning={warning ? "true" : "false"}
-           className={`font-mono font-semibold ${warning ? "text-red-600" : "text-gray-800"}`}>
+           className={`rounded-full px-3 py-1 font-mono text-sm font-semibold ${warning ? "bg-[#fee2e2] text-[#991b1b]" : "bg-[#f1f5f9] text-[#172554]"}`}>
             {remaining <= 0 ? "Time is up" : `Time left: ${format(remaining)}`}
         </p>
     );

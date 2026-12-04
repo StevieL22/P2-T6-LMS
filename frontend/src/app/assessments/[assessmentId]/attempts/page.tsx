@@ -6,23 +6,26 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 
 import LoadingIndicator from "@/components/atoms/LoadingIndicator/LoadingIndicator";
+import PageHeader from "@/components/molecules/PageHeader/PageHeader";
 import AttemptsTable from "@/components/organisms/AttemptsTable/AttemptsTable";
+import AssessmentPageShell from "@/components/templates/AssessmentPageShell/AssessmentPageShell";
 import { parseId } from "@/services/assessment-routes";
+import { ui } from "@/styles/assessment-ui";
 
 function AssessmentAttemptsContent() {
     const params = useParams<{ assessmentId: string }>();
     const assessmentId = parseId(params.assessmentId);
 
     return (
-        <main className="mx-auto max-w-4xl space-y-6 p-4">
-            <Link href={assessmentId ? `/assessments/${assessmentId}` : "/assessments"} className="text-blue-700 underline">
+        <AssessmentPageShell width="wide">
+            <Link href={assessmentId ? `/assessments/${assessmentId}` : "/assessments"} className={ui.link}>
                 Back to quiz
             </Link>
-            <h1 className="text-2xl font-bold">Attempts</h1>
+            <PageHeader title="Attempts" subtitle="Every learner's attempts at this quiz, newest first." />
             {assessmentId === null
-                ? <p role="alert" className="text-red-600">Invalid quiz link.</p>
+                ? <p role="alert" className={ui.fieldError}>Invalid quiz link.</p>
                 : <AttemptsTable assessmentId={assessmentId} />}
-        </main>
+        </AssessmentPageShell>
     );
 }
 
@@ -31,7 +34,7 @@ export default function AssessmentAttemptsPage() {
     // useParams() reads the URL, which Next only knows at request time. The Suspense boundary
     // lets Next stream the page: it sends the fallback first, then the real content.
     return (
-        <Suspense fallback={<main className="p-4"><LoadingIndicator label="Loading page..." /></main>}>
+        <Suspense fallback={<AssessmentPageShell><LoadingIndicator label="Loading page..." /></AssessmentPageShell>}>
             <AssessmentAttemptsContent />
         </Suspense>
     );

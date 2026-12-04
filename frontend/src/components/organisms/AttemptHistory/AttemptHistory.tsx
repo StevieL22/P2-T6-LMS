@@ -11,6 +11,7 @@ import { formatDate } from "@/services/assessment-routes";
 import { getMyAttempts } from "@/services/assessment-service";
 import { useCurrentUser } from "@/services/assessment-session";
 import { canResume } from "@/services/attempt-availability";
+import { ui } from "@/styles/assessment-ui";
 import type { AttemptResult } from "@/types/assessment";
 
 /**
@@ -20,38 +21,42 @@ import type { AttemptResult } from "@/types/assessment";
 export function AttemptHistoryTable({ assessmentId, attempts }: { assessmentId: number; attempts: AttemptResult[] }) {
     if (attempts.length === 0) return <EmptyState message="You have not attempted this quiz yet." />;
     return (
-        <table className="w-full text-left text-sm">
-            <thead>
-                <tr><th>Attempt</th><th>Status</th><th>Score</th><th>Result</th><th>Submitted</th><th /></tr>
-            </thead>
-            <tbody>
-                {attempts.map((attempt) => (
-                    <tr key={attempt.attemptId} className="border-t border-gray-100">
-                        <td>{`Attempt ${attempt.attemptNumber}`}</td>
-                        <td>{attempt.status.replace("_", " ").toLowerCase()}</td>
-                        <td>{attempt.score === null ? "-" : `${attempt.score}%`}</td>
-                        <td><PassFailBadge passed={attempt.passed} /></td>
-                        <td>{formatDate(attempt.submittedAt)}</td>
-                        <td><AttemptLink assessmentId={assessmentId} attempt={attempt} /></td>
-                    </tr>
-                ))}
-            </tbody>
-        </table>
+        <div className="overflow-x-auto rounded-lg border border-[#e2e8f0]">
+            <table className={ui.table}>
+                <thead>
+                    <tr>{["Attempt", "Status", "Score", "Result", "Submitted", ""].map((h) => (
+                        <th key={h} className={ui.th}>{h}</th>
+                    ))}</tr>
+                </thead>
+                <tbody>
+                    {attempts.map((attempt) => (
+                        <tr key={attempt.attemptId} className={ui.row}>
+                            <td className={`${ui.td} font-semibold text-[#172554]`}>{`Attempt ${attempt.attemptNumber}`}</td>
+                            <td className={`${ui.td} capitalize`}>{attempt.status.replace("_", " ").toLowerCase()}</td>
+                            <td className={ui.td}>{attempt.score === null ? "-" : `${attempt.score}%`}</td>
+                            <td className={ui.td}><PassFailBadge passed={attempt.passed} /></td>
+                            <td className={ui.td}>{formatDate(attempt.submittedAt)}</td>
+                            <td className={`${ui.td} text-right`}><AttemptLink assessmentId={assessmentId} attempt={attempt} /></td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
     );
 }
 
 function AttemptLink({ assessmentId, attempt }: { assessmentId: number; attempt: AttemptResult }) {
     if (attempt.status !== "IN_PROGRESS") {
         return (
-            <Link href={`/assessments/${assessmentId}/results/${attempt.attemptId}`} className="text-blue-700 underline">
+            <Link href={`/assessments/${assessmentId}/results/${attempt.attemptId}`} className={ui.link}>
                 View result
             </Link>
         );
     }
     if (canResume(attempt)) {
-        return <Link href={`/assessments/${assessmentId}/take`} className="text-blue-700 underline">Resume</Link>;
+        return <Link href={`/assessments/${assessmentId}/take`} className={ui.link}>Resume</Link>;
     }
-    return <span className="text-gray-500">Time ran out</span>;
+    return <span className={ui.muted}>Time ran out</span>;
 }
 
 /** Organism (learner): loads my attempts at one quiz and shows them. */
@@ -62,7 +67,7 @@ export default function AttemptHistory({ assessmentId }: { assessmentId: number 
 
     return (
         <section aria-label="My attempts" className="space-y-2">
-            <h2 className="text-lg font-semibold">My attempts</h2>
+            <h2 className={ui.sectionTitle}>My attempts</h2>
             {loading && <LoadingIndicator label="Loading your attempts..." />}
             {error && <ErrorAlert error={error} onRetry={reload} />}
             {data && <AttemptHistoryTable assessmentId={assessmentId} attempts={data} />}
