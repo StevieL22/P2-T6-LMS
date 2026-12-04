@@ -5,6 +5,7 @@ import com.revature.lms.assessment.domain.entity.Assessment;
 import com.revature.lms.assessment.domain.entity.Attempt;
 import com.revature.lms.assessment.domain.entity.AttemptAnswer;
 import com.revature.lms.assessment.domain.entity.Question;
+import com.revature.lms.assessment.domain.enums.AttemptStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -115,6 +116,19 @@ class AttemptRepositoryTest {
         assertThat(loaded.getEarnedPoints()).isNull();
         assertThat(loaded.getPassed()).isNull();
         assertThat(loaded.getSubmittedAt()).isNull();
+    }
+
+    @Test
+    void findsTheLearnersOpenAttemptByStatus() {
+        attemptRepository.save(AssessmentFixtures.attempt(quiz, LEARNER_ID, 1, NOW));                        // SUBMITTED
+        Attempt open = attemptRepository.save(
+                AssessmentFixtures.inProgressAttempt(quiz, LEARNER_ID, 2, NOW, null));                          // IN_PROGRESS
+        attemptRepository.save(AssessmentFixtures.inProgressAttempt(quiz, OTHER_LEARNER_ID, 1, NOW, null));    // someone else's
+
+        assertThat(attemptRepository.findByAssessmentIdAndUserIdAndStatus(quiz.getId(), LEARNER_ID, AttemptStatus.IN_PROGRESS))
+                .get().extracting(Attempt::getId).isEqualTo(open.getId());
+        assertThat(attemptRepository.findByAssessmentIdAndUserIdAndStatus(quiz.getId(), 999L, AttemptStatus.IN_PROGRESS))
+                .isEmpty();
     }
 
     @Test
