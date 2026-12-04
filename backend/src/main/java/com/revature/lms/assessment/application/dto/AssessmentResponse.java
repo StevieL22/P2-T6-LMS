@@ -1,0 +1,33 @@
+package com.revature.lms.assessment.application.dto;
+
+import com.revature.lms.assessment.domain.enums.AssessmentStatus;
+import com.revature.lms.assessment.domain.enums.QuestionType;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+
+/**
+ * A full quiz with its questions and options.
+ * OptionView.correct is filled in only for the course's trainer and admins; for learners it is
+ * ALWAYS null, so the correct answers can never reach a learner's browser.
+ */
+public record AssessmentResponse(
+        Long id,
+        Long courseId,
+        String title,
+        String description,
+        Long passingScore,
+        Long maxAttempts,
+        AssessmentStatus status,
+        long totalPoints,
+        OffsetDateTime publishedAt,
+        List<QuestionView> questions
+) {
+
+    public record QuestionView(Long id, String prompt, QuestionType type, Long points, Long position,
+                               List<OptionView> options) {
+    }
+
+    public record OptionView(Long id, String text, Long position, Boolean correct) {
+    }
+}
