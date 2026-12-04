@@ -1,5 +1,8 @@
-package com.revature.lms.course.domain;
+package com.lms.domain;
 
+import com.revature.lms.course.domain.Category;
+import com.revature.lms.course.domain.Course;
+import com.revature.lms.course.domain.CourseStatus;
 import com.revature.lms.course.dto.CourseDTO;
 import com.revature.lms.course.dto.CreateCourseRequest;
 import com.revature.lms.course.dto.UpdateCourseRequest;

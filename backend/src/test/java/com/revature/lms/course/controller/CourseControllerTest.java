@@ -2,7 +2,7 @@ package com.revature.lms.course.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.revature.lms.common.exception.CourseExistsException;
-import com.revature.lms.common.exception.GlobalExceptionHandler;
+import com.revature.lms.identity.presentation.GlobalExceptionHandler;
 import com.revature.lms.course.domain.Category;
 import com.revature.lms.course.domain.Course;
 import com.revature.lms.course.domain.CourseStatus;

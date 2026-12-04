@@ -14,6 +14,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.security.access.AccessDeniedException;
+import com.revature.lms.common.exception.CourseExistsException;
 
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -155,6 +156,18 @@ public class GlobalExceptionHandler {
         ) {
         return buildResponse(
                 HttpStatus.BAD_REQUEST,
+                exception.getMessage(),
+                request.getRequestURI()
+        );
+        }
+
+        @ExceptionHandler(CourseExistsException.class)
+        public ResponseEntity<ApiErrorResponse> handleCourseExists(
+                CourseExistsException exception,
+                HttpServletRequest request
+        ) {
+        return buildResponse(
+                HttpStatus.CONFLICT,
                 exception.getMessage(),
                 request.getRequestURI()
         );
