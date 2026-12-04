@@ -8,7 +8,10 @@ export interface CurrentUser {
 }
 
 export type AssessmentStatus = "DRAFT" | "PUBLISHED" | "CLOSED" | "ARCHIVED";
-export type QuestionType = "SINGLE_CHOICE" | "TRUE_FALSE";
+export type QuestionType = "SINGLE_CHOICE" | "TRUE_FALSE" | "CODING";
+export type CodeLanguage = "JAVA";
+/** How one run of the learner's program ended. */
+export type RunOutcome = "OK" | "TIMEOUT" | "RUNTIME_ERROR" | "OUTPUT_LIMIT";
 export type AttemptStatus = "IN_PROGRESS" | "SUBMITTED" | "EXPIRED";
 export type LifecycleAction = "publish" | "close" | "reopen" | "archive";
 
@@ -20,6 +23,18 @@ export interface OptionView {
     correct?: boolean;
 }
 
+/** One test of a CODING question: input goes to stdin, the program must print expectedOutput. */
+export interface TestCaseView {
+    input: string;
+    expectedOutput: string;
+    /** Only for the course trainer / admin (learners only ever receive samples). */
+    sample?: boolean;
+}
+
+/**
+ * CODING questions have no options. Learners get language, starterCode, sampleTests and hiddenTestCount
+ * (how many hidden tests, never what they are); the course trainer gets testCases (all of them) instead.
+ */
 export interface QuestionView {
     id: number;
     prompt: string;
@@ -27,6 +42,11 @@ export interface QuestionView {
     points: number;
     position: number;
     options: OptionView[];
+    language?: CodeLanguage;
+    starterCode?: string | null;
+    sampleTests?: TestCaseView[];
+    hiddenTestCount?: number;
+    testCases?: TestCaseView[];
 }
 
 export interface Assessment {
@@ -65,11 +85,22 @@ export interface OptionRequest {
     correct: boolean;
 }
 
+export interface TestCaseRequest {
+    input: string;
+    expectedOutput: string;
+    /** true = shown to learners; false = hidden (only run on submit). */
+    sample: boolean;
+}
+
+/** Choice questions: options. CODING questions: options = [], plus language, starterCode and testCases. */
 export interface QuestionRequest {
     prompt: string;
     type: QuestionType;
     points: number;
     options: OptionRequest[];
+    language?: CodeLanguage | null;
+    starterCode?: string | null;
+    testCases?: TestCaseRequest[];
 }
 
 /** Used for both create (POST) and edit draft (PUT). */
@@ -101,12 +132,19 @@ export interface AttemptStart {
     assessment: Assessment;
 }
 
-/** Whether the learner's OWN choice was right. Never says which option was correct. */
+/**
+ * Whether the learner's OWN answer was right. Never says which option was correct.
+ * CODING answers: selectedOptionId is null; code is the learner's own code and testsPassed/testsTotal
+ * count ALL tests (hidden ones included) - their inputs and outputs are never sent.
+ */
 export interface AnswerResult {
     questionId: number;
-    selectedOptionId: number;
+    selectedOptionId: number | null;
     correct: boolean;
     pointsAwarded: number;
+    code?: string;
+    testsPassed?: number;
+    testsTotal?: number;
 }
 
 export interface AttemptResult {
@@ -126,8 +164,35 @@ export interface AttemptResult {
     answers: AnswerResult[];
 }
 
+/** Each answer has EITHER selectedOptionId (choice question) OR code (CODING question). */
+export interface SubmitAnswer {
+    questionId: number;
+    selectedOptionId?: number;
+    code?: string;
+}
+
 export interface SubmitAttemptRequest {
-    answers: { questionId: number; selectedOptionId: number }[];
+    answers: SubmitAnswer[];
+}
+
+export interface RunCodeRequest {
+    code: string;
+}
+
+/** "Run samples": the SAMPLE tests only, with what the program printed. */
+export interface SampleResult {
+    number: number;
+    input: string;
+    expectedOutput: string;
+    actualOutput: string;
+    passed: boolean;
+    outcome: RunOutcome;
+}
+
+export interface RunSamplesResponse {
+    compiled: boolean;
+    compileError: string | null;
+    results: SampleResult[];
 }
 
 export interface PageResponse<T> {
@@ -163,6 +228,8 @@ export const LIMITS = {
     points: { min: 1, max: 100 },
     options: { min: 2, max: 6 },
     questionsMax: 50,
+    codeMax: 20_000,
+    testCasesMax: 20,
 } as const;
 
 export const SUBMIT_GRACE_MS = 30_000;

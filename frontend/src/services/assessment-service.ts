@@ -12,6 +12,7 @@ import {
     mockGetAttempt,
     mockListForCourse,
     mockMyAttempts,
+    mockRunSamples,
     mockStartAttempt,
     mockSubmitAttempt,
     mockUpdateDraft,
@@ -26,6 +27,7 @@ import type {
     CreateAssessmentRequest,
     LifecycleAction,
     PageResponse,
+    RunSamplesResponse,
     SubmitAttemptRequest,
     UpdateSettingsRequest,
 } from "@/types/assessment";
@@ -101,6 +103,12 @@ export function startAttempt(assessmentId: number): Promise<AttemptStart> {
 export function submitAttempt(attemptId: number, request: SubmitAttemptRequest): Promise<AttemptResult> {
     return call(() => mockSubmitAttempt(getCurrentUser(), attemptId, request),
         () => api.post<AttemptResult>(`${V1}/attempts/${attemptId}/submit`, request, withAuth()));
+}
+
+/** CODING question: run my current code against its SAMPLE tests (nothing is saved). */
+export function runSamples(attemptId: number, questionId: number, code: string): Promise<RunSamplesResponse> {
+    return call(() => mockRunSamples(getCurrentUser(), attemptId, questionId, { code }),
+        () => api.post<RunSamplesResponse>(`${V1}/attempts/${attemptId}/questions/${questionId}/run`, { code }, withAuth()));
 }
 
 export function getMyAttempts(assessmentId: number): Promise<AttemptResult[]> {

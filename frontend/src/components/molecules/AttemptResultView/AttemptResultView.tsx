@@ -11,6 +11,7 @@ interface AttemptResultViewProps {
 /**
  * Molecule: one attempt's result. For each question it shows the learner's OWN answer and whether it was
  * right - never which option was correct, so results can't be passed around as an answer key.
+ * CODING answers show the learner's own code and how many tests passed (never the hidden tests).
  */
 export default function AttemptResultView({ result, questions = [] }: AttemptResultViewProps) {
     const items = questions.length > 0
@@ -38,12 +39,24 @@ export default function AttemptResultView({ result, questions = [] }: AttemptRes
                             <li key={id} aria-label={`Question ${index + 1}`} className="rounded-lg border border-[#e2e8f0] p-3">
                                 {question && <p className="font-medium text-[#20283a]">{question.prompt}</p>}
                                 {answer ? (
-                                    <p className="text-sm text-[#334155]">
-                                        {chosen && <>Your answer: {chosen.text} - </>}
-                                        <span className={answer.correct ? "font-semibold text-[#166534]" : "font-semibold text-[#991b1b]"}>
-                                            {answer.correct ? "Correct" : "Incorrect"}
-                                        </span>
-                                    </p>
+                                    <>
+                                        <p className="text-sm text-[#334155]">
+                                            {chosen && <>Your answer: {chosen.text} - </>}
+                                            <span className={answer.correct ? "font-semibold text-[#166534]" : "font-semibold text-[#991b1b]"}>
+                                                {answer.correct ? "Correct" : "Incorrect"}
+                                            </span>
+                                        </p>
+                                        {answer.testsTotal !== undefined && (
+                                            // CODING: counts only - hidden tests' inputs/outputs are never shown
+                                            <p className={ui.muted}>{`Tests passed: ${answer.testsPassed} of ${answer.testsTotal}`}</p>
+                                        )}
+                                        {answer.code !== undefined && (
+                                            <details className="text-sm">
+                                                <summary className="cursor-pointer text-[#243b73]">Your code</summary>
+                                                <pre className="mt-1 overflow-x-auto rounded-md bg-[#f8fafc] p-2 font-mono">{answer.code}</pre>
+                                            </details>
+                                        )}
+                                    </>
                                 ) : (
                                     <p className={ui.muted}>Not answered</p>
                                 )}

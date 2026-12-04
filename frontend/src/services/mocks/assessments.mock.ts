@@ -5,13 +5,19 @@ import type {
     AssessmentSummary,
     AttemptResult,
     AttemptStart,
+    CodeLanguage,
     CreateAssessmentRequest,
     CurrentUser,
     FieldError,
     LifecycleAction,
     PageResponse,
+    QuestionRequest,
     QuestionType,
+    QuestionView,
+    RunCodeRequest,
+    RunSamplesResponse,
     SubmitAttemptRequest,
+    TestCaseRequest,
     UpdateSettingsRequest,
 } from "@/types/assessment";
 import { LIMITS, SUBMIT_GRACE_MS } from "@/types/assessment";
@@ -49,6 +55,10 @@ interface StoredQuestion {
     points: number;
     position: number;
     options: StoredOption[];
+    /** CODING questions only. */
+    language?: CodeLanguage | null;
+    starterCode?: string | null;
+    testCases?: TestCaseRequest[];
 }
 
 interface StoredAssessment {
@@ -152,6 +162,35 @@ export function resetAssessmentMocks(): void {
         seedAttempt(java, 8, 1, [false, true], "2026-11-30T10:00:00.000Z"),
         seedAttempt(java, 8, 2, [true, true], "2026-12-01T10:00:00.000Z"),
     ];
+    assessments.push(seedCodingQuiz());
+}
+
+const GREETING_STARTER = [
+    "import java.util.Scanner;",
+    "",
+    "public class Main {",
+    "    public static void main(String[] args) {",
+    "        Scanner in = new Scanner(System.in);",
+    "        // Read a name and print \"Hello, <name>\"",
+    "    }",
+    "}",
+].join("\n");
+
+/** 202 "Java Coding Practice" (course 2): one CODING question (1 sample + 2 hidden tests) and one choice question. */
+function seedCodingQuiz(): StoredAssessment {
+    const quiz = seedAssessment(202, 2, "Java Coding Practice", "PUBLISHED",
+        { passingScore: 50, maxAttempts: 3, timeLimitMinutes: null }, "Write small Java programs.", [
+            ["Greeting: read a name from the input and print \"Hello, <name>\".", "CODING", 5, []],
+            ["Which Scanner method reads a whole line?", "SINGLE_CHOICE", 1, [["nextLine()", true], ["next()", false]]],
+        ]);
+    Object.assign(quiz.questions[0], {
+        language: "JAVA", starterCode: GREETING_STARTER, testCases: [
+            { input: "Ada", expectedOutput: "Hello, Ada", sample: true },
+            { input: "Linus", expectedOutput: "Hello, Linus", sample: false },
+            { input: "Grace", expectedOutput: "Hello, Grace", sample: false },
+        ],
+    });
+    return quiz;
 }
 
 resetAssessmentMocks();
@@ -230,14 +269,30 @@ function toResponse(assessment: StoredAssessment, showCorrect: boolean): Assessm
         maxAttempts: assessment.maxAttempts, timeLimitMinutes: assessment.timeLimitMinutes,
         dueAt: assessment.dueAt, status: assessment.status, acceptingAttempts: acceptsNewAttempts(assessment),
         totalPoints: totalPoints(assessment), publishedAt: assessment.publishedAt,
-        questions: assessment.questions.map((q) => ({
-            id: q.id, prompt: q.prompt, type: q.type, points: q.points, position: q.position,
-            // Learners get NO "correct" key at all (like the backend's NON_NULL).
-            options: q.options.map((o) => (showCorrect
-                ? { id: o.id, text: o.text, position: o.position, correct: o.correct }
-                : { id: o.id, text: o.text, position: o.position })),
-        })),
+        questions: assessment.questions.map((q) => toQuestionView(q, showCorrect)),
     });
+}
+
+function toQuestionView(q: StoredQuestion, showCorrect: boolean): QuestionView {
+    const view: QuestionView = {
+        id: q.id, prompt: q.prompt, type: q.type, points: q.points, position: q.position,
+        // Learners get NO "correct" key at all (like the backend's NON_NULL).
+        options: q.options.map((o) => (showCorrect
+            ? { id: o.id, text: o.text, position: o.position, correct: o.correct }
+            : { id: o.id, text: o.text, position: o.position })),
+    };
+    if (q.type !== "CODING") return view;
+    const tests = q.testCases ?? [];
+    view.language = q.language ?? undefined;
+    view.starterCode = q.starterCode ?? null;
+    if (showCorrect) {
+        view.testCases = tests.map((t) => ({ input: t.input, expectedOutput: t.expectedOutput, sample: t.sample }));
+    } else {
+        // Learners: the samples only (no "sample" key), plus how MANY hidden tests - never which.
+        view.sampleTests = tests.filter((t) => t.sample).map((t) => ({ input: t.input, expectedOutput: t.expectedOutput }));
+        view.hiddenTestCount = tests.filter((t) => !t.sample).length;
+    }
+    return view;
 }
 
 function toSummary(assessment: StoredAssessment): AssessmentSummary {
@@ -279,6 +334,18 @@ function validateRequest(request: CreateAssessmentRequest): void {
 
     validateSettings(request);
     request.questions.forEach((question, i) => {
+        if (question.type === "CODING") {
+            validateCodingQuestion(question, i + 1);
+            return;
+        }
+        if ((question.testCases?.length ?? 0) > 0 || question.language || question.starterCode) {
+            throw new MockApiError(400, "INVALID_QUESTION", `Question ${i + 1} is not a CODING question, so it can't have `
+                + "test cases, a language or starter code.");
+        }
+        if (question.options.length < LIMITS.options.min || question.options.length > LIMITS.options.max) {
+            throw new MockApiError(400, "INVALID_QUESTION",
+                `Question ${i + 1} must have 2 to 6 options (found ${question.options.length}).`);
+        }
         const correct = question.options.filter((o) => o.correct).length;
         if (correct !== 1) {
             throw new MockApiError(400, "INVALID_QUESTION",
@@ -288,6 +355,17 @@ function validateRequest(request: CreateAssessmentRequest): void {
             throw new MockApiError(400, "INVALID_QUESTION", `Question ${i + 1} is TRUE_FALSE and needs exactly 2 options.`);
         }
     });
+}
+
+/** Same messages as the backend's AssessmentService.validateCodingQuestion. */
+function validateCodingQuestion(question: QuestionRequest, n: number): void {
+    const invalid = (message: string) => new MockApiError(400, "INVALID_QUESTION", message);
+    if (question.options?.length) throw invalid(`Question ${n} is a CODING question and can't have options.`);
+    if (!question.language) throw invalid(`Question ${n} is a CODING question and needs a language.`);
+    const tests = question.testCases ?? [];
+    if (tests.length === 0) throw invalid(`Question ${n} needs at least one test case.`);
+    if (tests.length > LIMITS.testCasesMax) throw invalid(`Question ${n} can have at most 20 test cases.`);
+    if (!tests.some((t) => t.sample)) throw invalid(`Question ${n} needs at least one sample test case that learners can see.`);
 }
 
 function applyRequest(assessment: StoredAssessment, request: CreateAssessmentRequest): void {
@@ -300,7 +378,43 @@ function applyRequest(assessment: StoredAssessment, request: CreateAssessmentReq
     assessment.questions = request.questions.map((q, i) => ({
         id: nextId++, prompt: q.prompt.trim(), type: q.type, points: q.points, position: i + 1,
         options: q.options.map((o, j) => ({ id: nextId++, text: o.text.trim(), correct: o.correct, position: j + 1 })),
+        ...(q.type === "CODING" ? {
+            language: q.language ?? null, starterCode: q.starterCode ?? null,
+            testCases: (q.testCases ?? []).map((t) => ({ input: t.input, expectedOutput: t.expectedOutput, sample: t.sample })),
+        } : {}),
     }));
+}
+
+// ------------------------------------------------------------------ code runner stand-in
+
+/**
+ * Mock mode can't run Java, so this only PRETENDS (the real runner is the backend's ProcessJavaCodeRunner):
+ * unbalanced { } = compile error; code identical to the starter code = every test fails (prints nothing);
+ * any other code = every test passes (prints the expected output). Enough to demo the screens.
+ */
+function mockRun(question: StoredQuestion, code: string, tests: TestCaseRequest[])
+    : { compiled: boolean; compileError: string | null; outputs: string[] } {
+    const opens = (code.match(/{/g) ?? []).length;
+    const closes = (code.match(/}/g) ?? []).length;
+    if (opens !== closes) {
+        return { compiled: false, compileError: "Main.java: error: reached end of file while parsing", outputs: [] };
+    }
+    const untouched = code.trim() === (question.starterCode ?? "").trim();
+    return { compiled: true, compileError: null, outputs: tests.map((t) => (untouched ? "" : t.expectedOutput)) };
+}
+
+const sameOutput = (expected: string, actual: string) =>
+    expected.replace(/\r\n/g, "\n").replace(/[ \t]+$/gm, "").trimEnd()
+    === actual.replace(/\r\n/g, "\n").replace(/[ \t]+$/gm, "").trimEnd();
+
+function gradeCode(question: StoredQuestion, code: string)
+    : { testsPassed: number; testsTotal: number; points: number } {
+    const tests = question.testCases ?? [];
+    const run = mockRun(question, code, tests);
+    const testsPassed = run.compiled ? tests.filter((t, i) => sameOutput(t.expectedOutput, run.outputs[i])).length : 0;
+    const testsTotal = tests.length;
+    // points = question points * passed / total, rounded DOWN (like the backend's CodingGrader)
+    return { testsPassed, testsTotal, points: Math.floor((question.points * testsPassed) / testsTotal) };
 }
 
 function isTimeUp(attempt: AttemptResult): boolean {
@@ -446,7 +560,8 @@ export function mockStartAttempt(user: CurrentUser, id: number): AttemptStart {
     return start(attempt, false);
 }
 
-export function mockSubmitAttempt(user: CurrentUser, attemptId: number, request: SubmitAttemptRequest): AttemptResult {
+/** Learner -> attempt exists -> theirs -> IN_PROGRESS -> not past deadline + grace (else EXPIRED). */
+function ownOpenAttempt(user: CurrentUser, attemptId: number): AttemptResult {
     requireRole(user, "LEARNER");
     const attempt = findAttempt(attemptId);
     if (attempt.userId !== user.userId) throw notOwner();
@@ -457,6 +572,35 @@ export function mockSubmitAttempt(user: CurrentUser, attemptId: number, request:
         attempt.status = "EXPIRED";   // still counts as used
         throw new MockApiError(409, "ATTEMPT_TIME_EXPIRED", "The time limit for this attempt has passed.");
     }
+    return attempt;
+}
+
+/** CODING question: run the code against its SAMPLE tests only. Nothing is saved. */
+export function mockRunSamples(user: CurrentUser, attemptId: number, questionId: number, request: RunCodeRequest)
+    : RunSamplesResponse {
+    const attempt = ownOpenAttempt(user, attemptId);
+    const assessment = assessments.find((a) => a.id === attempt.assessmentId)!;
+    const question = assessment.questions.find((q) => q.id === questionId);
+    if (!question) {
+        throw new MockApiError(400, "INVALID_ANSWER", `Question ${questionId} is not part of this assessment.`);
+    }
+    if (question.type !== "CODING") {
+        throw new MockApiError(400, "INVALID_ANSWER", `Question ${questionId} is not a coding question.`);
+    }
+    const samples = (question.testCases ?? []).filter((t) => t.sample);
+    const run = mockRun(question, request.code, samples);
+    if (!run.compiled) return { compiled: false, compileError: run.compileError, results: [] };
+    return {
+        compiled: true, compileError: null,
+        results: samples.map((t, i) => ({
+            number: i + 1, input: t.input, expectedOutput: t.expectedOutput, actualOutput: run.outputs[i],
+            passed: sameOutput(t.expectedOutput, run.outputs[i]), outcome: "OK" as const,
+        })),
+    };
+}
+
+export function mockSubmitAttempt(user: CurrentUser, attemptId: number, request: SubmitAttemptRequest): AttemptResult {
+    const attempt = ownOpenAttempt(user, attemptId);
 
     const assessment = assessments.find((a) => a.id === attempt.assessmentId)!;
     const seen = new Set<number>();
@@ -469,6 +613,19 @@ export function mockSubmitAttempt(user: CurrentUser, attemptId: number, request:
             throw new MockApiError(400, "INVALID_ANSWER", `Question ${question.id} was answered more than once.`);
         }
         seen.add(question.id);
+        if (question.type === "CODING") {
+            if (answer.selectedOptionId != null || !answer.code?.trim()) {
+                throw new MockApiError(400, "INVALID_ANSWER",
+                    `Question ${question.id} is a coding question: send code, not an option.`);
+            }
+            const graded = gradeCode(question, answer.code);
+            return { questionId: question.id, selectedOptionId: null, correct: graded.testsPassed === graded.testsTotal,
+                pointsAwarded: graded.points, code: answer.code, testsPassed: graded.testsPassed,
+                testsTotal: graded.testsTotal };
+        }
+        if (answer.code !== undefined && answer.code !== null) {
+            throw new MockApiError(400, "INVALID_ANSWER", `Question ${question.id} needs a selected option.`);
+        }
         const option = question.options.find((o) => o.id === answer.selectedOptionId);
         if (!option) {
             throw new MockApiError(400, "INVALID_ANSWER",

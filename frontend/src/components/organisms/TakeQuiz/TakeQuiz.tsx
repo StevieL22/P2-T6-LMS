@@ -6,12 +6,13 @@ import { useRef, useState } from "react";
 import CountdownTimer from "@/components/atoms/CountdownTimer/CountdownTimer";
 import LoadingIndicator from "@/components/atoms/LoadingIndicator/LoadingIndicator";
 import AttemptResultView from "@/components/molecules/AttemptResultView/AttemptResultView";
+import CodeQuestion from "@/components/molecules/CodeQuestion/CodeQuestion";
 import ErrorAlert from "@/components/molecules/ErrorAlert/ErrorAlert";
 import { useAssessmentResource } from "@/hooks/useAssessmentResource";
 import { startAttempt, submitAttempt, toApiError } from "@/services/assessment-service";
 import { useCurrentUser } from "@/services/assessment-session";
 import { ui } from "@/styles/assessment-ui";
-import type { ApiError, AttemptResult, AttemptStart } from "@/types/assessment";
+import type { ApiError, AttemptResult, AttemptStart, QuestionView, SubmitAnswer } from "@/types/assessment";
 
 function BackLink({ assessmentId }: { assessmentId: number }) {
     return <Link href={`/assessments/${assessmentId}`} className={ui.link}>Back to quiz</Link>;
@@ -38,10 +39,18 @@ export default function TakeQuiz({ assessmentId }: { assessmentId: number }) {
     return <AttemptForm key={attempt.attemptId} assessmentId={assessmentId} attempt={attempt} />;
 }
 
-/** One attempt: questions, countdown, submit, then its result. */
+/** A CODING answer counts once the learner changed the starter code (the starter code alone never passes). */
+function hasCode(question: QuestionView, code: string | undefined): code is string {
+    return code !== undefined && code.trim() !== "" && code !== (question.starterCode ?? "");
+}
+
+/** One attempt: questions (choice or CODING), countdown, submit, then its result. */
 function AttemptForm({ assessmentId, attempt }: { assessmentId: number; attempt: AttemptStart }) {
     const [answers, setAnswers] = useState<Record<number, number>>({});
     const answersRef = useRef<Record<number, number>>({});
+    const [codes, setCodes] = useState<Record<number, string>>(() => Object.fromEntries(attempt.assessment.questions
+        .filter((q) => q.type === "CODING").map((q) => [q.id, q.starterCode ?? ""])));
+    const codesRef = useRef(codes);
     const submittingRef = useRef(false);
     const [submitting, setSubmitting] = useState(false);
     const [result, setResult] = useState<AttemptResult | null>(null);
@@ -56,14 +65,23 @@ function AttemptForm({ assessmentId, attempt }: { assessmentId: number; attempt:
         setAnswers(answersRef.current);
     }
 
+    function writeCode(questionId: number, code: string) {
+        codesRef.current = { ...codesRef.current, [questionId]: code };
+        setCodes(codesRef.current);
+    }
+
     async function submit() {
         if (submittingRef.current) return;
         submittingRef.current = true;
         setSubmitting(true);
         setSubmitError(null);
         try {
-            const body = Object.entries(answersRef.current)
+            const body: SubmitAnswer[] = Object.entries(answersRef.current)
                 .map(([questionId, optionId]) => ({ questionId: Number(questionId), selectedOptionId: optionId }));
+            for (const question of questions) {
+                const code = codesRef.current[question.id];
+                if (question.type === "CODING" && hasCode(question, code)) body.push({ questionId: question.id, code });
+            }
             setResult(await submitAttempt(attempt.attemptId, { answers: body }));
         } catch (err) {
             setSubmitError(toApiError(err));
@@ -83,7 +101,8 @@ function AttemptForm({ assessmentId, attempt }: { assessmentId: number; attempt:
         );
     }
 
-    const answered = questions.filter((q) => answers[q.id] !== undefined).length;
+    const answered = questions.filter((q) => (q.type === "CODING"
+        ? hasCode(q, codes[q.id]) : answers[q.id] !== undefined)).length;
 
     return (
         <div className="space-y-4">
@@ -96,7 +115,10 @@ function AttemptForm({ assessmentId, attempt }: { assessmentId: number; attempt:
             </header>
             {attempt.resumed && <p className={ui.notice}>Resuming your attempt in progress.</p>}
 
-            {questions.map((question, index) => (
+            {questions.map((question, index) => (question.type === "CODING" ? (
+                <CodeQuestion key={question.id} attemptId={attempt.attemptId} question={question} number={index + 1}
+                              code={codes[question.id] ?? ""} onChange={(code) => writeCode(question.id, code)} />
+            ) : (
                 <div key={question.id} role="radiogroup"
                      aria-label={`${index + 1}. ${question.prompt} (${question.points} point${question.points === 1 ? "" : "s"})`}
                      className={`space-y-3 ${ui.card}`}>
@@ -109,7 +131,7 @@ function AttemptForm({ assessmentId, attempt }: { assessmentId: number; attempt:
                         </label>
                     ))}
                 </div>
-            ))}
+            )))}
 
             <p className={ui.muted}>{`${answered} of ${questions.length} answered`}</p>
             {submitError && <ErrorAlert error={submitError} />}
