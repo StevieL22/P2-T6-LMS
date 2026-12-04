@@ -1,35 +1,58 @@
 package com.revature.lms.course.domain;
 
-public class Course {
+import jakarta.persistence.*;
 
-    private long course_id;
-    private long trainer_id;
-    private String title;
-    private String category;
+@Entity
+@Table(name = "course", schema = "monolith")
+public class Course {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "course_id")
+    private Long courseId;
+    @Column(name = "trainer_id")
+    private Long trainerId;
+    @Column(name = "name")
+    private String courseName;
+    @Column(name = "description")
+    private String description;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "category_id")
+    private Category category;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status")
     private CourseStatus status;
 
-    public Course(long course_id, long trainer_id, String title, String category, CourseStatus status) {
-        this.course_id = course_id;
-        this.trainer_id = trainer_id;
-        this.title = title;
+    public Course(Long courseId, Long trainerId, String courseName, String description, Category category, CourseStatus status) {
+        this.courseId = courseId;
+        this.trainerId = trainerId;
+        this.courseName = courseName;
+        this.description = description;
         this.category = category;
         this.status = status;
     }
+
+    public Course(){
+        
+    }
 //----------------------------------------------------------------------------------------------------------------------
-    public long getCourse_id() {
-        return course_id;
+    public Long getCourseId() {
+        return courseId;
     }
 
-    public long getTrainer_id() {
-        return trainer_id;
+    public Long getTrainerId() {
+        return trainerId;
     }
 
-    public String getTitle() {
-        return title;
+    public String getCourseName() {
+        return courseName;
     }
 
-    public String getCategory() {
+    public Category getCategory() {
         return category;
+    }
+
+    public String getDescription() {
+        return description;
     }
 
     public CourseStatus getStatus() {
@@ -37,21 +60,20 @@ public class Course {
     }
     //----------------------------------------------------------------------------------------------------------------------
 
-
-    public void setCourse_id(long course_id) {
-        this.course_id = course_id;
+    public void setTrainerId(Long trainerId) {
+        this.trainerId = trainerId;
     }
 
-    public void setTrainer_id(long trainer_id) {
-        this.trainer_id = trainer_id;
+    public void setCourseName(String name) {
+        this.courseName = name;
     }
 
-    public void setTitle(String title) {
-        this.title = title;
-    }
-
-    public void setCategory(String category) {
+    public void setCategory(Category category) {
         this.category = category;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
     }
 
     public void setStatus(CourseStatus status) {

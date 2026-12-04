@@ -1,13 +1,23 @@
 package com.revature.lms.course.repository;
 
 
+import com.revature.lms.course.domain.Course;
+import com.revature.lms.course.domain.CourseStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 
-public interface CourseRepository extends JpaRepository {
-    //implementation of findByInstructor etc.
+import java.util.List;
+//used to retrieve/save data in db
 
-    public static void findByInstructor(String instructor){
 
-    }
+public interface CourseRepository extends JpaRepository<Course, Long> {
+
+
+    List<Course> findByTrainerId(Long trainerId);
+
+
+    List<Course> findByCategory_Id(Long categoryId);
+
+
+    List<Course> findByStatus(CourseStatus status);
 
 }

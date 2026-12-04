@@ -1,106 +1,20 @@
 'use client';
 
-import { useState } from 'react';
-import CourseCard from './CourseCard';
-import type { CourseSelection } from './types';
-
-const courseSelections: CourseSelection[] = [
-    {
-        heading: 'Programming',
-        subheading: 'Learn coding basics',
-        courses: [
-            {
-                course_id: 1,
-                trainer_id: 101,
-                category_id: 1,
-                name: 'Introduction to Programming(Python)',
-                description: 'Learn the basics of programming with Python.',
-                status: 'Available',
-
-                objectives: [
-                    'Understand basic structure of python elements',
-                    'Example'
-                ],
-
-                prerequisites: []
-            },
-            {
-                course_id: 2,
-                trainer_id: 102,
-                category_id: 1,
-                name: 'Introduction to Programming(Java)',
-                description: 'Learn the basics of programming with Java.',
-                status: 'Unavailable',
-
-                objectives: [
-                    'Understand basic structure of Java elements',
-                    'Understand OOP Concepts'
-                ],
-
-                prerequisites: []
-            },
-
-            {
-                course_id: 3,
-                trainer_id: 102,
-                category_id: 1,
-                name: 'Intermediate Programming(Python)',
-                description: 'Learn the basics of programming with Python.',
-                status: 'Unavailable',
-
-                objectives: [
-                    'Understand basic structure of python elements',
-                    'Example'
-                ],
-
-                prerequisites: [1]
-            },
-            {
-                course_id: 4,
-                trainer_id: 102,
-                category_id: 1,
-                name: 'Intermediate Programming(Java)',
-                description: 'Intermediate Programing topics in Java.',
-                status: 'Unavailable',
-
-                objectives: [
-                    'Understand basic structure of python elements',
-                    'Example'
-                ],
-
-                prerequisites: [2]
-            }
-        ],
-    },
-    {
-        heading: 'Web Development',
-        subheading: 'Build websites and web apps',
-        courses: [
-            {
-                course_id: 5,
-                trainer_id: 103,
-                category_id: 2,
-                name: 'HTML & CSS Basics',
-                description: 'Learn how to create websites using HTML and CSS.',
-                status: 'Available',
-
-                objectives: [
-                    'Understand basic structure of python elements',
-                    'Example'
-                ],
-
-                prerequisites: []
-            }
-        ]
-    }
-];
-
-const allCourses = courseSelections.flatMap(
-    section => section.courses
-);
+import {useState, useEffect} from 'react';
+import CourseCard from './components/CourseCard';
+import type { Course, CourseSelection } from './interfaces';
+import { getAllCourses } from './courseService';
 
 
-const CoursePage: React.FC = () => {
+
+
+const CoursePage= () => {
+    const [courseSelections, setCourseSelections]= useState<CourseSelection[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
+    const allCourses = courseSelections.flatMap(
+        section => section.courses
+    );
 
     const [selectedCourses, setSelectedCourses] = useState<number[]>([]);
     const [searchQuery, setSearchQuery] = useState('');
@@ -111,7 +25,46 @@ const CoursePage: React.FC = () => {
 
         console.log("Courses selected for enrollment:", selectedCourses);
     }
+    useEffect(() => {
+        async function fetchCourses(){
 
+            try {
+                const courses = await getAllCourses();
+
+                const groupedCourses: CourseSelection[] = Object.values(
+                    courses.reduce((groups, course) => {
+
+                        if (!groups[course.category]) {
+
+                            groups[course.category] = {
+                                heading: course.categoryName,
+                                subheading: "",
+                                courses: []
+                            };
+
+                        }
+
+                        groups[course.category].courses.push(course);
+
+                        return groups;
+
+                    }, {} as Record<number, CourseSelection>));
+                setCourseSelections(groupedCourses);
+            }catch(error){
+                    console.error("Course fetch error:", error);
+
+                    setError(
+                        error instanceof Error
+                            ? error.message
+                            : "Unable to load Courses."
+                    );
+                } finally{
+                setLoading(false);
+            }
+        }
+
+        fetchCourses();
+    }, []);
     const handleSelect = (id: number) => {
         setSelectedCourses((prev) =>
             prev.includes(id)
@@ -124,18 +77,25 @@ const CoursePage: React.FC = () => {
         .map((section) => ({
             ...section,
             courses: section.courses.filter((course) =>
-                course.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                course.courseName.toLowerCase().includes(searchQuery.toLowerCase()) ||
                 course.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
                 section.heading.toLowerCase().includes(searchQuery.toLowerCase())
             )
         }))
         .filter((section) => section.courses.length > 0);
+    if(loading) {
+        return <p> Loading Courses...</p>;
+    }
+
+    if(error){
+        return <p>{error}</p>
+    }
 
     console.log(
         "All courses:",
         allCourses.map(course => ({
-            id: course.course_id,
-            name: course.name,
+            id: course.courseId,
+            name: course.courseName,
             description: course.description
         }))
     );
@@ -172,18 +132,18 @@ const CoursePage: React.FC = () => {
 
                     <div className="course-grid">
                         {section.courses.map((course) => {
-                            const prerequisiteNames = course.prerequisites
-                                .map((id) =>
-                                    allCourses.find((item) => item.course_id === id)?.name
-                                )
-                                .filter((name): name is string => name !== undefined);
+                            //const prerequisiteNames = course.prerequisites
+                            //     .map((id) =>
+                            //         allCourses.find((item) => item.courseId === id)?.courseName
+                            //     )
+                            //     .filter((name): name is string => name !== undefined);
 
                             return (
                                 <CourseCard
-                                    key={course.course_id}
+                                    key={course.courseId}
                                     course={course}
-                                    isSelected={selectedCourses.includes(course.course_id)}
-                                    prereqNames={prerequisiteNames}
+                                    isSelected={selectedCourses.includes(course.courseId)}
+                                    prereqNames={["null", "mull"]}
                                     onSelect={handleSelect}
                                 />
                             );

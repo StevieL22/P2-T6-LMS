@@ -1,4 +1,4 @@
-import type { Course } from './types';
+import type { Course } from '../interfaces';
 
 interface CourseCardProps {
   course: Course;
@@ -15,25 +15,25 @@ const CourseCard: React.FC<CourseCardProps> = ({ course, isSelected, prereqNames
 
       className={`course-card ${isSelected ? 'selected' : ''}${!isAvailable ? 'unavailable' : ''}`}
     >
-      <h3>{course.name}</h3>
+      <h3>{course.courseName}</h3>
       <p>{course.description}</p>
       <div className="course-meta">
         <span>Status: {course.status}</span>
       </div>
       <details className="course-details">
         <summary>Details</summary>
-        <div>
-          <h4>Objectives</h4>
-          {course.objectives.length > 0 ? (
-            <ul>
-              {course.objectives.map((objective, index) => (
-                <li key={index}>{objective}</li>
-              ))}
-            </ul>
-          ) : (
-            <p>No objectives listed.</p>
-          )}
-        </div>
+        {/*<div>*/}
+        {/*  <h4>Objectives</h4>*/}
+        {/*  {course.objectives.length > 0 ? (*/}
+        {/*    <ul>*/}
+        {/*      {course.objectives.map((objective, index) => (*/}
+        {/*        <li key={index}>{objective}</li>*/}
+        {/*      ))}*/}
+        {/*    </ul>*/}
+        {/*  ) : (*/}
+        {/*    <p>No objectives listed.</p>*/}
+        {/*  )}*/}
+        {/*</div>*/}
 
         <div>
           <h4>Prerequisites</h4>
@@ -52,7 +52,7 @@ const CourseCard: React.FC<CourseCardProps> = ({ course, isSelected, prereqNames
       <button
         type="button"
         disabled={!isAvailable}
-        onClick={() => onSelect(course.course_id)}
+        onClick={() => onSelect(course.courseId)}
       >
         {!isAvailable
           ? "Unavailable"
