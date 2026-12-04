@@ -12,9 +12,28 @@ import TakeAssessmentPage from "@/app/assessments/[assessmentId]/take/page";
 import NewAssessmentPage from "@/app/assessments/course/[courseId]/new/page";
 import AssessmentsPage from "@/app/assessments/page";
 import { setViewAs } from "@/services/assessment-session";
-import { mockMyAttempts, resetAssessmentMocks } from "@/services/mocks/assessments.mock";
+import {
+    mockAssessmentAttempts,
+    mockGetAssessment,
+    mockMyAttempts,
+    mockStartAttempt,
+    mockSubmitAttempt,
+    resetAssessmentMocks,
+} from "@/services/mocks/assessments.mock";
 
 const push = jest.fn();
+const TRAINER = { userId: 5, role: "TRAINER" } as const;
+const LEARNER = { userId: 7, role: "LEARNER" } as const;
+
+/** Learner 7 starts and submits one attempt (all right = pass, nothing answered = fail). */
+function takeAttempt(id: number, allCorrect: boolean) {
+    const started = mockStartAttempt(LEARNER, id);
+    const answers = allCorrect
+        ? mockGetAssessment(TRAINER, id).questions
+            .map((q) => ({ questionId: q.id, selectedOptionId: q.options.find((o) => o.correct)!.id }))
+        : [];
+    return mockSubmitAttempt(LEARNER, started.attemptId, { answers });
+}
 
 jest.mock("next/navigation", () => ({
     useParams: jest.fn(),
@@ -149,6 +168,52 @@ describe("/assessments/[assessmentId]/results/[attemptId]", () => {
 
         expect(await screen.findByText("50%")).toBeInTheDocument();
         expect(screen.getByRole("listitem", { name: "Question 1" })).toBeInTheDocument();
+    });
+
+    test.each<[string, boolean]>([
+        ["Failed", false],
+        ["Passed", true],
+    ])("after a %s attempt with attempts left: a Reattempt link and 'X of Y attempts used'", async (badge, allCorrect) => {
+        setViewAs("LEARNER");
+        const result = takeAttempt(101, allCorrect);
+        params({ assessmentId: "101", attemptId: String(result.attemptId) });
+        render(<AttemptResultPage />);
+
+        expect(await screen.findByText(badge)).toBeInTheDocument();
+        expect(await screen.findByRole("link", { name: "Reattempt" })).toHaveAttribute("href", "/assessments/101/take");
+        expect(screen.getByText("1 of 3 attempts used")).toBeInTheDocument();
+    });
+
+    test("no attempts left: shows the count, no Reattempt", async () => {
+        setViewAs("LEARNER");
+        const [attempt] = mockMyAttempts(LEARNER, 105);   // seed: the only attempt allowed, already used
+        params({ assessmentId: "105", attemptId: String(attempt.attemptId) });
+        render(<AttemptResultPage />);
+
+        expect(await screen.findByText("1 of 1 attempts used")).toBeInTheDocument();
+        expect(screen.getByText("No attempts left")).toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "Reattempt" })).not.toBeInTheDocument();
+    });
+
+    test("quiz not PUBLISHED (closed): no Reattempt even with attempts left", async () => {
+        setViewAs("LEARNER");
+        const [attempt] = mockMyAttempts(LEARNER, 103);
+        params({ assessmentId: "103", attemptId: String(attempt.attemptId) });
+        render(<AttemptResultPage />);
+
+        expect(await screen.findByText(/of \d+ attempts used/)).toBeInTheDocument();
+        expect(screen.getByText("This quiz is closed.")).toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "Reattempt" })).not.toBeInTheDocument();
+    });
+
+    test("a trainer viewing a learner's result: no Reattempt and no count", async () => {
+        const [attempt] = mockAssessmentAttempts(TRAINER, 101, 0, 20).content;   // learner 8's attempt
+        params({ assessmentId: "101", attemptId: String(attempt.attemptId) });
+        render(<AttemptResultPage />);
+
+        expect(await screen.findByRole("listitem", { name: "Question 1" })).toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "Reattempt" })).not.toBeInTheDocument();
+        expect(screen.queryByText(/attempts used/)).not.toBeInTheDocument();
     });
 
     test("an unknown attempt shows not found", async () => {

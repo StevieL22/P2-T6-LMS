@@ -11,7 +11,14 @@ import LifecycleActions from "@/components/organisms/LifecycleActions/LifecycleA
 import SettingsForm from "@/components/organisms/SettingsForm/SettingsForm";
 import api from "@/services/api";
 import { setViewAs } from "@/services/assessment-session";
-import { mockDeleteAssessment, mockGetAssessment, resetAssessmentMocks } from "@/services/mocks/assessments.mock";
+import {
+    mockDeleteAssessment,
+    mockGetAssessment,
+    mockStartAttempt,
+    mockSubmitAttempt,
+    mockUpdateSettings,
+    resetAssessmentMocks,
+} from "@/services/mocks/assessments.mock";
 import type { Assessment } from "@/types/assessment";
 
 jest.mock("@/services/api", () => ({
@@ -20,6 +27,7 @@ jest.mock("@/services/api", () => ({
 }));
 
 const TRAINER = { userId: 5, role: "TRAINER" } as const;
+const LEARNER = { userId: 7, role: "LEARNER" } as const;
 
 beforeEach(() => {
     jest.useFakeTimers();
@@ -41,6 +49,15 @@ function user() {
 
 function quiz(id: number): Assessment {
     return mockGetAssessment(TRAINER, id);
+}
+
+/** Learner 7 starts and submits one attempt (all right, or nothing answered = 0%). */
+function takeAttempt(id: number, allCorrect: boolean) {
+    const started = mockStartAttempt(LEARNER, id);
+    const answers = allCorrect
+        ? quiz(id).questions.map((q) => ({ questionId: q.id, selectedOptionId: q.options.find((o) => o.correct)!.id }))
+        : [];
+    return mockSubmitAttempt(LEARNER, started.attemptId, { answers });
 }
 
 // ====================================================================== list
@@ -196,12 +213,68 @@ describe("AssessmentDetail - learner", () => {
         expect(await screen.findByText("You have not attempted this quiz yet.")).toBeInTheDocument();
     });
 
-    test("a closed quiz: no Start link, history still visible", async () => {
+    test("a closed quiz: no Start link, says it is closed, history still visible", async () => {
         render(<AssessmentDetail assessmentId={103} />);
 
-        expect(await screen.findByText("This quiz is not accepting attempts.")).toBeInTheDocument();
+        expect(await screen.findByText("This quiz is closed.")).toBeInTheDocument();
         expect(screen.queryByRole("link", { name: "Start quiz" })).not.toBeInTheDocument();
         expect(await screen.findByText("50%")).toBeInTheDocument();
+    });
+
+    test("attempts left: Start link and 'X of Y attempts used'", async () => {
+        takeAttempt(101, false);
+        render(<AssessmentDetail assessmentId={101} />);
+
+        expect(await screen.findByRole("link", { name: "Start quiz" })).toHaveAttribute("href", "/assessments/101/take");
+        expect(screen.getByText("1 of 3 attempts used")).toBeInTheDocument();
+    });
+
+    test("bug fix: all 3 of 3 attempts used -> 'No attempts left' instead of Start", async () => {
+        takeAttempt(101, false);
+        takeAttempt(101, false);
+        takeAttempt(101, true);
+        render(<AssessmentDetail assessmentId={101} />);
+
+        expect(await screen.findByText("No attempts left")).toBeInTheDocument();
+        expect(screen.getByText("3 of 3 attempts used")).toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "Start quiz" })).not.toBeInTheDocument();
+    });
+
+    test("a one-attempt quiz already taken (seed data): No attempts left", async () => {
+        render(<AssessmentDetail assessmentId={105} />);
+
+        expect(await screen.findByText("No attempts left")).toBeInTheDocument();
+        expect(screen.getByText("1 of 1 attempts used")).toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "Start quiz" })).not.toBeInTheDocument();
+    });
+
+    test("an attempt in progress: Resume instead of Start", async () => {
+        mockStartAttempt(LEARNER, 101);
+        render(<AssessmentDetail assessmentId={101} />);
+
+        expect(await screen.findByRole("link", { name: "Resume quiz" })).toHaveAttribute("href", "/assessments/101/take");
+        expect(screen.queryByRole("link", { name: "Start quiz" })).not.toBeInTheDocument();
+        expect(screen.getByText("1 of 3 attempts used")).toBeInTheDocument();
+    });
+
+    test("an open attempt whose time ran out is not offered as Resume", async () => {
+        mockStartAttempt(LEARNER, 101);                         // 15 min limit -> deadline 10:15
+        jest.setSystemTime(new Date("2026-12-03T10:16:00Z"));   // past deadline + 30 s grace
+
+        render(<AssessmentDetail assessmentId={101} />);
+
+        expect(await screen.findByRole("link", { name: "Start quiz" })).toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "Resume quiz" })).not.toBeInTheDocument();
+    });
+
+    test("due date passed: no Start link, says why", async () => {
+        mockUpdateSettings(TRAINER, 101, { maxAttempts: 3, timeLimitMinutes: 15, dueAt: "2026-12-03T11:00:00Z" });
+        jest.setSystemTime(new Date("2026-12-03T12:00:00Z"));
+
+        render(<AssessmentDetail assessmentId={101} />);
+
+        expect(await screen.findByText("The due date has passed.")).toBeInTheDocument();
+        expect(screen.queryByRole("link", { name: "Start quiz" })).not.toBeInTheDocument();
     });
 });
 
