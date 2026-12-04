@@ -118,4 +118,44 @@ public final class NotificationDtos {
             long attemptsLeft
     ) {
     }
+
+    // One row per active course
+    public record CourseReport(
+            Long courseId,
+            String name,
+            String status,
+            String trainerName,
+            long enrolments,
+            long completed,
+            double completionRatePercent,
+            long attempts,
+            double averageScore,
+            double passRatePercent
+    ) {
+    }
+
+    // One row per active learner
+    public record LearnerReport(
+            Long userId,
+            String firstName,
+            String lastName,
+            String email,
+            long enrolments,
+            long completed,
+            long attempts,
+            double averageScore,
+            double passRatePercent
+    ) {
+    }
+
+    // One saved admin action
+    public record AuditEntry(
+            Long auditId,
+            Long adminId,
+            String adminName,
+            String action,
+            String detail,
+            Instant createdAt
+    ) {
+    }
 }

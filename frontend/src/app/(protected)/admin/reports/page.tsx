@@ -2,16 +2,20 @@
 
 import { useEffect, useState } from "react";
 
-import { AtRiskLearners, BroadcastForm } from "@/components/reports/AdminTools";
+import { AtRiskLearners, AuditLog, BroadcastForm } from "@/components/reports/AdminTools";
+import { CourseReports, LearnerReports } from "@/components/reports/ReportTables";
 import ReportsSummary from "@/components/reports/ReportsSummary";
-import { getAtRiskLearners, getReportSummary } from "@/services/report-service";
-import type { AtRiskLearner, ReportSummary } from "@/types/report";
+import { getAtRiskLearners, getAuditLog, getCourseReports, getLearnerReports, getReportSummary } from "@/services/report-service";
+import type { AtRiskLearner, AuditEntry, CourseReport, LearnerReport, ReportSummary } from "@/types/report";
 
 // Admin reports page for Sprint 1
 
 export default function AdminReportsPage() {
     const [summary, setSummary] = useState<ReportSummary | null>(null);
     const [atRisk, setAtRisk] = useState<AtRiskLearner[]>([]);
+    const [courses, setCourses] = useState<CourseReport[]>([]);
+    const [learners, setLearners] = useState<LearnerReport[]>([]);
+    const [audit, setAudit] = useState<AuditEntry[]>([]);
     const [error, setError] = useState<string | null>(null);
     // Bump to fetch again
     const [reloadKey, setReloadKey] = useState(0);
@@ -19,11 +23,14 @@ export default function AdminReportsPage() {
     const loading = loadedKey !== reloadKey;
     useEffect(() => {
         let cancelled = false;
-        Promise.all([getReportSummary(), getAtRiskLearners()])
-            .then(([data, learners]) => {
+        Promise.all([getReportSummary(), getAtRiskLearners(), getCourseReports(), getLearnerReports(), getAuditLog()])
+            .then(([data, failing, courseRows, learnerRows, actions]) => {
                 if (cancelled) return;
                 setSummary(data);
-                setAtRisk(learners);
+                setAtRisk(failing);
+                setCourses(courseRows);
+                setLearners(learnerRows);
+                setAudit(actions);
                 setError(null);
             })
             .catch(() => {
@@ -38,6 +45,10 @@ export default function AdminReportsPage() {
     }, [reloadKey]);
 
     const reload = () => setReloadKey((key) => key + 1);
+    // Refresh activity after admin actions
+    const reloadAudit = () => {
+        getAuditLog().then(setAudit).catch(() => {});
+    };
     return (
         <main className="mx-auto max-w-5xl">
             <div className="mb-6 flex items-center justify-between">
@@ -68,9 +79,12 @@ export default function AdminReportsPage() {
                 <div className="space-y-6">
                     <ReportsSummary summary={summary} />
                     <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                        <AtRiskLearners learners={atRisk} />
-                        <BroadcastForm />
+                        <AtRiskLearners learners={atRisk} onSent={reloadAudit} />
+                        <BroadcastForm onSent={reloadAudit} />
                     </div>
+                    <CourseReports courses={courses} />
+                    <LearnerReports learners={learners} />
+                    <AuditLog entries={audit} />
                 </div>
             ) : (
                 <p className="text-sm text-gray-500">Loading report...</p>

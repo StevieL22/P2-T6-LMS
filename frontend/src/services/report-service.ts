@@ -1,9 +1,16 @@
 import api from "@/services/api";
-import { MOCK_AT_RISK, MOCK_REPORT_SUMMARY } from "@/services/mocks/reports.mock";
+import { MOCK_AT_RISK, MOCK_AUDIT, MOCK_COURSE_REPORTS, MOCK_LEARNER_REPORTS, MOCK_REPORT_SUMMARY } from "@/services/mocks/reports.mock";
 import { addMockNotification, isMockMode } from "@/services/notification-service";
-import type { AtRiskLearner, BroadcastRequest, BroadcastResponse, ReportSummary } from "@/types/report";
+import type { AtRiskLearner, AuditEntry, BroadcastRequest, BroadcastResponse, CourseReport, LearnerReport, ReportSummary } from "@/types/report";
 
 const ADMIN_BASE = "/api/v1/admin";
+
+let mockAudit = MOCK_AUDIT.map((entry) => ({ ...entry }));
+
+// Fresh audit copy for tests
+export function resetMockAudit() {
+    mockAudit = MOCK_AUDIT.map((entry) => ({ ...entry }));
+}
 
 function delay(ms = 300): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, ms));
@@ -27,6 +34,33 @@ export async function getAtRiskLearners(): Promise<AtRiskLearner[]> {
     return response.data;
 }
 
+export async function getCourseReports(): Promise<CourseReport[]> {
+    if (isMockMode()) {
+        await delay();
+        return MOCK_COURSE_REPORTS.map((course) => ({ ...course }));
+    }
+    const response = await api.get<CourseReport[]>(`${ADMIN_BASE}/reports/courses`);
+    return response.data;
+}
+
+export async function getLearnerReports(): Promise<LearnerReport[]> {
+    if (isMockMode()) {
+        await delay();
+        return MOCK_LEARNER_REPORTS.map((learner) => ({ ...learner }));
+    }
+    const response = await api.get<LearnerReport[]>(`${ADMIN_BASE}/reports/learners`);
+    return response.data;
+}
+
+export async function getAuditLog(limit = 10): Promise<AuditEntry[]> {
+    if (isMockMode()) {
+        await delay();
+        return mockAudit.slice(0, limit).map((entry) => ({ ...entry }));
+    }
+    const response = await api.get<AuditEntry[]>(`${ADMIN_BASE}/audit`, { params: { limit } });
+    return response.data;
+}
+
 export async function broadcast(request: BroadcastRequest): Promise<BroadcastResponse> {
     if (isMockMode()) {
         await delay(200);
@@ -47,6 +81,14 @@ export async function broadcast(request: BroadcastRequest): Promise<BroadcastRes
                 createdAt: new Date().toISOString(),
             });
         }
+        mockAudit.unshift({
+            auditId: Date.now(),
+            adminId: 1,
+            adminName: "Demo Admin",
+            action: "BROADCAST",
+            detail: `${request.priority} priority to ${sent} users: ${request.title}`,
+            createdAt: new Date().toISOString(),
+        });
         return { sent };
     }
     const response = await api.post<BroadcastResponse>(`${ADMIN_BASE}/notifications/broadcast`, request);

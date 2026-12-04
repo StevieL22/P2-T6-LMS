@@ -2,7 +2,10 @@ package com.revature.lms.notification;
 
 import com.revature.lms.notification.Notification.Priority;
 import com.revature.lms.notification.NotificationDtos.AtRiskLearner;
+import com.revature.lms.notification.NotificationDtos.AuditEntry;
 import com.revature.lms.notification.NotificationDtos.Audience;
+import com.revature.lms.notification.NotificationDtos.CourseReport;
+import com.revature.lms.notification.NotificationDtos.LearnerReport;
 import com.revature.lms.notification.NotificationDtos.NotificationResponse;
 import com.revature.lms.notification.NotificationDtos.PageResponse;
 import com.revature.lms.notification.NotificationDtos.ReportSummaryResponse;
@@ -27,6 +30,7 @@ import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -198,6 +202,8 @@ class NotificationApiTest {
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.sent").value(2));
+
+        verify(reportService).recordAudit(1L, "BROADCAST", "HIGH priority to 2 users: Maintenance");
     }
     @Test
     void broadcastNeedsATarget() throws Exception {
@@ -210,6 +216,7 @@ class NotificationApiTest {
                 .andExpect(jsonPath("$.detail").value("Choose an audience or user ids"));
 
         verify(notificationService, never()).broadcast(anyList(), any(), any(), any());
+        verify(reportService, never()).recordAudit(any(), anyString(), anyString());
     }
     @Test
     void nonAdminCannotBroadcast() throws Exception {
@@ -218,6 +225,43 @@ class NotificationApiTest {
                         .content("""
                                 {"audience":"ALL","priority":"LOW","title":"Hi","message":"Hello"}
                                 """))
+                .andExpect(status().isForbidden());
+    }
+    @Test
+    void adminSeesCourseAndLearnerReports() throws Exception {
+        when(reportService.getCourseReports()).thenReturn(List.of(
+                new CourseReport(1L, "SQL Basics", "PUBLISHED", "Tia Ray", 2, 1, 50.0, 2, 70.0, 50.0)));
+        when(reportService.getLearnerReports()).thenReturn(List.of(
+                new LearnerReport(3L, "Ada", "Lovelace", "ada@lms.com", 2, 1, 2, 75.0, 100.0)));
+
+        mockMvc.perform(get("/api/v1/admin/reports/courses").with(signedIn(1L, "ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].trainerName").value("Tia Ray"))
+                .andExpect(jsonPath("$[0].completionRatePercent").value(50.0));
+        mockMvc.perform(get("/api/v1/admin/reports/learners").with(signedIn(1L, "ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].email").value("ada@lms.com"))
+                .andExpect(jsonPath("$[0].averageScore").value(75.0));
+    }
+    @Test
+    void nonAdminCannotSeeCourseOrLearnerReports() throws Exception {
+        mockMvc.perform(get("/api/v1/admin/reports/courses").with(signedIn(2L, "TRAINER")))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/admin/reports/learners").with(signedIn(7L, "LEARNER")))
+                .andExpect(status().isForbidden());
+    }
+    @Test
+    void adminReadsTheAuditLog() throws Exception {
+        when(reportService.getAuditLog(5)).thenReturn(List.of(new AuditEntry(
+                4L, 1L, "Ada Admin", "BROADCAST", "LOW priority to 3 users: Hi", Instant.parse("2026-12-04T15:00:00Z"))));
+
+        mockMvc.perform(get("/api/v1/admin/audit?limit=5").with(signedIn(1L, "ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].adminName").value("Ada Admin"))
+                .andExpect(jsonPath("$[0].action").value("BROADCAST"));
+        mockMvc.perform(get("/api/v1/admin/audit?limit=500").with(signedIn(1L, "ADMIN")))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/v1/admin/audit").with(signedIn(7L, "LEARNER")))
                 .andExpect(status().isForbidden());
     }
 }

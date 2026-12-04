@@ -1,13 +1,18 @@
 package com.revature.lms.notification;
 
 import com.revature.lms.notification.NotificationDtos.AtRiskLearner;
+import com.revature.lms.notification.NotificationDtos.AuditEntry;
 import com.revature.lms.notification.NotificationDtos.BroadcastRequest;
 import com.revature.lms.notification.NotificationDtos.BroadcastResponse;
+import com.revature.lms.notification.NotificationDtos.CourseReport;
+import com.revature.lms.notification.NotificationDtos.LearnerReport;
 import com.revature.lms.notification.NotificationDtos.ReportSummaryResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -16,6 +21,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -44,6 +50,16 @@ public class AdminController {
     public List<AtRiskLearner> getAtRiskLearners() {
         return reportService.getAtRiskLearners();
     }
+    @GetMapping("/reports/courses")
+    @Operation(summary = "Enrolments and scores per course")
+    public List<CourseReport> getCourseReports() {
+        return reportService.getCourseReports();
+    }
+    @GetMapping("/reports/learners")
+    @Operation(summary = "Enrolments and scores per learner")
+    public List<LearnerReport> getLearnerReports() {
+        return reportService.getLearnerReports();
+    }
     @PostMapping("/notifications/broadcast")
     @Operation(summary = "Send an announcement with priority")
     public BroadcastResponse broadcast(
@@ -52,8 +68,15 @@ public class AdminController {
     ) {
         List<Long> recipients = reportService.findRecipients(request.audience(), request.userIds());
         int sent = notificationService.broadcast(recipients, request.priority(), request.title(), request.message());
+        String detail = "%s priority to %d users: %s".formatted(request.priority(), sent, request.title());
         // Audit trail for announcements
-        log.info("Admin {} broadcast {} priority to {} users", adminId, request.priority(), sent);
+        reportService.recordAudit(adminId, "BROADCAST", detail);
+        log.info("Admin {} broadcast {}", adminId, detail);
         return new BroadcastResponse(sent);
+    }
+    @GetMapping("/audit")
+    @Operation(summary = "Recent admin actions")
+    public List<AuditEntry> getAuditLog(@RequestParam(defaultValue = "20") @Min(1) @Max(100) int limit) {
+        return reportService.getAuditLog(limit);
     }
 }

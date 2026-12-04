@@ -6,12 +6,12 @@ import type { FormEvent } from "react";
 
 import { broadcast } from "@/services/report-service";
 import type { Priority } from "@/types/notification";
-import type { AtRiskLearner, Audience } from "@/types/report";
+import type { AtRiskLearner, Audience, AuditEntry } from "@/types/report";
 
 const inputClass = "w-full rounded-md border border-gray-300 px-3 py-2 text-sm";
 
 /** Admin announcement with chosen priority */
-export function BroadcastForm() {
+export function BroadcastForm({ onSent }: { onSent?: () => void }) {
     const [audience, setAudience] = useState<Audience>("LEARNER");
     const [priority, setPriority] = useState<Priority>("MEDIUM");
     const [title, setTitle] = useState("");
@@ -34,6 +34,7 @@ export function BroadcastForm() {
             setStatus("sent");
             setTitle("");
             setMessage("");
+            onSent?.();
         } catch {
             setStatus("error");
         }
@@ -92,10 +93,11 @@ export function BroadcastForm() {
 
 interface AtRiskLearnersProps {
     learners: AtRiskLearner[];
+    onSent?: () => void;
 }
 
 /** Failing learners with a nudge button */
-export function AtRiskLearners({ learners }: AtRiskLearnersProps) {
+export function AtRiskLearners({ learners, onSent }: AtRiskLearnersProps) {
     const [notified, setNotified] = useState<Record<number, "sending" | "sent" | "error">>({});
 
     async function nudge(learner: AtRiskLearner) {
@@ -108,6 +110,7 @@ export function AtRiskLearners({ learners }: AtRiskLearnersProps) {
                 message: `You scored ${learner.lastScore}% on ${learner.assessmentTitle}. ${learner.attemptsLeft} attempts left.`,
             });
             setNotified((current) => ({ ...current, [learner.userId]: "sent" }));
+            onSent?.();
         } catch {
             setNotified((current) => ({ ...current, [learner.userId]: "error" }));
         }
@@ -155,6 +158,32 @@ export function AtRiskLearners({ learners }: AtRiskLearnersProps) {
                         })}
                     </tbody>
                 </table>
+            )}
+        </section>
+    );
+}
+
+/** Saved admin actions newest first */
+export function AuditLog({ entries }: { entries: AuditEntry[] }) {
+    return (
+        <section aria-label="Recent admin activity" className="rounded-lg border border-gray-200 bg-white p-4">
+            <h2 className="text-sm font-semibold text-gray-900">Recent admin activity</h2>
+            {entries.length === 0 ? (
+                <p className="mt-2 text-sm text-gray-500">No admin actions recorded yet.</p>
+            ) : (
+                <ul className="mt-2 divide-y divide-gray-100 text-sm">
+                    {entries.map((entry) => (
+                        <li key={entry.auditId} data-testid="audit-row" className="flex items-start justify-between gap-4 py-2">
+                            <div>
+                                <p className="text-gray-900">{entry.detail}</p>
+                                <p className="text-xs text-gray-500">{entry.adminName} · {entry.action}</p>
+                            </div>
+                            <time dateTime={entry.createdAt} className="shrink-0 text-xs text-gray-500">
+                                {new Date(entry.createdAt).toLocaleString("en-US")}
+                            </time>
+                        </li>
+                    ))}
+                </ul>
             )}
         </section>
     );

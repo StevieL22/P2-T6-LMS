@@ -4,12 +4,13 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import AdminReportsPage from "@/app/(protected)/admin/reports/page";
-import { AtRiskLearners, BroadcastForm } from "@/components/reports/AdminTools";
+import { AtRiskLearners, AuditLog, BroadcastForm } from "@/components/reports/AdminTools";
+import { COURSE_COLUMNS, CourseReports, LearnerReports, toCsv } from "@/components/reports/ReportTables";
 import ReportsSummary from "@/components/reports/ReportsSummary";
 import api from "@/services/api";
-import { MOCK_AT_RISK, MOCK_REPORT_SUMMARY } from "@/services/mocks/reports.mock";
+import { MOCK_AT_RISK, MOCK_AUDIT, MOCK_COURSE_REPORTS, MOCK_LEARNER_REPORTS, MOCK_REPORT_SUMMARY } from "@/services/mocks/reports.mock";
 import { getTopNotifications, resetMockNotifications } from "@/services/notification-service";
-import { broadcast, getAtRiskLearners, getReportSummary } from "@/services/report-service";
+import { broadcast, getAtRiskLearners, getAuditLog, getCourseReports, getLearnerReports, getReportSummary, resetMockAudit } from "@/services/report-service";
 
 jest.mock("@/services/api", () => ({
     __esModule: true,
@@ -22,6 +23,7 @@ const mockedPost = (api as unknown as { post: jest.Mock }).post;
 beforeEach(() => {
     process.env.NEXT_PUBLIC_USE_MOCKS = "true";
     resetMockNotifications();
+    resetMockAudit();
     jest.clearAllMocks();
 });
 
@@ -91,6 +93,9 @@ describe("Admin reports page", () => {
         let fail = true;
         mockedGet.mockImplementation(async (url: string) => {
             if (url.endsWith("at-risk")) return { data: MOCK_AT_RISK };
+            if (url.endsWith("courses")) return { data: MOCK_COURSE_REPORTS };
+            if (url.endsWith("learners")) return { data: MOCK_LEARNER_REPORTS };
+            if (url.endsWith("audit")) return { data: MOCK_AUDIT };
             if (fail) {
                 fail = false;
                 throw new Error("down");
@@ -178,5 +183,112 @@ describe("admin tools", () => {
 
         expect(await screen.findAllByTestId("at-risk-row")).toHaveLength(4);
         expect(screen.getByRole("region", { name: "Send announcement" })).toBeInTheDocument();
+    });
+});
+
+describe("course and learner reports", () => {
+    test("service calls the report endpoints", async () => {
+        expect(await getCourseReports()).toHaveLength(4);
+        expect(await getLearnerReports()).toHaveLength(4);
+        process.env.NEXT_PUBLIC_USE_MOCKS = "false";
+        mockedGet.mockResolvedValueOnce({ data: MOCK_COURSE_REPORTS }).mockResolvedValueOnce({ data: [] });
+
+        expect(await getCourseReports()).toHaveLength(4);
+        expect(await getLearnerReports()).toEqual([]);
+        expect(mockedGet).toHaveBeenNthCalledWith(1, "/api/v1/admin/reports/courses");
+        expect(mockedGet).toHaveBeenNthCalledWith(2, "/api/v1/admin/reports/learners");
+    });
+
+    test("course table flags low pass rates", () => {
+        render(<CourseReports courses={MOCK_COURSE_REPORTS} />);
+
+        const rows = screen.getAllByTestId("report-row");
+        expect(rows).toHaveLength(4);
+        expect(rows[0]).toHaveTextContent("Java Fundamentals");
+        expect(rows[0]).toHaveTextContent("12 (42.9%)");
+        expect(rows[0]).toHaveAttribute("data-low", "false");
+        expect(rows[3]).toHaveAttribute("data-low", "false");
+    });
+
+    test("learner table flags low pass rates", () => {
+        render(<LearnerReports learners={MOCK_LEARNER_REPORTS} />);
+
+        const ben = screen.getAllByTestId("report-row")[2];
+        expect(ben).toHaveTextContent("ben.ng@lms.dev");
+        expect(ben).toHaveAttribute("data-low", "true");
+    });
+
+    test("empty tables disable export", () => {
+        render(<LearnerReports learners={[]} />);
+
+        expect(screen.getByText("No active learners yet.")).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Export CSV" })).toBeDisabled();
+    });
+
+    test("csv escapes commas and quotes", () => {
+        const csv = toCsv(COURSE_COLUMNS, [{ ...MOCK_COURSE_REPORTS[0], name: 'Java, "Core"' }]);
+
+        expect(csv.split("\n")[0]).toBe("Course,Status,Trainer,Enrolled,Completed,Avg score,Pass rate");
+        expect(csv.split("\n")[1]).toBe('"Java, ""Core""",PUBLISHED,Tia Ray,28,12 (42.9%),74.2%,78%');
+    });
+
+    test("export downloads a csv file", async () => {
+        const createUrl = jest.fn(() => "blob:report");
+        const revokeUrl = jest.fn();
+        Object.assign(URL, { createObjectURL: createUrl, revokeObjectURL: revokeUrl });
+        const click = jest.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+        render(<CourseReports courses={MOCK_COURSE_REPORTS} />);
+
+        await userEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+
+        expect(createUrl).toHaveBeenCalledTimes(1);
+        expect(click).toHaveBeenCalledTimes(1);
+        expect(revokeUrl).toHaveBeenCalledWith("blob:report");
+        click.mockRestore();
+    });
+
+    test("reports page shows both tables", async () => {
+        render(<AdminReportsPage />);
+
+        expect(await screen.findByRole("region", { name: "Course report" })).toBeInTheDocument();
+        expect(screen.getByRole("region", { name: "Learner report" })).toBeInTheDocument();
+    });
+});
+
+describe("admin audit log", () => {
+    test("mock broadcast adds an entry on top", async () => {
+        expect(await getAuditLog()).toHaveLength(2);
+        await broadcast({ audience: "ALL", priority: "LOW", title: "Hello", message: "Hi all" });
+
+        const [latest] = await getAuditLog(1);
+        expect(latest.detail).toBe("LOW priority to 40 users: Hello");
+    });
+
+    test("calls the audit endpoint otherwise", async () => {
+        process.env.NEXT_PUBLIC_USE_MOCKS = "false";
+        mockedGet.mockResolvedValueOnce({ data: MOCK_AUDIT });
+
+        expect(await getAuditLog(5)).toHaveLength(2);
+        expect(mockedGet).toHaveBeenCalledWith("/api/v1/admin/audit", { params: { limit: 5 } });
+    });
+
+    test("lists entries or an empty message", () => {
+        const { rerender } = render(<AuditLog entries={MOCK_AUDIT} />);
+        expect(screen.getAllByTestId("audit-row")[0]).toHaveTextContent("Your quiz needs attention");
+
+        rerender(<AuditLog entries={[]} />);
+        expect(screen.getByText("No admin actions recorded yet.")).toBeInTheDocument();
+    });
+
+    test("page refreshes activity after a broadcast", async () => {
+        render(<AdminReportsPage />);
+        expect(await screen.findAllByTestId("audit-row")).toHaveLength(2);
+        await userEvent.type(screen.getByLabelText("Title"), "Exam moved");
+        await userEvent.type(screen.getByLabelText("Message"), "Now Friday");
+
+        await userEvent.click(screen.getByRole("button", { name: "Send" }));
+
+        expect(await screen.findByText("MEDIUM priority to 32 users: Exam moved")).toBeInTheDocument();
+        expect(screen.getAllByTestId("audit-row")).toHaveLength(3);
     });
 });
