@@ -62,6 +62,20 @@ class AssessmentRepositoryTest {
     }
 
     @Test
+    void updatingAnAssessmentRefreshesUpdatedAtButKeepsCreatedAt() throws InterruptedException {
+        Assessment saved = assessmentRepository.saveAndFlush(AssessmentFixtures.javaQuiz(COURSE_ID, TRAINER_ID));
+        var createdAt = saved.getCreatedAt();
+        var firstUpdatedAt = saved.getUpdatedAt();
+        Thread.sleep(5); // make sure the clock moves on
+
+        saved.setTitle("Java Basics Quiz v2");
+        assessmentRepository.saveAndFlush(saved);
+
+        assertThat(saved.getCreatedAt()).isEqualTo(createdAt);
+        assertThat(saved.getUpdatedAt()).isAfter(firstUpdatedAt);
+    }
+
+    @Test
     void findByIdAndActiveTrueHidesSoftDeletedAssessments() {
         Assessment kept = assessmentRepository.save(AssessmentFixtures.javaQuiz(COURSE_ID, TRAINER_ID));
         Assessment deleted = AssessmentFixtures.javaQuiz(COURSE_ID, TRAINER_ID);
