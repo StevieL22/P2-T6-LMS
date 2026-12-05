@@ -1,139 +1,101 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 
-import ReviewCard from "@/components/molecules/ReviewCard/ReviewCard";
-import RatingSummary from "@/components/molecules/RatingSummary/RatingSummary";
-import ReviewForm from "@/components/organisms/ReviewForm/ReviewForm";
-import type { ReviewFormValues } from "@/components/organisms/ReviewForm/ReviewForm";
-import {
-    DEMO_LEARNER_ID,
-    MOCK_COURSES,
-    mockEnrollmentsFor,
-    mockReviewForEnrollment,
-} from "@/services/mocks/reviews.mock";
-import {
-    createReview,
-    getCourseReviews,
-    getRatingSummary,
-    getReviewErrorMessage,
-} from "@/services/review-service";
-import type { RatingSummary as RatingSummaryData, Review } from "@/types/review";
+import ReviewEnrolmentCard from "@/components/reviews/molecules/ReviewEnrolmentCard";
+import { ReviewEmpty, ReviewErrorBox, ReviewLoading } from "@/components/reviews/molecules/ReviewStates";
+import ReviewMyReviewCard from "@/components/reviews/organisms/ReviewMyReviewCard";
+import { reviewUi } from "@/components/reviews/review-ui";
+import { useReviewSession } from "@/components/reviews/ReviewSession";
+import ReviewSignIn from "@/components/reviews/ReviewSignIn";
+import { useReviewQuery } from "@/components/reviews/useReviewQuery";
+import { getEligibleEnrolments, getMyReviews } from "@/services/review-service";
 
-// M5 demo page (Sprint 1). Uses the demo learner and mock enrolments until
-// M1 (logged-in user) and M4 (enrolments) are on develop.
+const HOME_BY_ROLE = { ADMIN: "/reviews/moderation", TRAINER: "/reviews/trainer" } as const;
 
-export default function ReviewsPage() {
-    const [courseId, setCourseId] = useState(MOCK_COURSES[0].courseId);
-    const [summary, setSummary] = useState<RatingSummaryData | null>(null);
-    const [reviews, setReviews] = useState<Review[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [loadError, setLoadError] = useState<string | null>(null);
-    const [message, setMessage] = useState<string | null>(null);
+/** /reviews: the learner's review home; admins and trainers are sent to their own screen. */
+export default function ReviewsHomePage() {
+    return (
+        <Suspense fallback={<ReviewLoading />}>
+            <ReviewsHomeContent />
+        </Suspense>
+    );
+}
 
-    const course = MOCK_COURSES.find((c) => c.courseId === courseId) ?? MOCK_COURSES[0];
-    const enrollment = mockEnrollmentsFor(DEMO_LEARNER_ID).find((e) => e.courseId === courseId);
-    const myReview = enrollment ? mockReviewForEnrollment(enrollment.enrollmentId) : undefined;
-
-    // Bump to re-fetch after a review is submitted
-    const [reloadKey, setReloadKey] = useState(0);
+function ReviewsHomeContent() {
+    const { viewer } = useReviewSession();
+    const router = useRouter();
+    const target = viewer && viewer.role !== "LEARNER" ? HOME_BY_ROLE[viewer.role] : null;
 
     useEffect(() => {
-        let cancelled = false;
-        Promise.all([getRatingSummary(courseId), getCourseReviews(courseId)])
-            .then(([summaryData, page]) => {
-                if (cancelled) return;
-                setSummary(summaryData);
-                setReviews(page.content);
-                setLoadError(null);
-            })
-            .catch((error: unknown) => {
-                if (!cancelled) setLoadError(getReviewErrorMessage(error));
-            })
-            .finally(() => {
-                if (!cancelled) setLoading(false);
-            });
-        return () => {
-            cancelled = true;
-        };
-    }, [courseId, reloadKey]);
+        if (target) router.replace(target);
+    }, [target, router]);
 
-    async function handleSubmit(values: ReviewFormValues) {
-        if (!enrollment) return;
-        await createReview(
-            { enrollmentId: enrollment.enrollmentId, rating: values.rating, comment: values.comment },
-            DEMO_LEARNER_ID,
-        );
-        setMessage("Thanks! Your review was submitted and will appear once an admin approves it.");
-        setReloadKey((key) => key + 1);
-    }
+    if (!viewer) return <ReviewSignIn reason="Sign in to review the courses you have completed." />;
+    if (target) return <Link href={target} className={reviewUi.link}>Open your review page</Link>;
+    return <LearnerHome />;
+}
 
-    function renderMyReview() {
-        if (message) {
-            return <p role="status" className="text-green-700">{message}</p>;
-        }
-        if (!enrollment) {
-            return <p className="text-gray-600">Enrol in this course to leave a review.</p>;
-        }
-        if (!enrollment.completed) {
-            return <p className="text-gray-600">Finish this course to leave a review.</p>;
-        }
-        if (myReview) {
-            return (
-                <p className="text-gray-600">
-                    You already reviewed this course (status: {myReview.status.toLowerCase()}).
-                </p>
-            );
-        }
-        return <ReviewForm courseTitle={course.title} onSubmit={handleSubmit} />;
-    }
+function LearnerHome() {
+    const params = useSearchParams();
+    const submitted = params.get("submitted");
+    const [message, setMessage] = useState<string | null>(null);
+    const { data, error, loading, reload } = useReviewQuery("learner-home",
+        () => Promise.all([getEligibleEnrolments(), getMyReviews()]));
+
+    if (error) return <ReviewErrorBox message={error.message} onRetry={reload} />;
+    if (!data) return <ReviewLoading label="Loading your courses..." />;
+
+    const [enrolments, myReviews] = data;
+    const toReview = enrolments.filter((e) => e.canReview);
+    const inProgress = enrolments.filter((e) => e.enrolmentStatus !== "COMPLETED");
+    const notice = message ?? (submitted ? `Thanks! Your review of ${submitted} is pending approval.` : null);
 
     return (
-        <main className="mx-auto max-w-3xl space-y-6">
-            <h1 className="text-2xl font-bold">Course Reviews</h1>
-
-            <label className="block">
-                <span className="mr-2 font-medium">Course:</span>
-                <select
-                    aria-label="Course"
-                    value={courseId}
-                    onChange={(e) => {
-                        setMessage(null);
-                        setLoading(true);
-                        setCourseId(Number(e.target.value));
-                    }}
-                    className="rounded border border-gray-300 p-2"
-                >
-                    {MOCK_COURSES.map((c) => (
-                        <option key={c.courseId} value={c.courseId}>
-                            {c.title}
-                        </option>
-                    ))}
-                </select>
-            </label>
-
-            {loading && <p>Loading reviews...</p>}
-            {loadError && <p role="alert" className="text-red-600">{loadError}</p>}
-
-            {!loading && !loadError && summary && (
-                <>
-                    <RatingSummary summary={summary} />
-
-                    <section aria-label="Your review">
-                        <h2 className="mb-2 text-xl font-semibold">Your review</h2>
-                        {renderMyReview()}
-                    </section>
-
-                    <section aria-label="Learner reviews" className="space-y-3">
-                        <h2 className="text-xl font-semibold">What learners say</h2>
-                        {reviews.length === 0 ? (
-                            <p className="text-gray-500">No approved reviews yet.</p>
-                        ) : (
-                            reviews.map((review) => <ReviewCard key={review.reviewId} review={review} />)
-                        )}
-                    </section>
-                </>
+        <div className="space-y-8" aria-busy={loading}>
+            <div>
+                <h1 className={reviewUi.heading}>My reviews</h1>
+                <p className={reviewUi.muted}>Tell other learners what you thought of the courses you finished.</p>
+            </div>
+            {notice && (
+                <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 font-medium text-emerald-800">
+                    {notice}
+                </p>
             )}
-        </main>
+
+            <section aria-labelledby="can-review" className="space-y-3">
+                <h2 id="can-review" className={reviewUi.sectionTitle}>Courses you can review</h2>
+                {toReview.length === 0 ? (
+                    <ReviewEmpty title="Nothing to review right now.">When you complete a course it will appear here.</ReviewEmpty>
+                ) : (
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        {toReview.map((e) => <ReviewEnrolmentCard key={e.enrolmentId} enrolment={e} />)}
+                    </div>
+                )}
+            </section>
+
+            <section aria-labelledby="already-reviewed" className="space-y-3">
+                <h2 id="already-reviewed" className={reviewUi.sectionTitle}>Already reviewed</h2>
+                {myReviews.length === 0 ? (
+                    <ReviewEmpty title="You haven't written any reviews yet." />
+                ) : (
+                    myReviews.map((review) => (
+                        <ReviewMyReviewCard key={`${review.reviewId}-${review.updatedAt}`} review={review}
+                                            onChanged={(text) => { setMessage(text); reload(); }} />
+                    ))
+                )}
+            </section>
+
+            {inProgress.length > 0 && (
+                <section aria-labelledby="in-progress" className="space-y-3">
+                    <h2 id="in-progress" className={reviewUi.sectionTitle}>Still in progress</h2>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        {inProgress.map((e) => <ReviewEnrolmentCard key={e.enrolmentId} enrolment={e} />)}
+                    </div>
+                </section>
+            )}
+        </div>
     );
 }
