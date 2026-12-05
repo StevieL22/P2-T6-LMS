@@ -1,16 +1,17 @@
 # M5 Reviews & Learner Feedback - Integration Notes
 
 What my module (M5, `com.revature.lms.review`) must match so it merges cleanly with the team.
-Checked with `git fetch` on **2026-12-04** against these remote heads:
+Checked with `git fetch` on **2026-12-04** (re-checked after Bhavik pulled develop into feature-m5,
+merge f0e7651) against these remote heads:
 
 | Branch | Head | On develop? |
 |---|---|---|
-| origin/develop | b44ed63 "Merge branch 'feature-m1' into develop" | - |
+| origin/develop | aeafdf2 "Merge branch 'feature-m6' into develop" | - |
 | origin/feature-m1 | 29f59a7 | **Yes, merged** |
 | origin/feature-m2 | bcb98ce | No |
 | origin/feature-m3 | ac048ef | Yes (base of everyone, PR #1) |
 | origin/feature-m4 | 6d7d29d | No |
-| origin/feature-m6 | 9d0caef | No |
+| origin/feature-m6 | 9d0caef | **Yes, merged** (aeafdf2) |
 
 Rule: if it is **on develop, import and use it** (never edit it). If it is only on a feature branch,
 read it through my own gateway interface and keep my own small implementation.
@@ -154,15 +155,22 @@ description, status VARCHAR, is_active BOOLEAN, created_at, updated_at
   That is M2's merge problem, but if it lands, re-check my routes/tests.
 - My `CourseGateway` (JdbcTemplate: `trainer_id`, `name`, `is_active`) stays until M2 is on develop.
 
-## 5. M6 Notifications (NOT on develop)
+## 5. M6 Notifications (ON DEVELOP since aeafdf2 - use it)
 - `notification/NotificationService` listens with
   `@TransactionalEventListener(fallbackExecution = true)` for
   `NotificationService.NotificationEvent(recipientId, NotificationType type, title, message, priority)`.
 - `NotificationType` already has **`REVIEW_MODERATED`** (LOW priority).
-- Nobody publishes events yet. **M5 publishes its own events** (no import of M6):
+- `NotificationService.onNotificationEvent` = `@TransactionalEventListener(fallbackExecution = true)` +
+  `@Transactional(REQUIRES_NEW)`: it saves the notification only after the publisher's transaction commits.
+- M6's `NotificationExceptionHandler` is scoped (`assignableTypes` = its controllers) with
+  `@Order(HIGHEST_PRECEDENCE)` - the same pattern M5 uses. M6 has no SecurityFilterChain of its own.
+- Because M6 is on develop, M5 **uses** it: `review.event.ReviewNotificationBridge` (plain
+  `@EventListener`, runs inside my transaction) turns `ReviewModeratedEvent` into
+  `NotificationService.NotificationEvent(learnerId, REVIEW_MODERATED, ...)`; M6 then saves it after commit
+  (nothing is sent if my transaction rolls back). M6's code is imported, never edited.
+- **M5 also publishes its own events** (stable contract for anyone else):
   `ReviewSubmittedEvent` and `ReviewModeratedEvent` in `com.revature.lms.review.event`, published
   inside the transaction so `@TransactionalEventListener` receives them **after commit**.
-  M6 adds one small listener that maps `ReviewModeratedEvent` -> `NotificationEvent(REVIEW_MODERATED)`.
   Fields will be documented in "For M6" (Part 2): reviewId, enrollmentId, courseId, learnerId,
   trainerId, rating, status, reason, moderatedBy, occurredAt.
 - Migrations V6 / V6_1 alter `monolith.notification` only - no overlap with mine.
@@ -179,7 +187,9 @@ description, status VARCHAR, is_active BOOLEAN, created_at, updated_at
 | V1 migration | unchanged | rewritten | Clean (I never touch it). |
 
 Read-only check `git merge-tree --write-tree HEAD origin/develop` on 2026-12-04 (before cleanup):
-**no conflicts**.
+**no conflicts**. After the pull, develop (aeafdf2) is fully contained in feature-m5.
+
+Migrations now on feature-m5: V1, V2 (M1), V5 (me), V6, V6_1 (M6). Mine: V5_1 (Part 2).
 
 ## 7. What M5 offers others (filled in during Part 2)
 - Routes for M2/M4 to link: `/reviews/course/[courseId]` (frontend), API
