@@ -5,7 +5,7 @@ import com.revature.lms.review.application.dto.PublicReviewResponse;
 import com.revature.lms.review.application.dto.RatingSummaryResponse;
 import com.revature.lms.review.application.dto.ReviewRequest;
 import com.revature.lms.review.application.dto.ReviewResponse;
-import com.revature.lms.review.application.dto.ReviewableEnrolmentResponse;
+import com.revature.lms.review.application.dto.EligibleEnrolmentResponse;
 import com.revature.lms.review.application.mapper.ReviewMapper;
 import com.revature.lms.review.application.service.CourseGateway.CourseInfo;
 import com.revature.lms.review.application.service.EnrollmentGateway.EnrollmentInfo;
@@ -147,14 +147,23 @@ public class ReviewService {
     }
 
     /** The learner's COMPLETED enrolments, each marked with its review (if any): drives "Write a review". */
-    public List<ReviewableEnrolmentResponse> getMyReviewableEnrolments(ReviewActor actor) {
+    /**
+     * Everything the learner's "Courses you can review" page needs in one call: each enrolment (not cancelled)
+     * with course name, trainer name, and whether it can still be reviewed.
+     */
+    public List<EligibleEnrolmentResponse> getEligibleEnrolments(ReviewActor actor) {
         ReviewRules.requireLearner(actor, "review courses");
+        List<EnrollmentGateway.LearnerEnrollment> mine = enrollments.findByUser(actor.userId());
         Map<Long, Review> byEnrolment = reviews.findByUserIdAndActiveTrueOrderByCreatedAtDesc(actor.userId()).stream()
                 .collect(Collectors.toMap(Review::getEnrollmentId, Function.identity(), (a, b) -> a));
-        return enrollments.findCompletedByUser(actor.userId()).stream()
+        Map<Long, String> trainers = reviewers.displayNames(
+                mine.stream().map(EnrollmentGateway.LearnerEnrollment::trainerId).distinct().toList());
+        return mine.stream()
                 .map(e -> {
                     Review r = byEnrolment.get(e.enrollmentId());
-                    return new ReviewableEnrolmentResponse(e.enrollmentId(), e.courseId(), e.courseName(), e.completedAt(),
+                    return new EligibleEnrolmentResponse(e.enrollmentId(), e.courseId(), e.courseName(),
+                            trainers.getOrDefault(e.trainerId(), "Trainer"), e.status(), e.completedAt(),
+                            e.isCompleted() && r == null,
                             r == null ? null : r.getId(), r == null ? null : r.getStatus());
                 })
                 .toList();

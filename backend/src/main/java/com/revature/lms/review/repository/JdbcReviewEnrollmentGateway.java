@@ -20,12 +20,14 @@ public class JdbcReviewEnrollmentGateway implements EnrollmentGateway {
             FROM monolith.enrollment WHERE enrollment_id = ?
             """;
 
-    private static final String FIND_COMPLETED_BY_USER = """
-            SELECT e.enrollment_id, e.course_id, c.name AS course_name, e.completed_at
+    private static final String FIND_BY_USER = """
+            SELECT e.enrollment_id, e.course_id, c.name AS course_name, c.trainer_id, UPPER(e.status) AS status,
+                   e.completed_at
             FROM monolith.enrollment e
             JOIN monolith.course c ON c.course_id = e.course_id
-            WHERE e.user_id = ? AND UPPER(e.status) = 'COMPLETED'
-            ORDER BY e.completed_at DESC, e.enrollment_id DESC
+            WHERE e.user_id = ? AND UPPER(COALESCE(e.status, '')) <> 'CANCELLED'
+            ORDER BY CASE WHEN UPPER(e.status) = 'COMPLETED' THEN 0 ELSE 1 END,
+                     e.completed_at DESC NULLS LAST, e.enrollment_id DESC
             """;
 
     private final JdbcTemplate jdbcTemplate;
@@ -47,11 +49,13 @@ public class JdbcReviewEnrollmentGateway implements EnrollmentGateway {
     }
 
     @Override
-    public List<CompletedEnrollment> findCompletedByUser(Long userId) {
-        return jdbcTemplate.query(FIND_COMPLETED_BY_USER, (rs, row) -> new CompletedEnrollment(
+    public List<LearnerEnrollment> findByUser(Long userId) {
+        return jdbcTemplate.query(FIND_BY_USER, (rs, row) -> new LearnerEnrollment(
                 rs.getLong("enrollment_id"),
                 rs.getLong("course_id"),
                 rs.getString("course_name"),
+                rs.getLong("trainer_id"),
+                rs.getString("status"),
                 rs.getObject("completed_at", OffsetDateTime.class)), userId);
     }
 }

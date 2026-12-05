@@ -49,7 +49,7 @@ public class ReviewSecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/courses/*/reviews", "/api/v1/courses/*/rating-summary")
                         .permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/enrolments/*/reviews").hasRole("LEARNER")
-                        .requestMatchers("/api/v1/reviews/me", "/api/v1/reviews/me/**").hasRole("LEARNER")
+                        .requestMatchers("/api/v1/reviews/me", "/api/v1/reviews/me/**", "/api/v1/reviews/eligible").hasRole("LEARNER")
                         .requestMatchers("/api/v1/reviews/moderation", "/api/v1/reviews/moderation/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/api/v1/reviews/*/approve", "/api/v1/reviews/*/reject")
                         .hasRole("ADMIN")

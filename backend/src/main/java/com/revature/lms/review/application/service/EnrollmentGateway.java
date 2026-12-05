@@ -17,8 +17,8 @@ public interface EnrollmentGateway {
 
     Optional<EnrollmentInfo> findById(Long enrollmentId);
 
-    /** A learner's COMPLETED enrolments with the course name, most recently completed first. */
-    List<CompletedEnrollment> findCompletedByUser(Long userId);
+    /** A learner's enrolments except CANCELLED, with course name and trainer: completed first (newest first), then in progress. */
+    List<LearnerEnrollment> findByUser(Long userId);
 
     record EnrollmentInfo(Long enrollmentId, Long userId, Long courseId, String status, OffsetDateTime completedAt) {
         public boolean isCompleted() {
@@ -26,6 +26,10 @@ public interface EnrollmentGateway {
         }
     }
 
-    record CompletedEnrollment(Long enrollmentId, Long courseId, String courseName, OffsetDateTime completedAt) {
+    record LearnerEnrollment(Long enrollmentId, Long courseId, String courseName, Long trainerId, String status,
+                             OffsetDateTime completedAt) {
+        public boolean isCompleted() {
+            return COMPLETED.equalsIgnoreCase(status);
+        }
     }
 }

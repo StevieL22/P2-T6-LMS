@@ -3,7 +3,7 @@ package com.revature.lms.review.presentation;
 import com.revature.lms.identity.security.LmsUserPrincipal;
 import com.revature.lms.review.application.dto.ReviewRequest;
 import com.revature.lms.review.application.dto.ReviewResponse;
-import com.revature.lms.review.application.dto.ReviewableEnrolmentResponse;
+import com.revature.lms.review.application.dto.EligibleEnrolmentResponse;
 import com.revature.lms.review.application.service.ReviewService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -71,12 +71,14 @@ public class ReviewController {
         return reviewService.getMyReviews(ReviewActors.of(principal));
     }
 
-    @GetMapping("/reviews/me/enrolments")
-    @Operation(summary = "My completed enrolments and whether each is reviewed (LEARNER)")
-    @ApiResponse(responseCode = "200", description = "Completed enrolments; reviewId is null when not reviewed yet")
-    public List<ReviewableEnrolmentResponse> myReviewableEnrolments(
+    @GetMapping("/reviews/eligible")
+    @Operation(summary = "Courses I can review (LEARNER): my enrolments with course, trainer and review state, in one call",
+            description = "canReview = COMPLETED and not reviewed yet. ACTIVE enrolments are listed with canReview=false "
+                    + "so the page can explain why. Cancelled enrolments are left out.")
+    @ApiResponse(responseCode = "200", description = "Completed enrolments first, then the ones in progress")
+    public List<EligibleEnrolmentResponse> eligibleEnrolments(
             @Parameter(hidden = true) @AuthenticationPrincipal LmsUserPrincipal principal) {
-        return reviewService.getMyReviewableEnrolments(ReviewActors.of(principal));
+        return reviewService.getEligibleEnrolments(ReviewActors.of(principal));
     }
 
     @PutMapping("/reviews/{reviewId}")
