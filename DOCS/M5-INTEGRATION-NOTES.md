@@ -6,9 +6,9 @@ merge f0e7651) against these remote heads:
 
 | Branch | Head | On develop? |
 |---|---|---|
-| origin/develop | aeafdf2 "Merge branch 'feature-m6' into develop" | - |
+| origin/develop | 2558497 "Merge M1, M2, and M6 backend modules into dev" (was aeafdf2 at the pull) | - |
 | origin/feature-m1 | 29f59a7 | **Yes, merged** |
-| origin/feature-m2 | bcb98ce | No |
+| origin/feature-m2 | bcb98ce | **Yes, merged** (2558497) |
 | origin/feature-m3 | ac048ef | Yes (base of everyone, PR #1) |
 | origin/feature-m4 | 6d7d29d | No |
 | origin/feature-m6 | 9d0caef | **Yes, merged** (aeafdf2) |
@@ -146,14 +146,21 @@ description, status VARCHAR, is_active BOOLEAN, created_at, updated_at
   Frontend pages `/enrolments`, `/enrolments/[enrolmentId]`, `/courses/[courseId]`.
 - M4 design doc error shape = `timestamp, status, code, message, path, fieldErrors, traceId`.
 
-## 4. M2 Course Management (NOT on develop)
-- Entity `course/domain/Course` on `monolith.course` (courseId, trainerId, `name` as courseName,
-  category, status). `CourseStatus { DRAFT, AVAILABLE, ARCHIVED, UNAVAILABLE }`.
-- Routes `api/courses` (**no `/v1`**), `/api/courses/{id}`, `/api/courses/trainer/{trainerId}`.
-- Their branch also has its own `common/exception/GlobalExceptionHandler` and `common/security.java`,
-  deletes V1, `.env.development`, Cypress, Jest config and `src/app` (moves to `frontend/app`).
-  That is M2's merge problem, but if it lands, re-check my routes/tests.
-- My `CourseGateway` (JdbcTemplate: `trainer_id`, `name`, `is_active`) stays until M2 is on develop.
+## 4. M2 Course Management (ON DEVELOP since 2558497 - re-checked 2026-12-04 evening)
+- Entity `course/domain/Course` on `monolith.course`: course_id (IDENTITY), trainer_id, `name`, description,
+  category_id, status. **No `is_active` field.** `CourseStatus { DRAFT, AVAILABLE, ARCHIVED, UNAVAILABLE }`.
+- Routes `api/courses` (no `/v1`), `/api/courses/{id}`, `/api/courses/trainer/{trainerId}`.
+- Impact on M5 (handled, my files only):
+  - My `JdbcReviewCourseGateway` reads `trainer_id`, `name` and `COALESCE(is_active, TRUE)`, so courses M2
+    creates (is_active NULL) count as active. Kept the gateway (no edit of M2 code needed).
+  - In H2 tests Hibernate now creates `monolith.course` from M2's entity (without is_active): my test SQL and
+    `DOCS/m5-demo/h2-bootstrap.sql` add it with `ADD COLUMN IF NOT EXISTS` (patch 15).
+  - Demo/test course status values use M2's enum (`AVAILABLE`), never anything else.
+- Verified: my full working tree merged with origin/develop 2558497 (merge-tree, no conflicts) builds and
+  passes 123 tests (all 104 review tests + LmsApplicationTests + NotificationApiTest).
+- Problems on develop that are **M2's**, not mine (see "Needs Bhavik" in M5-COMMIT-QUEUE.md):
+  root `frontend/app/` makes Next ignore every `frontend/src/app` route; `Course.courseId` is IDENTITY but V1's
+  `course_id` has no identity on PostgreSQL.
 
 ## 5. M6 Notifications (ON DEVELOP since aeafdf2 - use it)
 - `notification/NotificationService` listens with
@@ -191,8 +198,13 @@ Read-only check `git merge-tree --write-tree HEAD origin/develop` on 2026-12-04 
 
 Migrations now on feature-m5: V1, V2 (M1), V5 (me), V6, V6_1 (M6). Mine: V5_1 (Part 2).
 
-## 7. What M5 offers others (filled in during Part 2)
-- Routes for M2/M4 to link: `/reviews/course/[courseId]` (frontend), API
-  `GET /api/v1/courses/{courseId}/reviews`, `GET /api/v1/courses/{courseId}/rating-summary`,
-  `POST /api/v1/enrolments/{enrolmentId}/reviews`.
-- Events for M6: see section 5.
+## 7. What M5 offers others
+- **For M2/M4 (links):** frontend `/reviews/course/{courseId}` (public course reviews page),
+  `/reviews/new?enrolmentId={id}` (opens the form for that enrolment; friendly message if not completed / not
+  yours / already reviewed), `/reviews` (learner home). API: `GET /api/v1/courses/{courseId}/reviews`,
+  `GET /api/v1/courses/{courseId}/rating-summary`, `POST /api/v1/enrolments/{enrolmentId}/reviews`,
+  `GET /api/v1/reviews/eligible` (learner's enrolments with course, trainer and review state).
+- **Stable columns I read (please keep):** `enrollment(enrollment_id, user_id, course_id, status, completed_at)`
+  with status `COMPLETED` / `ACTIVE` / `CANCELLED`; `course(course_id, trainer_id, name, is_active)`.
+- **For M6:** `ReviewSubmittedEvent` and `ReviewModeratedEvent` (published in the review transaction);
+  `ReviewNotificationBridge` already turns moderation into M6 `NotificationEvent(REVIEW_MODERATED)`.

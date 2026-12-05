@@ -32,11 +32,11 @@ JOIN monolith.app_role r ON r.name = CASE
         ELSE 'LEARNER' END
 WHERE u.user_id BETWEEN 9001 AND 9006;
 
--- Courses (M2's table): Tara owns Java + Spring, Omar owns React.
+-- Courses (M2's table; status uses M2's CourseStatus values): Tara owns Java + Spring, Omar owns React.
 INSERT INTO monolith.course (course_id, trainer_id, name, status, is_active) VALUES
-    (9101, 9002, 'Java Fundamentals', 'PUBLISHED', TRUE),
-    (9102, 9002, 'Spring Boot APIs',  'PUBLISHED', TRUE),
-    (9103, 9003, 'React Basics',      'PUBLISHED', TRUE);
+    (9101, 9002, 'Java Fundamentals', 'AVAILABLE', TRUE),
+    (9102, 9002, 'Spring Boot APIs',  'AVAILABLE', TRUE),
+    (9103, 9003, 'React Basics',      'AVAILABLE', TRUE);
 
 -- Enrolments (M4's table). Leo: Java + React COMPLETED (can review), Spring ACTIVE (greyed out / 403).
 INSERT INTO monolith.enrollment (enrollment_id, user_id, course_id, status, enrolled_at, completed_at) VALUES

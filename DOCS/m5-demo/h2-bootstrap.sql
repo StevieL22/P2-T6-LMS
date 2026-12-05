@@ -8,6 +8,9 @@ CREATE TABLE IF NOT EXISTS monolith.course (
     status     VARCHAR(30),
     is_active  BOOLEAN DEFAULT TRUE
 );
+-- M2's Course entity (on develop) lets Hibernate create monolith.course without is_active; V1 on PostgreSQL has it.
+ALTER TABLE monolith.course ADD COLUMN IF NOT EXISTS is_active BOOLEAN DEFAULT TRUE;
+
 CREATE TABLE IF NOT EXISTS monolith.enrollment (
     enrollment_id BIGINT NOT NULL PRIMARY KEY,
     user_id       BIGINT,
