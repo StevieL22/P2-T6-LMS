@@ -55,16 +55,6 @@ The Next.js app is available at `http://localhost:3000`. Its default backend
 origin is `http://localhost:8080`; override it in `frontend/.env.local` with
 `NEXT_PUBLIC_API_URL` if needed.
 
-## Integration notes
-
-- Registration creates a LEARNER account. ADMIN and TRAINER test accounts must
-  already exist with those roles.
-- M3 content uses the M1 JWT session in the normal app. Learner access requires
-  an existing eligible enrollment; this repository does not currently provide
-  an enrollment endpoint. My Learning needs M4’s enrollment-list API.
-- Course management requires a valid category ID. A category-list endpoint and
-  category seed data are not currently provided.
-- [M3 guide](DOCS/M3-guide.md) describes the authenticated trainer and learner workflows.
 
 ## Tests
 
