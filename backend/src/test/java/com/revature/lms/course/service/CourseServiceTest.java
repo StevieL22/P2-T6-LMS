@@ -11,6 +11,7 @@ import com.revature.lms.course.repository.CategoryRepository;
 import com.revature.lms.course.repository.CourseRepository;
 import com.revature.lms.identity.application.service.UserRoleService;
 import com.revature.lms.identity.domain.enums.RoleName;
+import com.revature.lms.identity.exception.ResourceNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -74,10 +75,10 @@ class CourseServiceTest {
                 "Java", "Description", CourseStatus.DRAFT, 99L, 21L);
         when(categoryRepository.findById(99L)).thenReturn(Optional.empty());
 
-        RuntimeException exception = assertThrows(RuntimeException.class,
+        ResourceNotFoundException exception = assertThrows(ResourceNotFoundException.class,
                 () -> courseService.addCourse(request, 21L, false));
 
-        assertEquals("Category not found", exception.getMessage());
+        assertEquals("Category not found: 99", exception.getMessage());
         verify(courseRepository, never()).save(any());
     }
 
@@ -235,10 +236,10 @@ class CourseServiceTest {
         UpdateCourseRequest request = new UpdateCourseRequest();
         when(courseRepository.findById(404L)).thenReturn(Optional.empty());
 
-        RuntimeException exception = assertThrows(RuntimeException.class,
+        ResourceNotFoundException exception = assertThrows(ResourceNotFoundException.class,
                 () -> courseService.updateCourse(404L, request, 21L, false));
 
-        assertEquals("Course Not Found with ID: 404", exception.getMessage());
+        assertEquals("Course not found with ID: 404", exception.getMessage());
     }
 
     @Test
@@ -254,10 +255,10 @@ class CourseServiceTest {
                 21L, "Java 2", 10L)).thenReturn(false);
         when(categoryRepository.findById(99L)).thenReturn(Optional.empty());
 
-        RuntimeException exception = assertThrows(RuntimeException.class,
+        ResourceNotFoundException exception = assertThrows(ResourceNotFoundException.class,
                 () -> courseService.updateCourse(10L, request, 21L, false));
 
-        assertEquals("Category Not Found", exception.getMessage());
+        assertEquals("Category not found: 99", exception.getMessage());
     }
 
     @Test

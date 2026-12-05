@@ -12,6 +12,7 @@ import com.revature.lms.course.dto.UpdateCourseRequest;
 import com.revature.lms.course.service.CourseService;
 import com.revature.lms.identity.domain.enums.RoleName;
 import com.revature.lms.identity.security.LmsUserPrincipal;
+import com.revature.lms.identity.exception.ResourceNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -113,6 +114,21 @@ class CourseControllerTest {
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("You already have a course with this name."));
+    }
+
+    @Test
+    void createCourseReturnsNotFoundForMissingCategory() throws Exception {
+        when(courseService.addCourse(any(CreateCourseRequest.class), eq(21L), eq(false)))
+                .thenThrow(new ResourceNotFoundException("Category not found: 2"));
+        CreateCourseRequest request = new CreateCourseRequest(
+                "Java", "Basics", CourseStatus.DRAFT, 2L, 21L);
+
+        mockMvc.perform(post("/api/courses")
+                        .principal(trainerAuthentication())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Category not found: 2"));
     }
 
     @Test

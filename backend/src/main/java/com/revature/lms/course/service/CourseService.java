@@ -12,6 +12,7 @@ import com.revature.lms.course.repository.CategoryRepository;
 import com.revature.lms.course.repository.CourseRepository;
 import com.revature.lms.identity.application.service.UserRoleService;
 import com.revature.lms.identity.domain.enums.RoleName;
+import com.revature.lms.identity.exception.ResourceNotFoundException;
 
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -47,7 +48,8 @@ public class CourseService {
 
         Category category = categoryRepository.findById(request.getCategory())
                 .orElseThrow(() ->
-                        new RuntimeException("Category not found"));
+                        new ResourceNotFoundException(
+                                "Category not found: " + request.getCategory()));
 
         Course course = new Course();
         String courseName = request.getCourseName().trim();
@@ -131,8 +133,7 @@ public class CourseService {
     public CourseDTO updateCourse(Long id, UpdateCourseRequest request, long actorId, boolean admin) {
         Course course = repository.findById(id)
                 .orElseThrow(() ->
-                        new RuntimeException("Course Not Found with ID: " + id
-                        ));
+                        new ResourceNotFoundException("Course not found with ID: " + id));
         if (!admin && !course.getTrainerId().equals(actorId)) {
             throw new AccessDeniedException("Trainers may only update their own courses.");
         }
@@ -152,7 +153,8 @@ public class CourseService {
 
         Category category = categoryRepository.findById(request.getCategory())
                 .orElseThrow(() ->
-                        new RuntimeException("Category Not Found"));
+                        new ResourceNotFoundException(
+                                "Category not found: " + request.getCategory()));
 
         course.setCategory(category);
         Course updatedCourse = repository.save(course);
