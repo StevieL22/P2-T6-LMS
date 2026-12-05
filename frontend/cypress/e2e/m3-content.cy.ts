@@ -1,9 +1,11 @@
 /// <reference types="cypress" />
 
-describe("M3 content against the demo backend", () => {
+describe("M3 content with integrated JWT authentication", () => {
   it("creates and reorders trainer content, then completes a lesson as the learner", function () {
-    cy.env(["m3CourseId", "m3TrainerPassword", "m3LearnerPassword"], { log: false }).then((env) => {
-      if (!env.m3CourseId || !env.m3TrainerPassword || !env.m3LearnerPassword) {
+    cy.env(["m3CourseId", "m3TrainerEmail", "m3TrainerPassword", "m3LearnerEmail", "m3LearnerPassword"],
+      { log: false }).then((env) => {
+      if (!env.m3CourseId || !env.m3TrainerEmail || !env.m3TrainerPassword
+          || !env.m3LearnerEmail || !env.m3LearnerPassword) {
         this.skip();
         return;
       }
@@ -13,9 +15,9 @@ describe("M3 content against the demo backend", () => {
       const lessonTitle = `${moduleTitle} required lesson`;
       const optionalTitle = `${moduleTitle} optional lesson`;
 
-      cy.visit(`/trainer/courses/${courseId}/content`);
-      cy.get('input[name="secret"]').type(String(env.m3TrainerPassword), { log: false });
-      cy.contains("button", "Open course").click();
+      signIn(String(env.m3TrainerEmail), String(env.m3TrainerPassword), "/trainer");
+      cy.visit("/trainer/courses");
+      cy.get(`a[href="/trainer/courses/${courseId}/content"]`).contains("Manage Content").click();
       cy.contains("button", "Add module").click();
       cy.get('input[name="title"]').type(moduleTitle);
       cy.contains("button", "Save module").click();
@@ -43,9 +45,10 @@ describe("M3 content against the demo backend", () => {
       cy.contains("button", "Save resource").click();
       cy.contains('[role="status"]', "Resource saved.");
 
+      cy.contains("button", "Log out").click();
+      signIn(String(env.m3LearnerEmail), String(env.m3LearnerPassword), "/learner");
+      // Open the existing enrollment's content directly until M4 serves the My Learning list.
       cy.visit(`/learn/courses/${courseId}`);
-      cy.get('input[name="secret"]').type(String(env.m3LearnerPassword), { log: false });
-      cy.contains("button", "Open course").click();
       cy.contains("button", lessonTitle).click();
       cy.contains("a", "Accessibility reference").should("have.attr", "href", "https://www.w3.org/WAI/");
       cy.contains("button", "Start lesson").click();
@@ -55,9 +58,15 @@ describe("M3 content against the demo backend", () => {
       cy.contains("button", lessonTitle).should("contain.text", "Completed");
 
       cy.reload();
-      cy.get('input[name="secret"]').type(String(env.m3LearnerPassword), { log: false });
-      cy.contains("button", "Open course").click();
       cy.contains("button", lessonTitle).should("contain.text", "Completed");
     });
   });
 });
+
+function signIn(email: string, password: string, dashboard: string) {
+  cy.visit("/auth");
+  cy.get("#login-email").type(email, { log: false });
+  cy.get("#login-password").type(password, { log: false });
+  cy.get('form button[type="submit"]').click();
+  cy.location("pathname").should("eq", dashboard);
+}

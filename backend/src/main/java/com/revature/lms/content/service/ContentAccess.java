@@ -12,8 +12,8 @@ public interface ContentAccess {
     Optional<Long> findEligibleEnrollment(long courseId, long learnerId);
 
     /**
-     * M1's converter retains the verified JWT as credentials. A standard resource
-     * server exposes it as the principal instead. Both use the numeric user ID as subject.
+     * Resolves a verified JWT when the authentication exposes one. The integrated
+     * adapter instead reads M1's principal because Spring Security clears credentials.
      */
     default long userId(Authentication authentication) {
         Object principal = authentication.getPrincipal();

@@ -36,13 +36,14 @@ current role. The bearer token is kept in tab-scoped session storage, restored
 and verified through `/api/v1/users/me` after refresh, and removed on logout or
 a `401` response.
 
-The M3 workspaces use the same session and API client in the normal app. The
-`NEXT_PUBLIC_M3_DEMO=true` option enables the isolated development demo's
-separate HTTP Basic credentials; it is not required for normal M1/JWT use.
+The M3 workspaces use the shared M1 session and bearer-authenticated API
+client. Trainers can open their content editor from **My Courses** or
+**Learning content**. The learner **My Learning** list requires the M4
+enrollment API.
 
 ## Local test accounts and pending integrations
 
-No seeded demo credentials are defined in this repository. Use a valid account
+Use a valid account
 already provisioned in the backend, or register an account; registration
 creates a learner. Trainer/admin journeys require backend-provisioned accounts
 with those roles.

@@ -1,6 +1,6 @@
 # M3 Delivery and Verification
 
-M3 is implemented on `feature-m3`. The isolated development demo runs the trainer and learner interfaces against the actual M3 APIs and a PostgreSQL database migrated by Flyway. See the [startup guide and API reference](M3-guide.md) and the [presentation walkthrough](M3-presentation.md).
+This is a historical M3 delivery snapshot from `feature-m3`. See the [M3 guide](M3-guide.md) for current integrated startup and API details.
 
 ## Test results
 
@@ -22,12 +22,8 @@ The backend coverage figures come from the clean Maven run. Frontend M3 coverage
 - `DOCS/M3-guide.md`
 - `DOCS/M3-phase-1.md`
 - `DOCS/M3-presentation.md`
-- `backend/demo/m3-demo.sql`
 - `backend/src/main/java/com/revature/lms/content/controller/ContentController.java`
 - `backend/src/main/java/com/revature/lms/content/controller/ContentErrors.java`
-- `backend/src/main/java/com/revature/lms/content/demo/DemoContentAccess.java`
-- `backend/src/main/java/com/revature/lms/content/demo/DemoContentSecurity.java`
-- `backend/src/main/java/com/revature/lms/content/demo/DemoOpenApi.java`
 - `backend/src/main/java/com/revature/lms/content/domain/ContentTimestamps.java`
 - `backend/src/main/java/com/revature/lms/content/domain/CourseModule.java`
 - `backend/src/main/java/com/revature/lms/content/domain/Lesson.java`
@@ -62,8 +58,6 @@ The backend coverage figures come from the clean Maven run. Frontend M3 coverage
 - `backend/src/test/java/com/revature/lms/content/ContentRepositoryTests.java`
 - `backend/src/test/java/com/revature/lms/content/ContentWorkflowTests.java`
 - `backend/src/test/java/com/revature/lms/content/controller/ContentErrorsTests.java`
-- `backend/src/test/java/com/revature/lms/content/demo/DemoContentAccessTests.java`
-- `backend/src/test/java/com/revature/lms/content/demo/DemoContentSecurityTests.java`
 - `backend/src/test/java/com/revature/lms/content/service/ContentPermissionsTests.java`
 - `frontend/cypress/e2e/m3-content.cy.ts`
 - `frontend/src/app/content/page.tsx`

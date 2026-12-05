@@ -61,11 +61,10 @@ origin is `http://localhost:8080`; override it in `frontend/.env.local` with
   already exist with those roles.
 - M3 content uses the M1 JWT session in the normal app. Learner access requires
   an existing eligible enrollment; this repository does not currently provide
-  an enrollment endpoint.
+  an enrollment endpoint. My Learning needs M4’s enrollment-list API.
 - Course management requires a valid category ID. A category-list endpoint and
   category seed data are not currently provided.
-- `DOCS/M3-guide.md` describes the isolated M3 demo profile and its test
-  fixtures. Do not use its demo credentials outside the dedicated local demo.
+- [M3 guide](DOCS/M3-guide.md) describes the authenticated trainer and learner workflows.
 
 ## Tests
 

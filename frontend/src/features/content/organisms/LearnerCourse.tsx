@@ -4,6 +4,8 @@ import { useState } from "react";
 import { ActionButton } from "../atoms/ActionButton";
 import { errorMessage } from "../contentApi";
 import type { ContentApi } from "../contentApi";
+import { CourseProgressMeter } from "../molecules/CourseProgressMeter";
+import { applySavedLesson } from "../progress";
 import { LessonBody } from "../molecules/LessonBody";
 import type { CourseContent, CourseProgress, ProgressStatus } from "../types";
 
@@ -36,8 +38,13 @@ export function LearnerCourse({ client, content, initialProgress }: {
     setError("");
     setBusy(true);
     try {
-      await client.updateProgress(selected.moduleId, selected.id, state);
-      setProgress(await client.progress());
+      const saved = await client.updateProgress(selected.moduleId, selected.id, state);
+      setProgress((current) => applySavedLesson(current, saved, selected.active && selected.required));
+      try {
+        setProgress(await client.progress());
+      } catch {
+        setError("Lesson progress was saved. Refresh the course to reload the full summary.");
+      }
     } catch (failure) {
       setError(errorMessage(failure));
     } finally {
@@ -48,13 +55,7 @@ export function LearnerCourse({ client, content, initialProgress }: {
   return (
     <section aria-label="Course learning view">
       <div className="ui-card mb-5 px-5 py-4">
-        <p className="mb-2 text-sm font-semibold text-success" role="status">
-          {progress.completedRequiredLessonCount} of {progress.requiredLessonCount} required lessons complete
-          {progress.contentComplete && " · Course content complete"}
-        </p>
-        <progress className="block h-2 w-full accent-emerald-400" aria-label="Required lesson progress"
-          max={Math.max(progress.requiredLessonCount, 1)}
-          value={progress.requiredLessonCount === 0 ? 1 : progress.completedRequiredLessonCount} />
+        <CourseProgressMeter progress={progress} />
       </div>
       {error && <p role="alert" className="mb-3 text-danger">{error}</p>}
       <div className="grid gap-4 md:grid-cols-[minmax(230px,1fr)_minmax(0,2fr)]">

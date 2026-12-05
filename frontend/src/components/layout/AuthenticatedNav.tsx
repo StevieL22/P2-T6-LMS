@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
 import { useAuth } from "@/contexts/AuthContext";
+import { myLearningPath } from "@/features/content/paths";
 import { getDashboardPath } from "@/lib/auth";
 import type { RoleName } from "@/types/auth";
 
@@ -32,7 +33,7 @@ const NAVIGATION: Record<RoleName, NavigationLink[]> = {
     LEARNER: [
         { href: "/learner", label: "Dashboard" },
         { href: "/courses", label: "Courses" },
-        { href: "/content", label: "Learning content" },
+        { href: myLearningPath, label: "My Learning" },
         { href: "/notifications", label: "Notifications" },
         { href: "/profile", label: "Profile" },
     ],

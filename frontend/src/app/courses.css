@@ -134,6 +134,19 @@ h1.fadeIn {
   border-color: var(--focus);
 }
 
+.trainer-courses .course-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.trainer-courses .course-card:hover {
+  transform: none;
+}
+
+.trainer-course-actions {
+  margin-top: auto;
+}
+
 .course-card.selected {
   border: 2px solid var(--primary);
   background: var(--primary-soft);

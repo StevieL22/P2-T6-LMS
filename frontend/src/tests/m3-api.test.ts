@@ -5,13 +5,12 @@ import { contentApi, errorMessage } from "../features/content/contentApi";
 
 afterEach(() => { jest.restoreAllMocks(); });
 
-test("Axios adds the authorization header and keeps edits scoped to one course", async () => {
+test("M3 sends course-scoped requests through the shared authenticated client", async () => {
   jest.spyOn(api, "get").mockResolvedValue({ data: { courseId: 7 } });
   jest.spyOn(api, "put").mockResolvedValue({ data: { status: "COMPLETED" } });
   jest.spyOn(api, "post").mockResolvedValue({});
   jest.spyOn(api, "delete").mockResolvedValue({});
-  const client = contentApi(7, "Bearer example");
-  const config = { headers: { Authorization: "Bearer example" } };
+  const client = contentApi(7);
   const root = "/api/v1/courses/7/content";
   const lesson = `${root}/modules/2/lessons/3`;
   const moduleFields = { title: "Module", position: 1, description: null };
@@ -33,20 +32,20 @@ test("Axios adds the authorization header and keeps edits scoped to one course",
   await client.saveResource(2, 3, resourceFields, 4);
   await expect(client.updateProgress(2, 3, "COMPLETED")).resolves.toEqual({ status: "COMPLETED" });
 
-  expect(api.get).toHaveBeenCalledWith(`${root}/editor`, config);
-  expect(api.get).toHaveBeenCalledWith(root, config);
-  expect(api.get).toHaveBeenCalledWith(`${root}/progress`, config);
-  expect(api.post).toHaveBeenCalledWith(`${root}/modules`, moduleFields, config);
-  expect(api.put).toHaveBeenCalledWith(`${root}/modules/2`, moduleFields, config);
-  expect(api.delete).toHaveBeenCalledWith(`${root}/modules/2`, config);
-  expect(api.put).toHaveBeenCalledWith(`${root}/modules/order`, { orderedIds: [2] }, config);
-  expect(api.post).toHaveBeenCalledWith(`${root}/modules/2/lessons`, lessonFields, config);
-  expect(api.put).toHaveBeenCalledWith(lesson, lessonFields, config);
-  expect(api.delete).toHaveBeenCalledWith(lesson, config);
-  expect(api.put).toHaveBeenCalledWith(`${root}/modules/2/lessons/order`, { orderedIds: [3] }, config);
-  expect(api.post).toHaveBeenCalledWith(`${lesson}/resources`, resourceFields, config);
-  expect(api.put).toHaveBeenCalledWith(`${lesson}/resources/4`, resourceFields, config);
-  expect(api.put).toHaveBeenCalledWith(`${lesson}/progress`, { status: "COMPLETED" }, config);
+  expect(api.get).toHaveBeenCalledWith(`${root}/editor`);
+  expect(api.get).toHaveBeenCalledWith(root);
+  expect(api.get).toHaveBeenCalledWith(`${root}/progress`, undefined);
+  expect(api.post).toHaveBeenCalledWith(`${root}/modules`, moduleFields);
+  expect(api.put).toHaveBeenCalledWith(`${root}/modules/2`, moduleFields);
+  expect(api.delete).toHaveBeenCalledWith(`${root}/modules/2`);
+  expect(api.put).toHaveBeenCalledWith(`${root}/modules/order`, { orderedIds: [2] });
+  expect(api.post).toHaveBeenCalledWith(`${root}/modules/2/lessons`, lessonFields);
+  expect(api.put).toHaveBeenCalledWith(lesson, lessonFields);
+  expect(api.delete).toHaveBeenCalledWith(lesson);
+  expect(api.put).toHaveBeenCalledWith(`${root}/modules/2/lessons/order`, { orderedIds: [3] });
+  expect(api.post).toHaveBeenCalledWith(`${lesson}/resources`, resourceFields);
+  expect(api.put).toHaveBeenCalledWith(`${lesson}/resources/4`, resourceFields);
+  expect(api.put).toHaveBeenCalledWith(`${lesson}/progress`, { status: "COMPLETED" });
 });
 
 test("connection, access and field errors have readable messages", () => {

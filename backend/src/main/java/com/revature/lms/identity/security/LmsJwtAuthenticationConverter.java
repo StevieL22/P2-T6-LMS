@@ -13,12 +13,10 @@ import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.stereotype.Component;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2Error;
-import org.springframework.context.annotation.Profile;
 
 import java.util.List;
 
 @Component
-@Profile("!m3-demo")
 public class LmsJwtAuthenticationConverter implements
         Converter<Jwt, AbstractAuthenticationToken> {
 

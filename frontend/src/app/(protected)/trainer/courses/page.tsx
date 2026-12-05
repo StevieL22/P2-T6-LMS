@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import CourseForm from "@/components/courses/CourseForm";
+import { trainerContentPath } from "@/features/content/paths";
 import { useAuth } from "@/contexts/AuthContext";
 import { getCoursesByTrainer } from "@/services/course-service";
 import type { Course } from "@/types/course";
@@ -100,16 +102,21 @@ export default function TrainerCoursesPage() {
                             <p>{course.description || "No description provided."}</p>
                             <p>Category: {course.categoryName ?? "Uncategorized"}</p>
                             <p>Status: {course.status}</p>
-                            <button
-                                type="button"
-                                className="ui-button"
-                                onClick={() => {
-                                    setShowCreateForm(false);
-                                    setSelectedCourse(course);
-                                }}
-                            >
-                                Edit Course
-                            </button>
+                            <div className="trainer-course-actions flex flex-wrap gap-2">
+                                <button
+                                    type="button"
+                                    className="ui-button"
+                                    onClick={() => {
+                                        setShowCreateForm(false);
+                                        setSelectedCourse(course);
+                                    }}
+                                >
+                                    Edit Course
+                                </button>
+                                <Link className="ui-button ui-button--primary" href={trainerContentPath(course.courseId)}>
+                                    Manage Content
+                                </Link>
+                            </div>
                         </article>
                     ))}
                 </div>

@@ -179,3 +179,22 @@ test("learner resumes another lesson and can retry when starting fails", async (
   expect(client.updateProgress).toHaveBeenCalledWith(1, 5, "IN_PROGRESS");
   expect(screen.getByRole("button", { name: "Start lesson" })).toBeEnabled();
 });
+
+test("workspace shows saved completion while the server summary is still loading, then restores it on reopen", async () => {
+  const saved = { ...initialProgress.lessons[0], status: "COMPLETED" as const };
+  const finalProgress = { ...initialProgress, completedRequiredLessonCount: 1, contentComplete: true, lessons: [saved] };
+  const client = api({
+    updateProgress: jest.fn<ContentApi["updateProgress"]>().mockResolvedValue(saved),
+    progress: jest.fn<ContentApi["progress"]>().mockImplementation(() => new Promise(() => {})),
+  });
+  const { unmount } = render(<LearnerCourse client={client} content={curriculum} initialProgress={initialProgress} />);
+  expect(screen.getByRole("progressbar")).toHaveValue(0);
+  await userEvent.click(screen.getByRole("button", { name: "Mark complete" }));
+  expect(await screen.findByText(/100% complete/)).toBeVisible();
+  expect(screen.getByRole("progressbar")).toHaveValue(100);
+
+  unmount();
+  render(<LearnerCourse client={client} content={curriculum} initialProgress={finalProgress} />);
+  expect(screen.getByRole("progressbar")).toHaveValue(100);
+  expect(screen.getByText("Lesson complete")).toBeVisible();
+});
