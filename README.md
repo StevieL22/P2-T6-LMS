@@ -17,57 +17,58 @@ The application follows a monolithic full-stack architecture with a Spring Boot 
 
 ## Technology Stack
 
-## Bootup
+- Frontend: Next.js App Router, React, TypeScript, CSS modules and Tailwind CSS.
+- Backend: Spring Boot, Java 25, Spring Security/JWT, JPA and Flyway.
+- Database: PostgreSQL.
 
-Run these commands from a Windows terminal.
+## Local development (Windows PowerShell)
 
-### Prerequisites
-
-- Node.js and npm for the frontend
-- Java 25 for the backend
-- PostgreSQL if you want to run the application with PostgreSQL
-
-### Frontend
+Prerequisites: Java 25 or newer, Node.js/npm, and a running PostgreSQL instance.
+Create the `lms` database once, then configure the backend environment. The
+development profile defaults to `jdbc:postgresql://localhost:5432/lms` and the
+`postgres` username; set the password and a local JWT signing secret without
+committing either value:
 
 ```powershell
-cd frontend
+$env:DB_PASSWORD = "your-local-postgres-password"
+$bytes = New-Object byte[] 32
+[Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+$env:JWT_SECRET_BASE64 = [Convert]::ToBase64String($bytes)
+Set-Location backend
+.\mvnw.cmd spring-boot:run
+```
+
+Flyway applies the database migrations at startup. The API is available at
+`http://localhost:8080`; Swagger UI is at
+`http://localhost:8080/swagger-ui/index.html`, and health is at
+`http://localhost:8080/actuator/health`.
+
+In another terminal:
+
+```powershell
+Set-Location frontend
 npm install
 npm run dev
 ```
 
-The Next.js development server is available at `http://localhost:3000`.
+The Next.js app is available at `http://localhost:3000`. Its default backend
+origin is `http://localhost:8080`; override it in `frontend/.env.local` with
+`NEXT_PUBLIC_API_URL` if needed.
 
-### SQL / PostgreSQL
 
-The project includes PostgreSQL support, but database migrations and a datasource configuration must be provided before using PostgreSQL. Create the database once:
-
-```sql
-psql -U postgres
-CREATE DATABASE "lms-db";
-\q
-```
-
-Configure the backend datasource with environment variables before starting it:
+## Tests
 
 ```powershell
-$env:SPRING_DATASOURCE_URL="jdbc:postgresql://localhost:5432/lms-db"
-$env:SPRING_DATASOURCE_USERNAME="postgres"
-$env:SPRING_DATASOURCE_PASSWORD="your_password"
-$env:SPRING_JPA_HIBERNATE_DDL_AUTO="update"
+Set-Location backend
+.\mvnw.cmd clean test
+.\mvnw.cmd verify
+
+Set-Location ..\frontend
+npm run lint
+npx tsc --noEmit
+npm test
+npm run build
 ```
-
-Place Flyway SQL migrations under `backend/src/main/resources/db/migration` before using migration-based schema setup. H2 is also included for local development.
-
-### Backend
-
-Open a separate terminal and run:
-
-```powershell
-cd backend
-.\mvnw.cmd spring-boot:run
-```
-
-The backend starts at `http://localhost:8080`. Swagger UI is available at `http://localhost:8080/swagger-ui/index.html`, and the health check at `http://localhost:8080/actuator/health`.
 
 ## Testing
 

@@ -4,6 +4,8 @@ import { useEffect } from "react";
 import type { ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
+import AuthenticatedNav from "@/components/layout/AuthenticatedNav";
+import { getDashboardPath } from "@/lib/auth";
 import { useAuth } from "@/contexts/AuthContext";
 import type { RoleName } from "@/types/auth";
 
@@ -11,17 +13,11 @@ interface ProtectedLayoutProps {
     children: ReactNode;
 }
 
-const ROLE_DASHBOARDS: Record<RoleName, string> = {
-    ADMIN: "/admin",
-    TRAINER: "/trainer",
-    LEARNER: "/learner",
-};
-
-const REQUIRED_ROLES: Record<string, RoleName> = {
-    "/admin": "ADMIN",
-    "/trainer": "TRAINER",
-    "/learner": "LEARNER",
-};
+const RESTRICTED_ROUTES: Array<{ prefix: string; role: RoleName }> = [
+    { prefix: "/admin", role: "ADMIN" },
+    { prefix: "/trainer", role: "TRAINER" },
+    { prefix: "/learner", role: "LEARNER" },
+];
 
 export default function ProtectedLayout({
     children,
@@ -29,8 +25,12 @@ export default function ProtectedLayout({
     const { user, isAuthenticated, isLoading } = useAuth();
     const router = useRouter();
     const pathname = usePathname();
-
-    const requiredRole = REQUIRED_ROLES[pathname];
+    const restriction = RESTRICTED_ROUTES.find(
+        ({ prefix }) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+    );
+    const unauthorized = Boolean(
+        restriction && user && user.role !== restriction.role,
+    );
 
     useEffect(() => {
         if (isLoading) return;
@@ -40,24 +40,31 @@ export default function ProtectedLayout({
             return;
         }
 
-        if (requiredRole && user.role !== requiredRole) {
-            router.replace(ROLE_DASHBOARDS[user.role]);
+        if (restriction && user.role !== restriction.role) {
+            router.replace(getDashboardPath(user.role));
         }
-    }, [
-        isAuthenticated,
-        isLoading,
-        user,
-        requiredRole,
-        router,
-    ]);
+    }, [isAuthenticated, isLoading, restriction, router, user]);
 
-    if (isLoading || !isAuthenticated || !user) {
-        return null;
+    if (isLoading) {
+        return <main className="route-status" role="status">Restoring your session...</main>;
     }
 
-    if (requiredRole && user.role !== requiredRole) {
-        return null;
+    if (!isAuthenticated || !user) {
+        return <main className="route-status" role="status">Redirecting to sign in...</main>;
     }
 
-    return <>{children}</>;
+    if (unauthorized) {
+        return (
+            <main className="route-status" role="alert">
+                You do not have permission to view this page. Returning to your dashboard...
+            </main>
+        );
+    }
+
+    return (
+        <>
+            <AuthenticatedNav />
+            <div className="app-content">{children}</div>
+        </>
+    );
 }

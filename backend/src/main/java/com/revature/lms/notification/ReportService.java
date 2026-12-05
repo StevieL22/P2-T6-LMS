@@ -39,8 +39,12 @@ public class ReportService {
         return new ReportSummaryResponse(
                 count("SELECT COUNT(*) FROM monolith.\"user\" WHERE is_active = true"),
                 usersByRole(),
-                count("SELECT COUNT(*) FROM monolith.course WHERE is_active = true"),
-                count("SELECT COUNT(*) FROM monolith.course WHERE is_active = true AND status = 'PUBLISHED'"),
+                count("SELECT COUNT(*) FROM monolith.course WHERE COALESCE(is_active, status <> 'ARCHIVED')"),
+                count("""
+                        SELECT COUNT(*) FROM monolith.course
+                        WHERE COALESCE(is_active, status <> 'ARCHIVED')
+                          AND status IN ('AVAILABLE', 'PUBLISHED')
+                        """),
                 totalEnrolments,
                 count("SELECT COUNT(*) FROM monolith.enrollment WHERE status = 'ACTIVE'"),
                 completedEnrolments,

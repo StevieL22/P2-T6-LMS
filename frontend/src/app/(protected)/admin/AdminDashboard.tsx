@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
-import { useRouter } from "next/navigation";
 import {
     getAllUsers,
     updateUserRole,
@@ -11,13 +10,11 @@ import {
 import { getApiErrorMessage } from "@/lib/api-error";
 import type { UserProfile, UserRole } from "@/types/api";
 import styles from "./admin.module.css";
-import Link from "next/link";
 
 export const instant = false;
 
 export default function AdminDashboard() {
-    const { user, logout } = useAuth();
-    const router = useRouter();
+    const { user } = useAuth();
 
     const [users, setUsers] = useState<UserProfile[]>([]);
     const [selectedRoles, setSelectedRoles] = useState<
@@ -45,13 +42,26 @@ export default function AdminDashboard() {
     }, []);
 
     useEffect(() => {
-        void loadUsers();
-    }, [loadUsers]);
+        let active = true;
+        getAllUsers()
+            .then((data) => {
+                if (!active) return;
+                setUsers(data);
+                setSelectedRoles({});
+            })
+            .catch((err: unknown) => {
+                if (active) {
+                    setError(getApiErrorMessage(err, "Unable to load users."));
+                }
+            })
+            .finally(() => {
+                if (active) setLoading(false);
+            });
 
-    function handleLogout() {
-        logout();
-        router.push("/auth");
-    }
+        return () => {
+            active = false;
+        };
+    }, []);
 
     async function handleRoleUpdate(account: UserProfile) {
         const newRole =
@@ -202,18 +212,6 @@ export default function AdminDashboard() {
                     <p>Team 6 Learning Management System</p>
                 </div>
 
-                <Link
-                    href="/profile"
-                    className={styles.logoutButton}
-                >
-                    My Profile
-                </Link>
-                <button
-                    className={styles.logoutButton}
-                    onClick={handleLogout}
-                >
-                    Logout
-                </button>
             </header>
 
             <section className={styles.welcome}>

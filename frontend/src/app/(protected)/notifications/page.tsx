@@ -6,6 +6,7 @@ import NotificationBell from "@/components/notifications/NotificationBell";
 import NotificationList from "@/components/notifications/NotificationList";
 import type { NotificationFilter } from "@/components/notifications/NotificationList";
 import { NotificationsProvider, useNotifications } from "@/contexts/NotificationsContext";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { getNotifications } from "@/services/notification-service";
 import type { Notification, Priority } from "@/types/notification";
 
@@ -47,8 +48,12 @@ function NotificationsView() {
                 setTotalPages(result.totalPages);
                 setError(null);
             })
-            .catch(() => {
-                if (!cancelled) setError("Unable to load notifications. Please try again.");
+            .catch((requestError: unknown) => {
+                if (!cancelled) {
+                    setError(
+                        getApiErrorMessage(requestError, "Unable to load notifications. Please try again."),
+                    );
+                }
             })
             .finally(() => {
                 if (!cancelled) setLoadedKey(requestKey);
@@ -75,11 +80,11 @@ function NotificationsView() {
         );
         try {
             await markAsRead(item);
-        } catch {
+        } catch (requestError) {
             setItems((current) =>
                 current.map((n) => (n.notificationId === notificationId ? { ...n, isRead: false } : n)),
             );
-            setError("Could not mark that notification as read.");
+            setError(getApiErrorMessage(requestError, "Could not mark that notification as read."));
         }
     }
 
@@ -87,8 +92,8 @@ function NotificationsView() {
         try {
             await markAllAsRead();
             setReloadKey((key) => key + 1);
-        } catch {
-            setError("Could not mark all notifications as read.");
+        } catch (requestError) {
+            setError(getApiErrorMessage(requestError, "Could not mark all notifications as read."));
         }
     }
 
@@ -96,8 +101,8 @@ function NotificationsView() {
         <main className="mx-auto max-w-3xl">
             <div className="mb-6 flex items-center justify-between">
                 <div>
-                    <h1 className="text-2xl font-bold text-gray-900">Notifications</h1>
-                    <p className="text-sm text-gray-500">Updates about your enrolments, assessments and courses.</p>
+                    <h1 className="page-title">Notifications</h1>
+                    <p className="text-sm text-muted">Updates about your enrolments, assessments and courses.</p>
                 </div>
                 <NotificationBell />
             </div>

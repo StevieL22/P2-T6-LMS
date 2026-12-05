@@ -1,3 +1,5 @@
+import type { RoleName } from "@/types/auth";
+
 export interface ApiErrorResponse {
     message?: string;
     error?: string;
@@ -5,7 +7,7 @@ export interface ApiErrorResponse {
     errors?: string[] | Record<string, string>;
 }
 
-export type UserRole = "ADMIN" | "TRAINER" | "LEARNER";
+export type UserRole = RoleName;
 
 export interface UserProfile {
     userId: number;

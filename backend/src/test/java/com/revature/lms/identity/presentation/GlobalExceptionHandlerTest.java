@@ -4,6 +4,7 @@ import com.revature.lms.identity.exception.AuthenticationFailedException;
 import com.revature.lms.identity.exception.DuplicateEmailException;
 import com.revature.lms.identity.exception.ResourceNotFoundException;
 import com.revature.lms.identity.exception.RoleAlreadyAssignedException;
+import com.revature.lms.common.exception.CourseExistsException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -199,6 +200,23 @@ class GlobalExceptionHandlerTest {
                 response.getBody().message()
         );
     }
+
+        @Test
+        void shouldReturnConflictForDuplicateCourse() {
+        ResponseEntity<GlobalExceptionHandler.ApiErrorResponse> response =
+                handler.handleCourseExists(
+                        new CourseExistsException(
+                                "You already have a course with this name."
+                        ),
+                        request
+                );
+
+        assertErrorResponse(
+                response,
+                HttpStatus.CONFLICT,
+                "You already have a course with this name."
+        );
+        }
 
     private void assertErrorResponse(
             ResponseEntity<GlobalExceptionHandler.ApiErrorResponse> response,

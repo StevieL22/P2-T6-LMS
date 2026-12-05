@@ -1,11 +1,10 @@
 /// <reference types="cypress" />
 
 describe("LMS Frontend Setup", () => {
-  it("loads the LMS application", () => {
+  it("opens the LMS sign-in screen from the home route", () => {
     cy.visit("/");
 
-    cy.get("h1")
-      .should("be.visible")
-      .and("contain.text", "Team 6 Learning Management System");
+    cy.location("pathname").should("eq", "/auth");
+    cy.contains('[role="tab"]', "Sign in").should("be.visible").and("have.attr", "aria-selected", "true");
   });
 });

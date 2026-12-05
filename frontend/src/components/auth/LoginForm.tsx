@@ -6,37 +6,19 @@ import { useRouter } from "next/navigation";
 
 import { login as loginRequest } from "@/services/auth-service";
 import { getApiErrorMessage } from "@/lib/api-error";
+import { getDashboardPath } from "@/lib/auth";
 import { validateLogin } from "@/lib/auth-validation";
 import { useAuth } from "@/contexts/AuthContext";
-import type { LoginRequest, RoleName } from "@/types/auth";
+import type { LoginRequest } from "@/types/auth";
 
 interface LoginFormProps {
     onRegisterClick: () => void;
 }
 
-const DEMO_PASSWORD = "DemoPassword123!";
-
-const DEMO_ACCOUNTS: Record<RoleName, string> = {
-    ADMIN: "demo.admin@team6lms.local",
-    TRAINER: "demo.trainer@team6lms.local",
-    LEARNER: "demo.learner@team6lms.local",
-};
-
-function getDashboardPath(role: RoleName): string {
-    switch (role) {
-        case "ADMIN":
-            return "/admin";
-        case "TRAINER":
-            return "/trainer";
-        case "LEARNER":
-            return "/learner";
-    }
-}
-
 export default function LoginForm({
     onRegisterClick,
 }: LoginFormProps) {
-    const { login, demoLogin, isLoading } = useAuth();
+    const { login, isLoading } = useAuth();
     const router = useRouter();
 
     const [values, setValues] = useState<LoginRequest>({
@@ -47,16 +29,6 @@ export default function LoginForm({
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [serverError, setServerError] = useState("");
     const [isSubmitting, setIsSubmitting] = useState(false);
-
-    function selectDemoAccount(role: RoleName) {
-        setValues({
-            email: DEMO_ACCOUNTS[role],
-            password: DEMO_PASSWORD,
-        });
-
-        setErrors({});
-        setServerError("");
-    }
 
     async function handleSubmit(event: SyntheticEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -70,21 +42,6 @@ export default function LoginForm({
         setIsSubmitting(true);
 
         try {
-            const demoRole = (
-                Object.keys(DEMO_ACCOUNTS) as RoleName[]
-            ).find(
-                (role) =>
-                    values.email.trim().toLowerCase() ===
-                        DEMO_ACCOUNTS[role] &&
-                    values.password === DEMO_PASSWORD,
-            );
-
-            if (demoRole) {
-                demoLogin(demoRole);
-                router.push(getDashboardPath(demoRole));
-                return;
-            }
-
             const response = await loginRequest(values);
             await login(response);
             router.push(getDashboardPath(response.role));
@@ -145,42 +102,6 @@ export default function LoginForm({
             <button type="submit" disabled={isSubmitting || isLoading}>
                 {isSubmitting || isLoading ? "Signing in..." : "Sign in"}
             </button>
-
-            <div className="demo-access">
-                <div className="demo-heading">
-                    <h3>Demo access</h3>
-                    <p>Select a role to autofill the login fields.</p>
-                </div>
-
-                <div className="demo-buttons">
-                    <button
-                        type="button"
-                        className="demo-button demo-admin"
-                        disabled={isSubmitting || isLoading}
-                        onClick={() => selectDemoAccount("ADMIN")}
-                    >
-                        Demo Admin
-                    </button>
-
-                    <button
-                        type="button"
-                        className="demo-button demo-trainer"
-                        disabled={isSubmitting || isLoading}
-                        onClick={() => selectDemoAccount("TRAINER")}
-                    >
-                        Demo Trainer
-                    </button>
-
-                    <button
-                        type="button"
-                        className="demo-button demo-learner"
-                        disabled={isSubmitting || isLoading}
-                        onClick={() => selectDemoAccount("LEARNER")}
-                    >
-                        Demo Learner
-                    </button>
-                </div>
-            </div>
 
             <p className="auth-switch">
                 Don&apos;t have an account?{" "}

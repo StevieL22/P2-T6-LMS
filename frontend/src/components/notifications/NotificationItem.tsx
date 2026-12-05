@@ -12,9 +12,9 @@ const TYPE_LABELS: Record<NotificationType, string> = {
 
 // Badge text and colours per priority
 const PRIORITY_STYLES: Record<Priority, { label: string; className: string }> = {
-    HIGH: { label: "! High", className: "bg-red-100 text-red-700" },
-    MEDIUM: { label: "Medium", className: "bg-amber-100 text-amber-800" },
-    LOW: { label: "Low", className: "bg-gray-100 text-gray-600" },
+    HIGH: { label: "! High", className: "bg-danger-soft text-danger" },
+    MEDIUM: { label: "Medium", className: "bg-warning-soft text-warning" },
+    LOW: { label: "Low", className: "bg-surface-subtle text-muted" },
 };
 
 /** Turns date into "just now" etc */
@@ -40,14 +40,14 @@ export default function NotificationItem({ notification, onSelect }: Notificatio
             <button
                 type="button"
                 onClick={() => onSelect(notification.notificationId)}
-                className={`flex w-full gap-3 px-4 py-3 text-left hover:bg-gray-50 ${unread ? "bg-blue-50" : "bg-white"}`}
+                className={`flex w-full gap-3 px-4 py-3 text-left hover:bg-surface-subtle ${unread ? "bg-primary-soft" : "bg-surface"}`}
             >
                 <span
                     aria-hidden="true"
-                    className={`mt-2 h-2 w-2 shrink-0 rounded-full ${unread ? "bg-blue-600" : "bg-transparent"}`}
+                    className={`mt-2 h-2 w-2 shrink-0 rounded-full ${unread ? "bg-primary" : "bg-transparent"}`}
                 />
                 <span className="min-w-0 flex-1">
-                    <span className="flex items-center justify-between gap-2 text-xs text-gray-500">
+                    <span className="flex items-center justify-between gap-2 text-xs text-muted">
                         <span className="flex items-center gap-2">
                             {TYPE_LABELS[notification.notificationType]}
                             <span className={`rounded px-1.5 py-0.5 font-semibold ${priority.className}`}>
@@ -57,11 +57,11 @@ export default function NotificationItem({ notification, onSelect }: Notificatio
                         </span>
                         <time dateTime={notification.createdAt}>{timeAgo(notification.createdAt)}</time>
                     </span>
-                    <span className={`block text-sm ${unread ? "font-semibold text-gray-900" : "text-gray-700"}`}>
+                    <span className={`block text-sm ${unread ? "font-semibold text-text" : "text-text-secondary"}`}>
                         {notification.title}
                         {unread && <span className="sr-only"> (unread)</span>}
                     </span>
-                    <span className="block text-sm text-gray-600">{notification.message}</span>
+                    <span className="block text-sm text-muted">{notification.message}</span>
                 </span>
             </button>
         </li>

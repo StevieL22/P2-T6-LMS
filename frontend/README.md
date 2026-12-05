@@ -1,20 +1,56 @@
-This is a [Next.js](https://nextjs.org) project.
+# Team 6 LMS frontend
 
-## Getting Started
-
-Run the development server from the `frontend` directory:
+The frontend uses the Next.js App Router in `src/app`. Run commands from this
+directory:
 
 ```bash
-npm install
 npm run dev
+npm run build
+npx tsc --noEmit
+npm run lint
+npm test
 ```
 
-Open [http://localhost:3000](http://localhost:3000) to view the application. Edit `app/page.tsx` to change the home page.
+Set `NEXT_PUBLIC_API_URL` to the backend origin in `.env.local`; the default is
+`http://localhost:8080`. `NEXT_PUBLIC_USE_MOCKS` defaults to `false`. The M6
+notification and reporting test fixtures are only used when mock mode is
+explicitly enabled; authentication and courses always use the backend.
 
-## Testing
+## Routes and roles
 
-Run unit tests with `npm test` and coverage with `npm run test:coverage`. Cypress end-to-end tests can be run with `npx cypress run` after starting the development server.
+- `/auth` — login and registration. Public registration is assigned the
+  `LEARNER` role by the backend.
+- `/admin` and `/admin/reports` — administrator dashboard and M6 reports.
+- `/trainer` and `/trainer/courses` — trainer dashboard and M2 course
+  management.
+- `/learner` — learner dashboard.
+- `/courses` — course browsing for authenticated users.
+- `/content` — role-aware entry to the M3 workspaces.
+- `/trainer/courses/{courseId}/content` — trainer/admin M3 curriculum editor.
+- `/learn/courses/{courseId}` — learner M3 content and progress; requires an
+  eligible backend enrollment.
+- `/notifications` and `/profile` — authenticated account functionality.
 
-## Learn More
+The shared authenticated navigation only displays links applicable to the
+current role. The bearer token is kept in tab-scoped session storage, restored
+and verified through `/api/v1/users/me` after refresh, and removed on logout or
+a `401` response.
 
-See the [Next.js Documentation](https://nextjs.org/docs) for details about the framework.
+The M3 workspaces use the shared M1 session and bearer-authenticated API
+client. Trainers can open their content editor from **My Courses** or
+**Learning content**. The learner **My Learning** list requires the M4
+enrollment API.
+
+## Local test accounts and pending integrations
+
+Use a valid account
+already provisioned in the backend, or register an account; registration
+creates a learner. Trainer/admin journeys require backend-provisioned accounts
+with those roles.
+
+The backend currently exposes course list/create/update endpoints but no course
+enrollment endpoint or category-list endpoint. The course browser therefore
+allows selection but does not submit enrollment, and the trainer form accepts
+a category ID directly. Learners can open M3 content only when an eligible
+enrollment already exists; the frontend does not simulate enrollment or
+category lookup.

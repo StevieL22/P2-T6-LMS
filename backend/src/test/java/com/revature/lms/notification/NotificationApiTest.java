@@ -11,6 +11,8 @@ import com.revature.lms.notification.NotificationDtos.PageResponse;
 import com.revature.lms.notification.NotificationDtos.ReportSummaryResponse;
 import com.revature.lms.notification.NotificationDtos.UnreadCountResponse;
 import com.revature.lms.notification.NotificationDtos.UsersByRole;
+import com.revature.lms.identity.repository.UserRepository;
+import com.revature.lms.identity.application.service.UserRoleService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -59,6 +61,10 @@ class NotificationApiTest {
     private NotificationService notificationService;
     @MockitoBean
     private ReportService reportService;
+    @MockitoBean
+    private UserRepository userRepository;
+    @MockitoBean
+    private UserRoleService userRoleService;
 
     private static RequestPostProcessor signedIn(Long userId, String role) {
         return authentication(new UsernamePasswordAuthenticationToken(

@@ -30,18 +30,4 @@ public class DataSourceConfig {
                 .build();
     }
 
-    // MySQL connection properties
-    @Bean
-    @ConfigurationProperties("app.datasource.mysql")
-    public DataSourceProperties mysqlProperties() {
-        return new DataSourceProperties();
-    }
-
-    // Secondary MySQL datasource
-    @Bean
-    public DataSource mysqlDataSource() {
-        return mysqlProperties()
-                .initializeDataSourceBuilder()
-                .build();
-    }
 }

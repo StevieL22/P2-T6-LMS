@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./courses.css";
 import { AuthProvider } from "@/contexts/AuthContext";
 import type React from "react";
 
