@@ -1,215 +1,252 @@
 package com.revature.lms.review.application.service;
 
-import com.revature.lms.review.application.dto.CreateReviewRequest;
-import com.revature.lms.review.application.dto.ModerateReviewRequest;
+import com.revature.lms.review.application.dto.PageResponse;
+import com.revature.lms.review.application.dto.PublicReviewResponse;
 import com.revature.lms.review.application.dto.RatingSummaryResponse;
 import com.revature.lms.review.application.dto.ReviewResponse;
-import com.revature.lms.review.application.dto.UpdateReviewRequest;
-import com.revature.lms.review.application.service.EnrollmentGateway.EnrollmentInfo;
+import com.revature.lms.review.application.dto.ReviewableEnrolmentResponse;
+import com.revature.lms.review.application.service.EnrollmentGateway.CompletedEnrollment;
 import com.revature.lms.review.domain.entity.Review;
 import com.revature.lms.review.domain.enums.ReviewStatus;
+import com.revature.lms.review.event.ReviewSubmittedEvent;
+import com.revature.lms.review.exception.CourseNotFoundException;
 import com.revature.lms.review.exception.DuplicateReviewException;
 import com.revature.lms.review.exception.EnrollmentNotFoundException;
-import com.revature.lms.review.exception.InvalidModerationException;
 import com.revature.lms.review.exception.InvalidRatingException;
+import com.revature.lms.review.exception.InvalidReviewRequestException;
+import com.revature.lms.review.exception.ReviewAccessDeniedException;
+import com.revature.lms.review.exception.ReviewException;
 import com.revature.lms.review.exception.ReviewNotEligibleException;
 import com.revature.lms.review.exception.ReviewNotFoundException;
 import com.revature.lms.review.repository.ReviewRepository;
-import com.revature.lms.review.repository.ReviewRepository.RatingSummaryView;
+import com.revature.lms.review.repository.ReviewRepository.RatingCount;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.domain.Page;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
 
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
+import static com.revature.lms.review.ReviewFixtures.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class ReviewServiceTest {
 
-    private static final Long LEARNER_ID = 7L;
-    private static final Long OTHER_USER_ID = 99L;
-    private static final Long ADMIN_ID = 1L;
-    private static final Long ENROLLMENT_ID = 100L;
-    private static final Long COURSE_ID = 20L;
-    private static final Long REVIEW_ID = 500L;
-
     @Mock
-    private ReviewRepository reviewRepository;
-
+    private ReviewRepository reviews;
     @Mock
-    private EnrollmentGateway enrollmentGateway;
+    private EnrollmentGateway enrollments;
+    @Mock
+    private CourseGateway courses;
+    @Mock
+    private ReviewerDirectory reviewers;
+    @Mock
+    private ApplicationEventPublisher events;
 
-    @InjectMocks
-    private ReviewService reviewService;
+    private ReviewService service;
 
-    private static EnrollmentInfo completedEnrollment() {
-        return new EnrollmentInfo(ENROLLMENT_ID, LEARNER_ID, COURSE_ID, "COMPLETED", OffsetDateTime.now().minusDays(1));
+    @BeforeEach
+    void setUp() {
+        service = new ReviewService(reviews, enrollments, courses, reviewers, events, CLOCK);
+        lenient().when(courses.findNames(anyCollection())).thenReturn(Map.of(COURSE_ID, "Java Fundamentals"));
+        lenient().when(reviewers.displayNames(anyCollection())).thenReturn(Map.of(LEARNER_ID, "Leo L."));
+        lenient().when(reviews.saveAndFlush(any(Review.class))).thenAnswer(inv -> {
+            Review r = inv.getArgument(0);
+            if (r.getId() == null) {
+                r.setId(REVIEW_ID);
+            }
+            return r;
+        });
     }
 
-    private static EnrollmentInfo unfinishedEnrollment() {
-        return new EnrollmentInfo(ENROLLMENT_ID, LEARNER_ID, COURSE_ID, "ACTIVE", null);
-    }
-
-    private static Review existingReview(ReviewStatus status) {
-        return Review.builder()
-                .id(REVIEW_ID)
-                .enrollmentId(ENROLLMENT_ID)
-                .rating(4L)
-                .comment("Good course")
-                .status(status)
-                .active(true)
-                .build();
+    private static void assertCode(Throwable thrown, HttpStatus status, String code) {
+        ReviewException ex = (ReviewException) thrown;
+        assertThat(ex.getStatus()).isEqualTo(status);
+        assertThat(ex.getCode()).isEqualTo(code);
     }
 
     @Nested
     class CreateReview {
 
         @Test
-        void completedEnrollmentOwnerCanReviewAndReviewStartsPending() {
-            when(enrollmentGateway.findById(ENROLLMENT_ID)).thenReturn(Optional.of(completedEnrollment()));
-            when(reviewRepository.existsByEnrollmentId(ENROLLMENT_ID)).thenReturn(false);
-            when(reviewRepository.save(any(Review.class))).thenAnswer(inv -> {
-                Review saved = inv.getArgument(0);
-                saved.setId(REVIEW_ID);
-                return saved;
-            });
+        void completedLearnerCreatesAPendingReviewCopiedFromTheEnrolment() {
+            when(enrollments.findById(ENROLLMENT_ID)).thenReturn(Optional.of(completedEnrollment()));
+            when(reviews.findByEnrollmentId(ENROLLMENT_ID)).thenReturn(Optional.empty());
 
-            ReviewResponse response = reviewService.createReview(LEARNER_ID,
-                    new CreateReviewRequest(ENROLLMENT_ID, 5, "  Great content  "));
+            ReviewResponse response = service.createReview(LEARNER, ENROLLMENT_ID, request(5, "  Clear explanations and great labs.  "));
+
+            ArgumentCaptor<Review> saved = ArgumentCaptor.forClass(Review.class);
+            verify(reviews).saveAndFlush(saved.capture());
+            Review review = saved.getValue();
+            assertThat(review.getEnrollmentId()).isEqualTo(ENROLLMENT_ID);
+            assertThat(review.getCourseId()).isEqualTo(COURSE_ID);
+            assertThat(review.getUserId()).isEqualTo(LEARNER_ID);
+            assertThat(review.getRating()).isEqualTo(5L);
+            assertThat(review.getComment()).isEqualTo("Clear explanations and great labs.");
+            assertThat(review.getStatus()).isEqualTo(ReviewStatus.PENDING);
+            assertThat(review.isActive()).isTrue();
 
             assertThat(response.reviewId()).isEqualTo(REVIEW_ID);
-            assertThat(response.rating()).isEqualTo(5);
-            assertThat(response.comment()).isEqualTo("Great content");
+            assertThat(response.enrolmentId()).isEqualTo(ENROLLMENT_ID);
+            assertThat(response.courseName()).isEqualTo("Java Fundamentals");
+            assertThat(response.reviewerName()).isEqualTo("Leo L.");
             assertThat(response.status()).isEqualTo(ReviewStatus.PENDING);
         }
 
         @Test
-        void blankCommentIsStoredAsNull() {
-            when(enrollmentGateway.findById(ENROLLMENT_ID)).thenReturn(Optional.of(completedEnrollment()));
-            when(reviewRepository.existsByEnrollmentId(ENROLLMENT_ID)).thenReturn(false);
-            when(reviewRepository.save(any(Review.class))).thenAnswer(inv -> inv.getArgument(0));
+        void publishesReviewSubmittedEvent() {
+            when(enrollments.findById(ENROLLMENT_ID)).thenReturn(Optional.of(completedEnrollment()));
+            when(reviews.findByEnrollmentId(ENROLLMENT_ID)).thenReturn(Optional.empty());
 
-            ReviewResponse response = reviewService.createReview(LEARNER_ID,
-                    new CreateReviewRequest(ENROLLMENT_ID, 3, "   "));
+            service.createReview(LEARNER, ENROLLMENT_ID, goodRequest());
 
-            assertThat(response.comment()).isNull();
+            ArgumentCaptor<ReviewSubmittedEvent> event = ArgumentCaptor.forClass(ReviewSubmittedEvent.class);
+            verify(events).publishEvent(event.capture());
+            assertThat(event.getValue()).isEqualTo(new ReviewSubmittedEvent(
+                    REVIEW_ID, ENROLLMENT_ID, COURSE_ID, LEARNER_ID, 5, false, NOW));
         }
 
         @Test
-        void missingEnrollmentIsNotFound() {
-            when(enrollmentGateway.findById(ENROLLMENT_ID)).thenReturn(Optional.empty());
+        void onlyLearnersCanWriteReviews() {
+            Throwable thrown = org.assertj.core.api.Assertions.catchThrowable(
+                    () -> service.createReview(TRAINER, ENROLLMENT_ID, goodRequest()));
 
-            assertThatThrownBy(() -> reviewService.createReview(LEARNER_ID,
-                    new CreateReviewRequest(ENROLLMENT_ID, 5, null)))
-                    .isInstanceOf(EnrollmentNotFoundException.class);
-            verify(reviewRepository, never()).save(any());
+            assertThat(thrown).isInstanceOf(ReviewAccessDeniedException.class);
+            assertCode(thrown, HttpStatus.FORBIDDEN, "ROLE_NOT_ALLOWED");
+            verifyNoInteractions(enrollments, reviews);
         }
 
         @Test
-        void someoneElsesEnrollmentIsForbidden() {
-            when(enrollmentGateway.findById(ENROLLMENT_ID)).thenReturn(Optional.of(completedEnrollment()));
+        void missingEnrolmentIs404() {
+            when(enrollments.findById(ENROLLMENT_ID)).thenReturn(Optional.empty());
 
-            assertThatThrownBy(() -> reviewService.createReview(OTHER_USER_ID,
-                    new CreateReviewRequest(ENROLLMENT_ID, 5, null)))
-                    .isInstanceOf(ReviewNotEligibleException.class);
-            verify(reviewRepository, never()).save(any());
+            Throwable thrown = org.assertj.core.api.Assertions.catchThrowable(
+                    () -> service.createReview(LEARNER, ENROLLMENT_ID, goodRequest()));
+
+            assertThat(thrown).isInstanceOf(EnrollmentNotFoundException.class);
+            assertCode(thrown, HttpStatus.NOT_FOUND, "ENROLMENT_NOT_FOUND");
         }
 
         @Test
-        void unfinishedCourseIsForbidden() {
-            when(enrollmentGateway.findById(ENROLLMENT_ID)).thenReturn(Optional.of(unfinishedEnrollment()));
+        void someoneElsesEnrolmentIs403() {
+            when(enrollments.findById(ENROLLMENT_ID)).thenReturn(Optional.of(completedEnrollment()));
 
-            assertThatThrownBy(() -> reviewService.createReview(LEARNER_ID,
-                    new CreateReviewRequest(ENROLLMENT_ID, 5, null)))
-                    .isInstanceOf(ReviewNotEligibleException.class)
-                    .hasMessageContaining("completing");
-            verify(reviewRepository, never()).save(any());
+            Throwable thrown = org.assertj.core.api.Assertions.catchThrowable(
+                    () -> service.createReview(OTHER_LEARNER, ENROLLMENT_ID, goodRequest()));
+
+            assertThat(thrown).isInstanceOf(ReviewNotEligibleException.class);
+            assertCode(thrown, HttpStatus.FORBIDDEN, "NOT_ENROLMENT_OWNER");
+            verify(reviews, never()).saveAndFlush(any());
         }
 
         @Test
-        void secondReviewForSameEnrollmentIsConflict() {
-            when(enrollmentGateway.findById(ENROLLMENT_ID)).thenReturn(Optional.of(completedEnrollment()));
-            when(reviewRepository.existsByEnrollmentId(ENROLLMENT_ID)).thenReturn(true);
+        void unfinishedCourseIs403() {
+            when(enrollments.findById(ENROLLMENT_ID)).thenReturn(Optional.of(activeEnrollment()));
 
-            assertThatThrownBy(() -> reviewService.createReview(LEARNER_ID,
-                    new CreateReviewRequest(ENROLLMENT_ID, 5, null)))
+            Throwable thrown = org.assertj.core.api.Assertions.catchThrowable(
+                    () -> service.createReview(LEARNER, ENROLLMENT_ID, goodRequest()));
+
+            assertThat(thrown).isInstanceOf(ReviewNotEligibleException.class);
+            assertCode(thrown, HttpStatus.FORBIDDEN, "ENROLMENT_NOT_COMPLETED");
+        }
+
+        @Test
+        void secondReviewForTheSameEnrolmentIs409() {
+            when(enrollments.findById(ENROLLMENT_ID)).thenReturn(Optional.of(completedEnrollment()));
+            when(reviews.findByEnrollmentId(ENROLLMENT_ID)).thenReturn(Optional.of(review(ReviewStatus.PENDING)));
+
+            Throwable thrown = org.assertj.core.api.Assertions.catchThrowable(
+                    () -> service.createReview(LEARNER, ENROLLMENT_ID, goodRequest()));
+
+            assertThat(thrown).isInstanceOf(DuplicateReviewException.class);
+            assertCode(thrown, HttpStatus.CONFLICT, "DUPLICATE_REVIEW");
+            verify(reviews, never()).saveAndFlush(any());
+        }
+
+        @Test
+        void raceOnTheUniqueConstraintIsAlso409() {
+            when(enrollments.findById(ENROLLMENT_ID)).thenReturn(Optional.of(completedEnrollment()));
+            when(reviews.findByEnrollmentId(ENROLLMENT_ID)).thenReturn(Optional.empty());
+            when(reviews.saveAndFlush(any(Review.class))).thenThrow(new DataIntegrityViolationException("uq_enrollment_id"));
+
+            assertThatThrownBy(() -> service.createReview(LEARNER, ENROLLMENT_ID, goodRequest()))
                     .isInstanceOf(DuplicateReviewException.class);
-            verify(reviewRepository, never()).save(any());
         }
 
         @Test
-        void ratingOutsideOneToFiveIsRejected() {
-            when(enrollmentGateway.findById(ENROLLMENT_ID)).thenReturn(Optional.of(completedEnrollment()));
-            when(reviewRepository.existsByEnrollmentId(ENROLLMENT_ID)).thenReturn(false);
+        void aDeletedReviewIsReusedSoTheLearnerCanReviewAgain() {
+            Review deleted = review(ReviewStatus.REJECTED);
+            deleted.setActive(false);
+            deleted.setRejectionReason("Off topic");
+            deleted.setModeratedBy(ADMIN_ID);
+            deleted.setModeratedAt(OffsetDateTime.parse("2026-11-22T09:00:00Z"));
+            when(enrollments.findById(ENROLLMENT_ID)).thenReturn(Optional.of(completedEnrollment()));
+            when(reviews.findByEnrollmentId(ENROLLMENT_ID)).thenReturn(Optional.of(deleted));
 
-            assertThatThrownBy(() -> reviewService.createReview(LEARNER_ID,
-                    new CreateReviewRequest(ENROLLMENT_ID, 6, null)))
+            ReviewResponse response = service.createReview(LEARNER, ENROLLMENT_ID, request(2, "Second try at this review."));
+
+            assertThat(response.reviewId()).isEqualTo(REVIEW_ID);
+            assertThat(deleted.isActive()).isTrue();
+            assertThat(deleted.getStatus()).isEqualTo(ReviewStatus.PENDING);
+            assertThat(deleted.getRating()).isEqualTo(2L);
+            assertThat(deleted.getComment()).isEqualTo("Second try at this review.");
+            assertThat(deleted.getRejectionReason()).isNull();
+            assertThat(deleted.getModeratedBy()).isNull();
+            assertThat(deleted.getModeratedAt()).isNull();
+        }
+
+        @Test
+        void ratingOutsideOneToFiveIs400EvenWithoutTheController() {
+            when(enrollments.findById(ENROLLMENT_ID)).thenReturn(Optional.of(completedEnrollment()));
+
+            Throwable thrown = org.assertj.core.api.Assertions.catchThrowable(
+                    () -> service.createReview(LEARNER, ENROLLMENT_ID, request(6, "Clear explanations and great labs.")));
+
+            assertThat(thrown).isInstanceOf(InvalidRatingException.class);
+            assertCode(thrown, HttpStatus.BAD_REQUEST, "INVALID_RATING");
+            assertThatThrownBy(() -> service.createReview(LEARNER, ENROLLMENT_ID, new com.revature.lms.review.application.dto.ReviewRequest(null, "Clear explanations and great labs.")))
                     .isInstanceOf(InvalidRatingException.class);
-            assertThatThrownBy(() -> reviewService.createReview(LEARNER_ID,
-                    new CreateReviewRequest(ENROLLMENT_ID, 0, null)))
-                    .isInstanceOf(InvalidRatingException.class);
-            assertThatThrownBy(() -> reviewService.createReview(LEARNER_ID,
-                    new CreateReviewRequest(ENROLLMENT_ID, null, null)))
-                    .isInstanceOf(InvalidRatingException.class);
-        }
-    }
-
-    @Nested
-    class ReadReviews {
-
-        @Test
-        void getReviewReturnsActiveReview() {
-            when(reviewRepository.findByIdAndActiveTrue(REVIEW_ID))
-                    .thenReturn(Optional.of(existingReview(ReviewStatus.APPROVED)));
-
-            assertThat(reviewService.getReview(REVIEW_ID).reviewId()).isEqualTo(REVIEW_ID);
         }
 
         @Test
-        void getReviewThatIsMissingOrDeletedIsNotFound() {
-            when(reviewRepository.findByIdAndActiveTrue(REVIEW_ID)).thenReturn(Optional.empty());
+        void commentMustBeTenToOneThousandCharactersAfterTrimming() {
+            when(enrollments.findById(ENROLLMENT_ID)).thenReturn(Optional.of(completedEnrollment()));
 
-            assertThatThrownBy(() -> reviewService.getReview(REVIEW_ID))
-                    .isInstanceOf(ReviewNotFoundException.class);
-        }
+            Throwable tooShort = org.assertj.core.api.Assertions.catchThrowable(
+                    () -> service.createReview(LEARNER, ENROLLMENT_ID, request(4, "   short   ")));
+            Throwable tooLong = org.assertj.core.api.Assertions.catchThrowable(
+                    () -> service.createReview(LEARNER, ENROLLMENT_ID, request(4, "x".repeat(1001))));
+            Throwable missing = org.assertj.core.api.Assertions.catchThrowable(
+                    () -> service.createReview(LEARNER, ENROLLMENT_ID, request(4, null)));
 
-        @Test
-        void courseReviewsComeFromApprovedQuery() {
-            Pageable pageable = PageRequest.of(0, 10);
-            Page<Review> page = new PageImpl<>(List.of(existingReview(ReviewStatus.APPROVED)), pageable, 1);
-            when(reviewRepository.findApprovedByCourseId(COURSE_ID, pageable)).thenReturn(page);
-
-            Page<ReviewResponse> result = reviewService.getApprovedReviewsForCourse(COURSE_ID, pageable);
-
-            assertThat(result.getTotalElements()).isEqualTo(1);
-            assertThat(result.getContent().get(0).status()).isEqualTo(ReviewStatus.APPROVED);
-        }
-
-        @Test
-        void pendingQueueComesFromPendingQuery() {
-            Pageable pageable = PageRequest.of(0, 10);
-            Page<Review> page = new PageImpl<>(List.of(existingReview(ReviewStatus.PENDING)), pageable, 1);
-            when(reviewRepository.findPendingForModeration(pageable)).thenReturn(page);
-
-            assertThat(reviewService.getPendingReviews(pageable).getContent())
-                    .extracting(ReviewResponse::status)
-                    .containsExactly(ReviewStatus.PENDING);
+            assertThat(tooShort).isInstanceOf(InvalidReviewRequestException.class);
+            assertCode(tooShort, HttpStatus.BAD_REQUEST, "INVALID_COMMENT");
+            assertThat(tooLong).isInstanceOf(InvalidReviewRequestException.class);
+            assertThat(missing).isInstanceOf(InvalidReviewRequestException.class);
         }
     }
 
@@ -217,98 +254,62 @@ class ReviewServiceTest {
     class UpdateReview {
 
         @Test
-        void ownerCanEditAndReviewGoesBackToPending() {
-            Review review = existingReview(ReviewStatus.APPROVED);
-            review.setModeratedBy(ADMIN_ID);
-            review.setModeratedAt(OffsetDateTime.now());
-            when(reviewRepository.findByIdAndActiveTrue(REVIEW_ID)).thenReturn(Optional.of(review));
-            when(enrollmentGateway.findById(ENROLLMENT_ID)).thenReturn(Optional.of(completedEnrollment()));
-            when(reviewRepository.save(review)).thenReturn(review);
+        void ownerEditGoesBackToPendingAndClearsTheModeration() {
+            Review approved = review(ReviewStatus.APPROVED);
+            approved.setModeratedBy(ADMIN_ID);
+            approved.setModeratedAt(OffsetDateTime.parse("2026-11-22T09:00:00Z"));
+            when(reviews.findByIdAndActiveTrue(REVIEW_ID)).thenReturn(Optional.of(approved));
 
-            ReviewResponse response = reviewService.updateReview(LEARNER_ID, REVIEW_ID,
-                    new UpdateReviewRequest(2, "Changed my mind"));
+            ReviewResponse response = service.updateReview(LEARNER, REVIEW_ID, request(3, "Updated: good but too fast."));
 
-            assertThat(response.rating()).isEqualTo(2);
-            assertThat(response.comment()).isEqualTo("Changed my mind");
             assertThat(response.status()).isEqualTo(ReviewStatus.PENDING);
-            assertThat(review.getModeratedBy()).isNull();
-            assertThat(review.getModeratedAt()).isNull();
+            assertThat(approved.getRating()).isEqualTo(3L);
+            assertThat(approved.getComment()).isEqualTo("Updated: good but too fast.");
+            assertThat(approved.getModeratedBy()).isNull();
+            assertThat(approved.getModeratedAt()).isNull();
+            ArgumentCaptor<ReviewSubmittedEvent> event = ArgumentCaptor.forClass(ReviewSubmittedEvent.class);
+            verify(events).publishEvent(event.capture());
+            assertThat(event.getValue().resubmitted()).isTrue();
         }
 
         @Test
-        void nonOwnerCannotEdit() {
-            when(reviewRepository.findByIdAndActiveTrue(REVIEW_ID))
-                    .thenReturn(Optional.of(existingReview(ReviewStatus.APPROVED)));
-            when(enrollmentGateway.findById(ENROLLMENT_ID)).thenReturn(Optional.of(completedEnrollment()));
+        void editingARejectedReviewClearsTheReason() {
+            Review rejected = review(ReviewStatus.REJECTED);
+            rejected.setRejectionReason("Contains a phone number");
+            when(reviews.findByIdAndActiveTrue(REVIEW_ID)).thenReturn(Optional.of(rejected));
 
-            assertThatThrownBy(() -> reviewService.updateReview(OTHER_USER_ID, REVIEW_ID,
-                    new UpdateReviewRequest(1, "Spam")))
-                    .isInstanceOf(ReviewNotEligibleException.class);
-            verify(reviewRepository, never()).save(any());
+            service.updateReview(LEARNER, REVIEW_ID, request(4, "Fixed version without contact details."));
+
+            assertThat(rejected.getRejectionReason()).isNull();
+            assertThat(rejected.getStatus()).isEqualTo(ReviewStatus.PENDING);
         }
 
         @Test
-        void editIsForbiddenWhenEnrollmentNoLongerExists() {
-            when(reviewRepository.findByIdAndActiveTrue(REVIEW_ID))
-                    .thenReturn(Optional.of(existingReview(ReviewStatus.APPROVED)));
-            when(enrollmentGateway.findById(ENROLLMENT_ID)).thenReturn(Optional.empty());
+        void anotherLearnerCannotEdit() {
+            when(reviews.findByIdAndActiveTrue(REVIEW_ID)).thenReturn(Optional.of(review(ReviewStatus.PENDING)));
 
-            assertThatThrownBy(() -> reviewService.updateReview(LEARNER_ID, REVIEW_ID,
-                    new UpdateReviewRequest(3, null)))
-                    .isInstanceOf(ReviewNotEligibleException.class);
+            Throwable thrown = org.assertj.core.api.Assertions.catchThrowable(
+                    () -> service.updateReview(OTHER_LEARNER, REVIEW_ID, goodRequest()));
+
+            assertThat(thrown).isInstanceOf(ReviewAccessDeniedException.class);
+            assertCode(thrown, HttpStatus.FORBIDDEN, "NOT_REVIEW_OWNER");
         }
 
         @Test
-        void editingMissingReviewIsNotFound() {
-            when(reviewRepository.findByIdAndActiveTrue(REVIEW_ID)).thenReturn(Optional.empty());
-
-            assertThatThrownBy(() -> reviewService.updateReview(LEARNER_ID, REVIEW_ID,
-                    new UpdateReviewRequest(3, null)))
-                    .isInstanceOf(ReviewNotFoundException.class);
-        }
-    }
-
-    @Nested
-    class ModerateReview {
-
-        @Test
-        void adminCanApprove() {
-            Review review = existingReview(ReviewStatus.PENDING);
-            when(reviewRepository.findByIdAndActiveTrue(REVIEW_ID)).thenReturn(Optional.of(review));
-            when(reviewRepository.save(review)).thenReturn(review);
-
-            ReviewResponse response = reviewService.moderateReview(ADMIN_ID, REVIEW_ID,
-                    new ModerateReviewRequest(ReviewStatus.APPROVED));
-
-            assertThat(response.status()).isEqualTo(ReviewStatus.APPROVED);
-            assertThat(review.getModeratedBy()).isEqualTo(ADMIN_ID);
-            assertThat(review.getModeratedAt()).isNotNull();
+        void adminCannotEditALearnersWords() {
+            assertThatThrownBy(() -> service.updateReview(ADMIN, REVIEW_ID, goodRequest()))
+                    .isInstanceOf(ReviewAccessDeniedException.class);
         }
 
         @Test
-        void adminCanReject() {
-            Review review = existingReview(ReviewStatus.PENDING);
-            when(reviewRepository.findByIdAndActiveTrue(REVIEW_ID)).thenReturn(Optional.of(review));
-            when(reviewRepository.save(review)).thenReturn(review);
+        void missingOrDeletedReviewIs404() {
+            when(reviews.findByIdAndActiveTrue(REVIEW_ID)).thenReturn(Optional.empty());
 
-            assertThat(reviewService.moderateReview(ADMIN_ID, REVIEW_ID,
-                    new ModerateReviewRequest(ReviewStatus.REJECTED)).status())
-                    .isEqualTo(ReviewStatus.REJECTED);
-        }
+            Throwable thrown = org.assertj.core.api.Assertions.catchThrowable(
+                    () -> service.updateReview(LEARNER, REVIEW_ID, goodRequest()));
 
-        @Test
-        void pendingIsNotAValidDecision() {
-            assertThatThrownBy(() -> reviewService.moderateReview(ADMIN_ID, REVIEW_ID,
-                    new ModerateReviewRequest(ReviewStatus.PENDING)))
-                    .isInstanceOf(InvalidModerationException.class);
-            verify(reviewRepository, never()).save(any());
-        }
-
-        @Test
-        void nullDecisionIsRejected() {
-            assertThatThrownBy(() -> reviewService.moderateReview(ADMIN_ID, REVIEW_ID,
-                    new ModerateReviewRequest(null)))
-                    .isInstanceOf(InvalidModerationException.class);
+            assertThat(thrown).isInstanceOf(ReviewNotFoundException.class);
+            assertCode(thrown, HttpStatus.NOT_FOUND, "REVIEW_NOT_FOUND");
         }
     }
 
@@ -317,90 +318,194 @@ class ReviewServiceTest {
 
         @Test
         void ownerSoftDeletes() {
-            Review review = existingReview(ReviewStatus.APPROVED);
-            when(reviewRepository.findByIdAndActiveTrue(REVIEW_ID)).thenReturn(Optional.of(review));
-            when(enrollmentGateway.findById(ENROLLMENT_ID)).thenReturn(Optional.of(completedEnrollment()));
+            Review review = review(ReviewStatus.APPROVED);
+            when(reviews.findByIdAndActiveTrue(REVIEW_ID)).thenReturn(Optional.of(review));
 
-            reviewService.deleteReview(LEARNER_ID, false, REVIEW_ID);
-
-            ArgumentCaptor<Review> saved = ArgumentCaptor.forClass(Review.class);
-            verify(reviewRepository).save(saved.capture());
-            assertThat(saved.getValue().isActive()).isFalse();
-            verify(reviewRepository, never()).delete(any());
-        }
-
-        @Test
-        void adminCanDeleteAnyReviewWithoutOwnershipCheck() {
-            Review review = existingReview(ReviewStatus.APPROVED);
-            when(reviewRepository.findByIdAndActiveTrue(REVIEW_ID)).thenReturn(Optional.of(review));
-
-            reviewService.deleteReview(ADMIN_ID, true, REVIEW_ID);
+            service.deleteReview(LEARNER, REVIEW_ID);
 
             assertThat(review.isActive()).isFalse();
-            verify(enrollmentGateway, never()).findById(any());
+            verify(reviews).save(review);
+            verify(reviews, never()).delete(any());
         }
 
         @Test
-        void otherLearnerCannotDelete() {
-            when(reviewRepository.findByIdAndActiveTrue(REVIEW_ID))
-                    .thenReturn(Optional.of(existingReview(ReviewStatus.APPROVED)));
-            when(enrollmentGateway.findById(ENROLLMENT_ID)).thenReturn(Optional.of(completedEnrollment()));
+        void adminCanSoftDeleteAnyReview() {
+            Review review = review(ReviewStatus.APPROVED);
+            when(reviews.findByIdAndActiveTrue(REVIEW_ID)).thenReturn(Optional.of(review));
 
-            assertThatThrownBy(() -> reviewService.deleteReview(OTHER_USER_ID, false, REVIEW_ID))
-                    .isInstanceOf(ReviewNotEligibleException.class);
-            verify(reviewRepository, never()).save(any());
+            service.deleteReview(ADMIN, REVIEW_ID);
+
+            assertThat(review.isActive()).isFalse();
+        }
+
+        @Test
+        void otherLearnerOrTrainerCannotDelete() {
+            when(reviews.findByIdAndActiveTrue(REVIEW_ID)).thenReturn(Optional.of(review(ReviewStatus.APPROVED)));
+
+            assertThatThrownBy(() -> service.deleteReview(OTHER_LEARNER, REVIEW_ID)).isInstanceOf(ReviewAccessDeniedException.class);
+            assertThatThrownBy(() -> service.deleteReview(TRAINER, REVIEW_ID)).isInstanceOf(ReviewAccessDeniedException.class);
+        }
+
+        @Test
+        void deletingTwiceIs404() {
+            when(reviews.findByIdAndActiveTrue(REVIEW_ID)).thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> service.deleteReview(LEARNER, REVIEW_ID)).isInstanceOf(ReviewNotFoundException.class);
         }
     }
 
     @Nested
-    class RatingSummary {
+    class LearnerLists {
 
         @Test
-        void averageIsRoundedToOneDecimal() {
-            when(reviewRepository.summarizeByCourseId(COURSE_ID)).thenReturn(view(4.3333, 3L));
+        void myReviewsShowEveryStatusWithCourseNameAndReason() {
+            Review rejected = review(ReviewStatus.REJECTED);
+            rejected.setRejectionReason("Off topic");
+            when(reviews.findByUserIdAndActiveTrueOrderByCreatedAtDesc(LEARNER_ID)).thenReturn(List.of(rejected));
 
-            RatingSummaryResponse summary = reviewService.getRatingSummary(COURSE_ID);
+            List<ReviewResponse> mine = service.getMyReviews(LEARNER);
 
-            assertThat(summary.courseId()).isEqualTo(COURSE_ID);
-            assertThat(summary.averageRating()).isEqualTo(4.3);
-            assertThat(summary.reviewCount()).isEqualTo(3L);
+            assertThat(mine).hasSize(1);
+            assertThat(mine.getFirst().courseName()).isEqualTo("Java Fundamentals");
+            assertThat(mine.getFirst().status()).isEqualTo(ReviewStatus.REJECTED);
+            assertThat(mine.getFirst().rejectionReason()).isEqualTo("Off topic");
         }
 
         @Test
-        void courseWithNoReviewsReturnsZero() {
-            when(reviewRepository.summarizeByCourseId(COURSE_ID)).thenReturn(view(null, null));
+        void myReviewsAreForLearnersOnly() {
+            assertThatThrownBy(() -> service.getMyReviews(ADMIN)).isInstanceOf(ReviewAccessDeniedException.class);
+        }
 
-            RatingSummaryResponse summary = reviewService.getRatingSummary(COURSE_ID);
+        @Test
+        void reviewableEnrolmentsMarkWhichAreAlreadyReviewed() {
+            OffsetDateTime done = OffsetDateTime.parse("2026-11-20T10:00:00Z");
+            when(enrollments.findCompletedByUser(LEARNER_ID)).thenReturn(List.of(
+                    new CompletedEnrollment(13L, 3L, "React Basics", done),
+                    new CompletedEnrollment(ENROLLMENT_ID, COURSE_ID, "Java Fundamentals", done)));
+            when(reviews.findByUserIdAndActiveTrueOrderByCreatedAtDesc(LEARNER_ID)).thenReturn(List.of(review(ReviewStatus.APPROVED)));
 
-            assertThat(summary.averageRating()).isZero();
+            List<ReviewableEnrolmentResponse> list = service.getMyReviewableEnrolments(LEARNER);
+
+            assertThat(list).hasSize(2);
+            assertThat(list.get(0)).isEqualTo(new ReviewableEnrolmentResponse(13L, 3L, "React Basics", done, null, null));
+            assertThat(list.get(1).reviewId()).isEqualTo(REVIEW_ID);
+            assertThat(list.get(1).reviewStatus()).isEqualTo(ReviewStatus.APPROVED);
+        }
+
+        @Test
+        void reviewableEnrolmentsAreForLearnersOnly() {
+            assertThatThrownBy(() -> service.getMyReviewableEnrolments(TRAINER)).isInstanceOf(ReviewAccessDeniedException.class);
+        }
+    }
+
+    @Nested
+    class CourseReviews {
+
+        @Test
+        void listsApprovedReviewsNewestFirstByDefault() {
+            when(courses.findById(COURSE_ID)).thenReturn(Optional.of(COURSE));
+            Review approved = review(ReviewStatus.APPROVED);
+            when(reviews.findByCourseIdAndStatusAndActiveTrue(eq(COURSE_ID), eq(ReviewStatus.APPROVED), any(Pageable.class)))
+                    .thenReturn(new PageImpl<>(List.of(approved), PageRequest.of(0, 10), 1));
+
+            PageResponse<PublicReviewResponse> page = service.getCourseReviews(COURSE_ID, null, 0, 10);
+
+            ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+            verify(reviews).findByCourseIdAndStatusAndActiveTrue(eq(COURSE_ID), eq(ReviewStatus.APPROVED), pageable.capture());
+            assertThat(pageable.getValue().getSort().getOrderFor("createdAt").getDirection()).isEqualTo(Sort.Direction.DESC);
+            assertThat(page.totalElements()).isEqualTo(1);
+            assertThat(page.content().getFirst()).isEqualTo(new PublicReviewResponse(
+                    REVIEW_ID, 4, "Solid course with useful exercises.", "Leo L.",
+                    approved.getCreatedAt(), approved.getUpdatedAt()));
+        }
+
+        @Test
+        void highestAndLowestSortByRating() {
+            when(courses.findById(COURSE_ID)).thenReturn(Optional.of(COURSE));
+            when(reviews.findByCourseIdAndStatusAndActiveTrue(eq(COURSE_ID), eq(ReviewStatus.APPROVED), any(Pageable.class)))
+                    .thenReturn(new PageImpl<>(List.of()));
+
+            service.getCourseReviews(COURSE_ID, "highest", 0, 10);
+            service.getCourseReviews(COURSE_ID, "LOWEST", 1, 5);
+
+            ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+            verify(reviews, org.mockito.Mockito.times(2))
+                    .findByCourseIdAndStatusAndActiveTrue(eq(COURSE_ID), eq(ReviewStatus.APPROVED), pageable.capture());
+            assertThat(pageable.getAllValues().get(0).getSort().getOrderFor("rating").getDirection()).isEqualTo(Sort.Direction.DESC);
+            assertThat(pageable.getAllValues().get(1).getSort().getOrderFor("rating").getDirection()).isEqualTo(Sort.Direction.ASC);
+            assertThat(pageable.getAllValues().get(1).getPageNumber()).isEqualTo(1);
+            assertThat(pageable.getAllValues().get(1).getPageSize()).isEqualTo(5);
+        }
+
+        @Test
+        void unknownSortOrBadPagingIs400() {
+            Throwable badSort = org.assertj.core.api.Assertions.catchThrowable(
+                    () -> service.getCourseReviews(COURSE_ID, "funniest", 0, 10));
+            Throwable badPage = org.assertj.core.api.Assertions.catchThrowable(
+                    () -> service.getCourseReviews(COURSE_ID, null, -1, 10));
+            Throwable bigPage = org.assertj.core.api.Assertions.catchThrowable(
+                    () -> service.getCourseReviews(COURSE_ID, null, 0, 51));
+
+            assertCode(badSort, HttpStatus.BAD_REQUEST, "INVALID_SORT");
+            assertCode(badPage, HttpStatus.BAD_REQUEST, "INVALID_PAGE");
+            assertCode(bigPage, HttpStatus.BAD_REQUEST, "INVALID_PAGE");
+        }
+
+        @Test
+        void unknownCourseIs404() {
+            when(courses.findById(99L)).thenReturn(Optional.empty());
+
+            Throwable thrown = org.assertj.core.api.Assertions.catchThrowable(
+                    () -> service.getCourseReviews(99L, null, 0, 10));
+
+            assertThat(thrown).isInstanceOf(CourseNotFoundException.class);
+            assertCode(thrown, HttpStatus.NOT_FOUND, "COURSE_NOT_FOUND");
+        }
+    }
+
+    @Nested
+    class Summary {
+
+        private RatingCount count(long rating, long total) {
+            RatingCount row = mock(RatingCount.class);
+            lenient().when(row.getCourseId()).thenReturn(COURSE_ID);
+            lenient().when(row.getRating()).thenReturn(rating);
+            lenient().when(row.getTotal()).thenReturn(total);
+            return row;
+        }
+
+        @Test
+        void averageToOneDecimalCountAndStarBreakdown() {
+            when(courses.findById(COURSE_ID)).thenReturn(Optional.of(COURSE));
+            List<RatingCount> rows = List.of(count(5, 2), count(4, 1));
+            when(reviews.countApprovedRatings(List.of(COURSE_ID))).thenReturn(rows);
+
+            RatingSummaryResponse summary = service.getRatingSummary(COURSE_ID);
+
+            assertThat(summary.courseId()).isEqualTo(COURSE_ID);
+            assertThat(summary.courseName()).isEqualTo("Java Fundamentals");
+            assertThat(summary.averageRating()).isEqualTo(4.7);
+            assertThat(summary.reviewCount()).isEqualTo(3);
+            assertThat(summary.ratingCounts()).containsExactly(
+                    Map.entry(5, 2L), Map.entry(4, 1L), Map.entry(3, 0L), Map.entry(2, 0L), Map.entry(1, 0L));
+        }
+
+        @Test
+        void courseWithoutReviewsHasZeroAverage() {
+            when(courses.findById(COURSE_ID)).thenReturn(Optional.of(COURSE));
+            when(reviews.countApprovedRatings(List.of(COURSE_ID))).thenReturn(List.of());
+
+            RatingSummaryResponse summary = service.getRatingSummary(COURSE_ID);
+
+            assertThat(summary.averageRating()).isEqualTo(0.0);
             assertThat(summary.reviewCount()).isZero();
         }
 
         @Test
-        void nullViewReturnsZero() {
-            when(reviewRepository.summarizeByCourseId(COURSE_ID)).thenReturn(null);
+        void unknownCourseIs404() {
+            when(courses.findById(99L)).thenReturn(Optional.empty());
 
-            assertThat(reviewService.getRatingSummary(COURSE_ID).reviewCount()).isZero();
+            assertThatThrownBy(() -> service.getRatingSummary(99L)).isInstanceOf(CourseNotFoundException.class);
         }
-
-        private RatingSummaryView view(Double average, Long count) {
-            return new RatingSummaryView() {
-                @Override
-                public Double getAverageRating() {
-                    return average;
-                }
-
-                @Override
-                public Long getReviewCount() {
-                    return count;
-                }
-            };
-        }
-    }
-
-    @Test
-    void enrollmentInfoKnowsWhenCourseIsCompleted() {
-        assertThat(completedEnrollment().isCompleted()).isTrue();
-        assertThat(unfinishedEnrollment().isCompleted()).isFalse();
     }
 }
