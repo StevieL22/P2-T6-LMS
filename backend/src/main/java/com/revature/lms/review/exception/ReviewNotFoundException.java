@@ -1,13 +1,11 @@
 package com.revature.lms.review.exception;
 
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.ResponseStatus;
 
-/** Thrown when a review does not exist or was soft-deleted (404). */
-@ResponseStatus(HttpStatus.NOT_FOUND)
-public class ReviewNotFoundException extends RuntimeException {
+/** 404 REVIEW_NOT_FOUND: the review does not exist or was deleted. */
+public class ReviewNotFoundException extends ReviewException {
 
-    public ReviewNotFoundException(String message) {
-        super(message);
+    public ReviewNotFoundException(Long reviewId) {
+        super(HttpStatus.NOT_FOUND, "REVIEW_NOT_FOUND", "Review " + reviewId + " was not found");
     }
 }

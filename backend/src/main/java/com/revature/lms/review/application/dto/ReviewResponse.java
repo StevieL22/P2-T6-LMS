@@ -1,27 +1,22 @@
 package com.revature.lms.review.application.dto;
 
-import com.revature.lms.review.domain.entity.Review;
 import com.revature.lms.review.domain.enums.ReviewStatus;
 
 import java.time.OffsetDateTime;
 
+/** Full review, for its author ("My reviews") and for admins (moderation queue). */
 public record ReviewResponse(
         Long reviewId,
-        Long enrollmentId,
+        Long enrolmentId,
+        Long courseId,
+        String courseName,
+        Long learnerId,
+        String reviewerName,
         int rating,
         String comment,
         ReviewStatus status,
+        String rejectionReason,
         OffsetDateTime createdAt,
-        OffsetDateTime updatedAt) {
-
-    public static ReviewResponse from(Review review) {
-        return new ReviewResponse(
-                review.getId(),
-                review.getEnrollmentId(),
-                review.getRating().intValue(),
-                review.getComment(),
-                review.getStatus(),
-                review.getCreatedAt(),
-                review.getUpdatedAt());
-    }
+        OffsetDateTime updatedAt,
+        OffsetDateTime moderatedAt) {
 }

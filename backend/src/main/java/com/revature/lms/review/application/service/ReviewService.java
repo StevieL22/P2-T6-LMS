@@ -1,160 +1,203 @@
 package com.revature.lms.review.application.service;
 
-import com.revature.lms.review.application.dto.CreateReviewRequest;
-import com.revature.lms.review.application.dto.ModerateReviewRequest;
+import com.revature.lms.review.application.dto.PageResponse;
+import com.revature.lms.review.application.dto.PublicReviewResponse;
 import com.revature.lms.review.application.dto.RatingSummaryResponse;
+import com.revature.lms.review.application.dto.ReviewRequest;
 import com.revature.lms.review.application.dto.ReviewResponse;
-import com.revature.lms.review.application.dto.UpdateReviewRequest;
+import com.revature.lms.review.application.dto.ReviewableEnrolmentResponse;
+import com.revature.lms.review.application.mapper.ReviewMapper;
+import com.revature.lms.review.application.service.CourseGateway.CourseInfo;
 import com.revature.lms.review.application.service.EnrollmentGateway.EnrollmentInfo;
+import com.revature.lms.review.config.ReviewConfig;
 import com.revature.lms.review.domain.entity.Review;
 import com.revature.lms.review.domain.enums.ReviewStatus;
+import com.revature.lms.review.event.ReviewSubmittedEvent;
+import com.revature.lms.review.exception.CourseNotFoundException;
 import com.revature.lms.review.exception.DuplicateReviewException;
 import com.revature.lms.review.exception.EnrollmentNotFoundException;
-import com.revature.lms.review.exception.InvalidModerationException;
-import com.revature.lms.review.exception.InvalidRatingException;
+import com.revature.lms.review.exception.ReviewAccessDeniedException;
 import com.revature.lms.review.exception.ReviewNotEligibleException;
 import com.revature.lms.review.exception.ReviewNotFoundException;
 import com.revature.lms.review.repository.ReviewRepository;
-import com.revature.lms.review.repository.ReviewRepository.RatingSummaryView;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.OffsetDateTime;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
- * M5 business rules:
- * - only the learner who owns a COMPLETED enrolment can review it
- * - one review per enrolment (409 on duplicates)
- * - rating 1-5
+ * Learner and public review rules (FR-M5-01..07):
+ * - only the LEARNER who owns a COMPLETED enrolment can review it; one review per enrolment (409)
+ * - rating 1-5, comment 10-1000 characters (trimmed)
  * - new and edited reviews are PENDING until an admin approves or rejects them
+ * - delete is a soft delete (owner or admin); a deleted review's row is reused if the learner reviews again
  * - only APPROVED, active reviews are public and counted in the rating summary
- * - delete is a soft delete (is_active = false), allowed for the owner or an admin
  */
 @Service
 @Transactional(readOnly = true)
 public class ReviewService {
 
-    private final ReviewRepository reviewRepository;
-    private final EnrollmentGateway enrollmentGateway;
+    private final ReviewRepository reviews;
+    private final EnrollmentGateway enrollments;
+    private final CourseGateway courses;
+    private final ReviewerDirectory reviewers;
+    private final ApplicationEventPublisher events;
+    private final Clock clock;
 
-    public ReviewService(ReviewRepository reviewRepository, EnrollmentGateway enrollmentGateway) {
-        this.reviewRepository = reviewRepository;
-        this.enrollmentGateway = enrollmentGateway;
+    public ReviewService(ReviewRepository reviews, EnrollmentGateway enrollments, CourseGateway courses,
+                         ReviewerDirectory reviewers, ApplicationEventPublisher events,
+                         @Qualifier(ReviewConfig.CLOCK) Clock clock) {
+        this.reviews = reviews;
+        this.enrollments = enrollments;
+        this.courses = courses;
+        this.reviewers = reviewers;
+        this.events = events;
+        this.clock = clock;
     }
 
     @Transactional
-    public ReviewResponse createReview(Long requesterId, CreateReviewRequest request) {
-        EnrollmentInfo enrollment = enrollmentGateway.findById(request.enrollmentId())
-                .orElseThrow(() -> new EnrollmentNotFoundException(
-                        "Enrollment " + request.enrollmentId() + " not found"));
-
-        if (!enrollment.userId().equals(requesterId)) {
-            throw new ReviewNotEligibleException("You can only review your own enrollments");
+    public ReviewResponse createReview(ReviewActor actor, Long enrolmentId, ReviewRequest request) {
+        ReviewRules.requireLearner(actor, "write reviews");
+        EnrollmentInfo enrolment = enrollments.findById(enrolmentId)
+                .orElseThrow(() -> new EnrollmentNotFoundException(enrolmentId));
+        if (!enrolment.userId().equals(actor.userId())) {
+            throw new ReviewNotEligibleException("NOT_ENROLMENT_OWNER", "You can only review your own enrolments");
         }
-        if (!enrollment.isCompleted()) {
-            throw new ReviewNotEligibleException("You can review a course only after completing it");
+        if (!enrolment.isCompleted()) {
+            throw new ReviewNotEligibleException("ENROLMENT_NOT_COMPLETED", "You can review a course only after completing it");
         }
-        if (reviewRepository.existsByEnrollmentId(request.enrollmentId())) {
-            throw new DuplicateReviewException("This enrollment has already been reviewed");
+        Long rating = ReviewRules.rating(request.rating());
+        String comment = ReviewRules.comment(request.comment());
+
+        Review review = reviews.findByEnrollmentId(enrolmentId).orElse(null);
+        if (review != null && review.isActive()) {
+            throw new DuplicateReviewException();
         }
+        if (review == null) {
+            review = Review.builder()
+                    .enrollmentId(enrolmentId)
+                    .courseId(enrolment.courseId())
+                    .userId(enrolment.userId())
+                    .build();
+        }
+        // New review, or a soft-deleted one written again (the table allows one row per enrolment)
+        review.setRating(rating);
+        review.setComment(comment);
+        review.setActive(true);
+        markPending(review);
 
-        Review review = Review.builder()
-                .enrollmentId(request.enrollmentId())
-                .rating(validRating(request.rating()))
-                .comment(trimToNull(request.comment()))
-                .status(ReviewStatus.PENDING)
-                .active(true)
-                .build();
-        return ReviewResponse.from(reviewRepository.save(review));
-    }
-
-    public ReviewResponse getReview(Long reviewId) {
-        return ReviewResponse.from(findActive(reviewId));
-    }
-
-    public Page<ReviewResponse> getApprovedReviewsForCourse(Long courseId, Pageable pageable) {
-        return reviewRepository.findApprovedByCourseId(courseId, pageable).map(ReviewResponse::from);
-    }
-
-    public Page<ReviewResponse> getPendingReviews(Pageable pageable) {
-        return reviewRepository.findPendingForModeration(pageable).map(ReviewResponse::from);
+        Review saved;
+        try {
+            saved = reviews.saveAndFlush(review);
+        } catch (DataIntegrityViolationException e) {
+            throw new DuplicateReviewException();
+        }
+        events.publishEvent(submitted(saved, false));
+        return toResponse(saved);
     }
 
     @Transactional
-    public ReviewResponse updateReview(Long requesterId, Long reviewId, UpdateReviewRequest request) {
+    public ReviewResponse updateReview(ReviewActor actor, Long reviewId, ReviewRequest request) {
+        ReviewRules.requireLearner(actor, "edit reviews");
         Review review = findActive(reviewId);
-        requireOwner(requesterId, review);
-
-        review.setRating(validRating(request.rating()));
-        review.setComment(trimToNull(request.comment()));
+        if (!review.getUserId().equals(actor.userId())) {
+            throw new ReviewAccessDeniedException("NOT_REVIEW_OWNER", "You can only change your own review");
+        }
+        review.setRating(ReviewRules.rating(request.rating()));
+        review.setComment(ReviewRules.comment(request.comment()));
         // An edited review must be checked again before it is public
-        review.setStatus(ReviewStatus.PENDING);
-        review.setModeratedBy(null);
-        review.setModeratedAt(null);
-        return ReviewResponse.from(reviewRepository.save(review));
+        markPending(review);
+        Review saved = reviews.saveAndFlush(review);
+        events.publishEvent(submitted(saved, true));
+        return toResponse(saved);
     }
 
-    /** Admin only. The controller must restrict this endpoint to the ADMIN role. */
+    /** Soft delete: the owner or an admin. */
     @Transactional
-    public ReviewResponse moderateReview(Long adminId, Long reviewId, ModerateReviewRequest request) {
-        ReviewStatus decision = request.decision();
-        if (decision != ReviewStatus.APPROVED && decision != ReviewStatus.REJECTED) {
-            throw new InvalidModerationException("Decision must be APPROVED or REJECTED");
-        }
+    public void deleteReview(ReviewActor actor, Long reviewId) {
         Review review = findActive(reviewId);
-        review.setStatus(decision);
-        review.setModeratedBy(adminId);
-        review.setModeratedAt(OffsetDateTime.now());
-        return ReviewResponse.from(reviewRepository.save(review));
-    }
-
-    /** Soft delete: the owner or an admin can remove a review. */
-    @Transactional
-    public void deleteReview(Long requesterId, boolean requesterIsAdmin, Long reviewId) {
-        Review review = findActive(reviewId);
-        if (!requesterIsAdmin) {
-            requireOwner(requesterId, review);
+        boolean owner = actor.isLearner() && review.getUserId().equals(actor.userId());
+        if (!owner && !actor.isAdmin()) {
+            throw new ReviewAccessDeniedException("NOT_REVIEW_OWNER", "You can only delete your own review");
         }
         review.setActive(false);
-        reviewRepository.save(review);
+        reviews.save(review);
+    }
+
+    public List<ReviewResponse> getMyReviews(ReviewActor actor) {
+        ReviewRules.requireLearner(actor, "see their own reviews");
+        List<Review> mine = reviews.findByUserIdAndActiveTrueOrderByCreatedAtDesc(actor.userId());
+        if (mine.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, String> courseNames = courses.findNames(mine.stream().map(Review::getCourseId).distinct().toList());
+        Map<Long, String> names = reviewers.displayNames(List.of(actor.userId()));
+        return mine.stream()
+                .map(r -> ReviewMapper.toResponse(r, courseNames.get(r.getCourseId()), names.get(r.getUserId())))
+                .toList();
+    }
+
+    /** The learner's COMPLETED enrolments, each marked with its review (if any): drives "Write a review". */
+    public List<ReviewableEnrolmentResponse> getMyReviewableEnrolments(ReviewActor actor) {
+        ReviewRules.requireLearner(actor, "review courses");
+        Map<Long, Review> byEnrolment = reviews.findByUserIdAndActiveTrueOrderByCreatedAtDesc(actor.userId()).stream()
+                .collect(Collectors.toMap(Review::getEnrollmentId, Function.identity(), (a, b) -> a));
+        return enrollments.findCompletedByUser(actor.userId()).stream()
+                .map(e -> {
+                    Review r = byEnrolment.get(e.enrollmentId());
+                    return new ReviewableEnrolmentResponse(e.enrollmentId(), e.courseId(), e.courseName(), e.completedAt(),
+                            r == null ? null : r.getId(), r == null ? null : r.getStatus());
+                })
+                .toList();
+    }
+
+    /** Approved reviews of a course, sorted newest | highest | lowest, page 0-based, size 1-50. */
+    public PageResponse<PublicReviewResponse> getCourseReviews(Long courseId, String sort, int page, int size) {
+        ReviewSort order = ReviewSort.from(sort);
+        var pageable = ReviewRules.page(page, size, order.sort());
+        requireCourse(courseId);
+        Page<Review> result = reviews.findByCourseIdAndStatusAndActiveTrue(courseId, ReviewStatus.APPROVED, pageable);
+        Map<Long, String> names = reviewers.displayNames(result.getContent().stream().map(Review::getUserId).distinct().toList());
+        return PageResponse.from(result.map(r -> ReviewMapper.toPublic(r, names.get(r.getUserId()))));
     }
 
     public RatingSummaryResponse getRatingSummary(Long courseId) {
-        RatingSummaryView view = reviewRepository.summarizeByCourseId(courseId);
-        double average = view == null || view.getAverageRating() == null ? 0.0 : view.getAverageRating();
-        long count = view == null || view.getReviewCount() == null ? 0L : view.getReviewCount();
-        return new RatingSummaryResponse(courseId, Math.round(average * 10.0) / 10.0, count);
+        CourseInfo course = requireCourse(courseId);
+        return RatingSummaryCalculator.summarize(courseId, course.name(), reviews.countApprovedRatings(List.of(courseId)));
+    }
+
+    private CourseInfo requireCourse(Long courseId) {
+        return courses.findById(courseId).orElseThrow(() -> new CourseNotFoundException(courseId));
     }
 
     private Review findActive(Long reviewId) {
-        return reviewRepository.findByIdAndActiveTrue(reviewId)
-                .orElseThrow(() -> new ReviewNotFoundException("Review " + reviewId + " not found"));
+        return reviews.findByIdAndActiveTrue(reviewId).orElseThrow(() -> new ReviewNotFoundException(reviewId));
     }
 
-    private void requireOwner(Long requesterId, Review review) {
-        Long ownerId = enrollmentGateway.findById(review.getEnrollmentId())
-                .map(EnrollmentInfo::userId)
-                .orElse(null);
-        if (ownerId == null || !ownerId.equals(requesterId)) {
-            throw new ReviewNotEligibleException("You can only change your own review");
-        }
+    private static void markPending(Review review) {
+        review.setStatus(ReviewStatus.PENDING);
+        review.setModeratedBy(null);
+        review.setModeratedAt(null);
+        review.setRejectionReason(null);
     }
 
-    /** Backs up the DTO validation, so the rule holds even if the service is called directly. */
-    private static Long validRating(Integer rating) {
-        if (rating == null || rating < 1 || rating > 5) {
-            throw new InvalidRatingException("rating must be between 1 and 5");
-        }
-        return rating.longValue();
+    private ReviewSubmittedEvent submitted(Review review, boolean resubmitted) {
+        return new ReviewSubmittedEvent(review.getId(), review.getEnrollmentId(), review.getCourseId(),
+                review.getUserId(), review.getRating().intValue(), resubmitted, Instant.now(clock));
     }
 
-    private static String trimToNull(String text) {
-        if (text == null) {
-            return null;
-        }
-        String trimmed = text.trim();
-        return trimmed.isEmpty() ? null : trimmed;
+    private ReviewResponse toResponse(Review review) {
+        String courseName = courses.findNames(List.of(review.getCourseId())).get(review.getCourseId());
+        String reviewer = reviewers.displayNames(List.of(review.getUserId())).get(review.getUserId());
+        return ReviewMapper.toResponse(review, courseName, reviewer);
     }
 }
