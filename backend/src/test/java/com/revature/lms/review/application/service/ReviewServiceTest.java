@@ -59,11 +59,11 @@ class ReviewServiceTest {
     private ReviewService reviewService;
 
     private static EnrollmentInfo completedEnrollment() {
-        return new EnrollmentInfo(ENROLLMENT_ID, LEARNER_ID, COURSE_ID, OffsetDateTime.now().minusDays(1));
+        return new EnrollmentInfo(ENROLLMENT_ID, LEARNER_ID, COURSE_ID, "COMPLETED", OffsetDateTime.now().minusDays(1));
     }
 
     private static EnrollmentInfo unfinishedEnrollment() {
-        return new EnrollmentInfo(ENROLLMENT_ID, LEARNER_ID, COURSE_ID, null);
+        return new EnrollmentInfo(ENROLLMENT_ID, LEARNER_ID, COURSE_ID, "ACTIVE", null);
     }
 
     private static Review existingReview(ReviewStatus status) {
