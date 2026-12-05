@@ -9,6 +9,8 @@ import com.revature.lms.course.dto.CreateCourseRequest;
 import com.revature.lms.course.dto.UpdateCourseRequest;
 import com.revature.lms.course.repository.CategoryRepository;
 import com.revature.lms.course.repository.CourseRepository;
+import com.revature.lms.identity.application.service.UserRoleService;
+import com.revature.lms.identity.domain.enums.RoleName;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -28,6 +30,7 @@ class CourseServiceTest {
 
     @Mock private CourseRepository courseRepository;
     @Mock private CategoryRepository categoryRepository;
+    @Mock private UserRoleService userRoleService;
     @InjectMocks private CourseService courseService;
 
     private Category category;
@@ -41,7 +44,7 @@ class CourseServiceTest {
     @Test
     void addCourseCreatesCourseAndReturnsDto() {
         CreateCourseRequest request = new CreateCourseRequest(
-                "  Java Basics  ", "Intro course", CourseStatus.AVAILABLE, 7L, 21L);
+                "  Java Basics  ", "Intro course", CourseStatus.AVAILABLE, 7L, 999L);
         when(categoryRepository.findById(7L)).thenReturn(Optional.of(category));
         when(courseRepository.existsByTrainerIdAndCourseNameIgnoreCase(21L, "Java Basics"))
                 .thenReturn(false);
@@ -53,7 +56,7 @@ class CourseServiceTest {
             return result;
         });
 
-        CourseDTO result = courseService.addCourse(request);
+        CourseDTO result = courseService.addCourse(request, 21L, false);
 
         assertEquals(101L, result.getCourseId());
         assertEquals("Java Basics", result.getCourseName());
@@ -72,7 +75,7 @@ class CourseServiceTest {
         when(categoryRepository.findById(99L)).thenReturn(Optional.empty());
 
         RuntimeException exception = assertThrows(RuntimeException.class,
-                () -> courseService.addCourse(request));
+                () -> courseService.addCourse(request, 21L, false));
 
         assertEquals("Category not found", exception.getMessage());
         verify(courseRepository, never()).save(any());
@@ -87,7 +90,7 @@ class CourseServiceTest {
                 .thenReturn(true);
 
         CourseExistsException exception = assertThrows(CourseExistsException.class,
-                () -> courseService.addCourse(request));
+                () -> courseService.addCourse(request, 21L, false));
 
         assertEquals("You already have a course with this name.", exception.getMessage());
         verify(courseRepository, never()).save(any());
@@ -139,7 +142,7 @@ class CourseServiceTest {
                 CourseStatus.AVAILABLE);
         when(courseRepository.findByTrainerId(21L)).thenReturn(List.of(course));
 
-        List<CourseDTO> result = courseService.getCoursesByTrainer(21L);
+        List<CourseDTO> result = courseService.getCoursesByTrainer(21L, 21L, false);
 
         assertEquals(1, result.size());
         assertEquals(21L, result.get(0).getTrainerId());
@@ -153,7 +156,7 @@ class CourseServiceTest {
                 CourseStatus.DRAFT);
         when(courseRepository.findByTrainerId(21L)).thenReturn(List.of(course));
 
-        List<CourseDTO> result = courseService.getCoursesByTrainer(21L);
+        List<CourseDTO> result = courseService.getCoursesByTrainer(21L, 21L, false);
 
         assertEquals(1, result.size());
         assertNull(result.get(0).getCategory());
@@ -164,7 +167,7 @@ class CourseServiceTest {
     void getCoursesByTrainerReturnsEmptyListWhenTrainerHasNoCourses() {
         when(courseRepository.findByTrainerId(55L)).thenReturn(List.of());
 
-        assertTrue(courseService.getCoursesByTrainer(55L).isEmpty());
+        assertTrue(courseService.getCoursesByTrainer(55L, 55L, false).isEmpty());
     }
 
     @Test
@@ -184,7 +187,7 @@ class CourseServiceTest {
         when(categoryRepository.findById(8L)).thenReturn(Optional.of(newCategory));
         when(courseRepository.save(existing)).thenReturn(existing);
 
-        CourseDTO result = courseService.updateCourse(10L, request);
+        CourseDTO result = courseService.updateCourse(10L, request, 21L, false);
 
         assertEquals("New name", result.getCourseName());
         assertEquals("New description", result.getDescription());
@@ -207,7 +210,7 @@ class CourseServiceTest {
         when(categoryRepository.findById(7L)).thenReturn(Optional.of(category));
         when(courseRepository.save(existing)).thenReturn(existing);
 
-        CourseDTO result = courseService.updateCourse(10L, request);
+        CourseDTO result = courseService.updateCourse(10L, request, 21L, false);
 
         assertEquals("Java", result.getCourseName());
         verify(courseRepository).save(existing);
@@ -223,7 +226,7 @@ class CourseServiceTest {
                 21L, "Spring", 10L)).thenReturn(true);
 
         assertThrows(CourseExistsException.class,
-                () -> courseService.updateCourse(10L, request));
+                () -> courseService.updateCourse(10L, request, 21L, false));
         verify(courseRepository, never()).save(any());
     }
 
@@ -233,7 +236,7 @@ class CourseServiceTest {
         when(courseRepository.findById(404L)).thenReturn(Optional.empty());
 
         RuntimeException exception = assertThrows(RuntimeException.class,
-                () -> courseService.updateCourse(404L, request));
+                () -> courseService.updateCourse(404L, request, 21L, false));
 
         assertEquals("Course Not Found with ID: 404", exception.getMessage());
     }
@@ -252,7 +255,7 @@ class CourseServiceTest {
         when(categoryRepository.findById(99L)).thenReturn(Optional.empty());
 
         RuntimeException exception = assertThrows(RuntimeException.class,
-                () -> courseService.updateCourse(10L, request));
+                () -> courseService.updateCourse(10L, request, 21L, false));
 
         assertEquals("Category Not Found", exception.getMessage());
     }
@@ -268,6 +271,54 @@ class CourseServiceTest {
                 21L, "Java 2", 10L)).thenReturn(false);
 
         assertThrows(IllegalArgumentException.class,
-                () -> courseService.updateCourse(10L, request));
+                () -> courseService.updateCourse(10L, request, 21L, false));
+    }
+
+    @Test
+    void trainerCannotListAnotherTrainersCourses() {
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                () -> courseService.getCoursesByTrainer(22L, 21L, false));
+        verifyNoInteractions(courseRepository);
+    }
+
+    @Test
+    void trainerCannotUpdateAnotherTrainersCourse() {
+        Course existing = new Course(10L, 22L, "Old name", "Old description", category,
+                CourseStatus.DRAFT);
+        when(courseRepository.findById(10L)).thenReturn(Optional.of(existing));
+
+        assertThrows(org.springframework.security.access.AccessDeniedException.class,
+                () -> courseService.updateCourse(10L, new UpdateCourseRequest(), 21L, false));
+        verify(courseRepository, never()).save(any());
+    }
+
+    @Test
+    void adminCanAssignCourseToRequestedTrainer() {
+        CreateCourseRequest request = new CreateCourseRequest(
+                "Admin-created", "Description", CourseStatus.DRAFT, 7L, 22L);
+        when(categoryRepository.findById(7L)).thenReturn(Optional.of(category));
+        when(userRoleService.getRoleForUser(22L)).thenReturn(RoleName.TRAINER);
+        when(courseRepository.existsByTrainerIdAndCourseNameIgnoreCase(22L, "Admin-created"))
+                .thenReturn(false);
+        when(courseRepository.save(any(Course.class))).thenAnswer(invocation -> {
+            Course saved = invocation.getArgument(0);
+            return new Course(101L, saved.getTrainerId(), saved.getCourseName(),
+                    saved.getDescription(), saved.getCategory(), saved.getStatus());
+        });
+
+        CourseDTO result = courseService.addCourse(request, 1L, true);
+
+        assertEquals(22L, result.getTrainerId());
+    }
+
+    @Test
+    void adminCannotAssignCourseToNonTrainer() {
+        CreateCourseRequest request = new CreateCourseRequest(
+                "Admin-created", "Description", CourseStatus.DRAFT, 7L, 22L);
+        when(userRoleService.getRoleForUser(22L)).thenReturn(RoleName.LEARNER);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> courseService.addCourse(request, 1L, true));
+        verifyNoInteractions(categoryRepository, courseRepository);
     }
 }

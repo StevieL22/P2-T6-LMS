@@ -40,34 +40,34 @@ function ReportTable<T>({ title, empty, fileName, columns, rows, rowKey, lowPass
     lowPass: (row: T) => boolean;
 }) {
     return (
-        <section aria-label={title} className="rounded-lg border border-gray-200 bg-white p-4">
+        <section aria-label={title} className="ui-card p-4">
             <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold text-gray-900">{title}</h2>
+                <h2 className="text-sm font-semibold text-text">{title}</h2>
                 <button
                     type="button"
                     onClick={() => downloadCsv(fileName, toCsv(columns, rows))}
                     disabled={rows.length === 0}
-                    className="rounded-md border border-gray-300 px-2 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:text-gray-400"
+                    className="ui-button min-h-8 px-2 py-1 text-xs"
                 >
                     Export CSV
                 </button>
             </div>
             {rows.length === 0 ? (
-                <p className="mt-2 text-sm text-gray-500">{empty}</p>
+                <p className="mt-2 text-sm text-muted">{empty}</p>
             ) : (
                 <div className="mt-2 overflow-x-auto">
                     <table className="w-full text-sm">
                         <thead>
-                            <tr className="text-left text-xs text-gray-500">
+                            <tr className="text-left text-xs text-muted">
                                 {columns.map((column) => <th key={column.label} className="py-2 pr-3 font-medium">{column.label}</th>)}
                             </tr>
                         </thead>
                         <tbody>
                             {rows.map((row) => (
-                                <tr key={rowKey(row)} data-testid="report-row" data-low={lowPass(row)} className="border-t border-gray-100">
+                                <tr key={rowKey(row)} data-testid="report-row" data-low={lowPass(row)} className="border-t border-border">
                                     {columns.map((column, index) => (
-                                        <td key={column.label} className={`py-2 pr-3 ${index === 0 ? "text-gray-900" : "text-gray-700"} ${
-                                            column.label === "Pass rate" && lowPass(row) ? "font-medium text-red-700" : ""}`}>
+                                        <td key={column.label} className={`py-2 pr-3 ${index === 0 ? "text-text" : "text-text-secondary"} ${
+                                            column.label === "Pass rate" && lowPass(row) ? "font-medium text-danger" : ""}`}>
                                             {column.value(row)}
                                         </td>
                                     ))}

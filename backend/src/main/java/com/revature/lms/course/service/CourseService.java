@@ -10,7 +10,10 @@ import com.revature.lms.course.dto.CreateCourseRequest;
 import com.revature.lms.course.dto.UpdateCourseRequest;
 import com.revature.lms.course.repository.CategoryRepository;
 import com.revature.lms.course.repository.CourseRepository;
+import com.revature.lms.identity.application.service.UserRoleService;
+import com.revature.lms.identity.domain.enums.RoleName;
 
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,13 +24,26 @@ public class CourseService {
 
     private final CourseRepository repository;
     private final CategoryRepository categoryRepository;
+    private final UserRoleService userRoleService;
 
-    public CourseService(CourseRepository repository, CategoryRepository categoryRepository) {
+    public CourseService(
+            CourseRepository repository,
+            CategoryRepository categoryRepository,
+            UserRoleService userRoleService) {
         this.repository = repository;
         this.categoryRepository = categoryRepository;
+        this.userRoleService = userRoleService;
     }
+
     @Transactional
-    public CourseDTO addCourse(CreateCourseRequest request) {
+    public CourseDTO addCourse(CreateCourseRequest request, long actorId, boolean admin) {
+        Long trainerId = admin ? request.getTrainerId() : actorId;
+        if (trainerId == null) {
+            throw new IllegalArgumentException("A trainer must be selected.");
+        }
+        if (admin && userRoleService.getRoleForUser(trainerId) != RoleName.TRAINER) {
+            throw new IllegalArgumentException("Courses must be assigned to a trainer.");
+        }
 
         Category category = categoryRepository.findById(request.getCategory())
                 .orElseThrow(() ->
@@ -36,8 +52,7 @@ public class CourseService {
         Course course = new Course();
         String courseName = request.getCourseName().trim();
 
-        if (repository.existsByTrainerIdAndCourseNameIgnoreCase(
-                request.getTrainerId(), courseName)) {
+        if (repository.existsByTrainerIdAndCourseNameIgnoreCase(trainerId, courseName)) {
             throw new CourseExistsException(
                     "You already have a course with this name."
             );
@@ -46,7 +61,8 @@ public class CourseService {
         course.setCourseName(courseName);
         course.setDescription(request.getDescription());
         course.setStatus(request.getStatus());
-        course.setTrainerId(request.getTrainerId());
+        course.setActive(request.getStatus() != CourseStatus.ARCHIVED);
+        course.setTrainerId(trainerId);
         course.setCategory(category);
 
         Course savedCourse = repository.save(course);
@@ -88,7 +104,10 @@ public class CourseService {
     }
 
     @Transactional(readOnly = true)
-    public List<CourseDTO> getCoursesByTrainer(Long trainerId) {
+    public List<CourseDTO> getCoursesByTrainer(Long trainerId, long actorId, boolean admin) {
+        if (!admin && trainerId != actorId) {
+            throw new AccessDeniedException("Trainers may only view their own courses.");
+        }
 
         return repository.findByTrainerId(trainerId)
                 .stream()
@@ -109,11 +128,14 @@ public class CourseService {
     }
 
     @Transactional
-    public CourseDTO updateCourse(Long id, UpdateCourseRequest request) {
+    public CourseDTO updateCourse(Long id, UpdateCourseRequest request, long actorId, boolean admin) {
         Course course = repository.findById(id)
                 .orElseThrow(() ->
                         new RuntimeException("Course Not Found with ID: " + id
                         ));
+        if (!admin && !course.getTrainerId().equals(actorId)) {
+            throw new AccessDeniedException("Trainers may only update their own courses.");
+        }
         String courseName = request.getCourseName().trim();
 
         if (repository.existsByTrainerIdAndCourseNameIgnoreCaseAndCourseIdNot(
@@ -124,7 +146,9 @@ public class CourseService {
         }
         course.setCourseName(courseName);
         course.setDescription(request.getDescription());
-        course.setStatus(CourseStatus.valueOf(request.getStatus()));
+        CourseStatus status = CourseStatus.valueOf(request.getStatus());
+        course.setStatus(status);
+        course.setActive(status != CourseStatus.ARCHIVED);
 
         Category category = categoryRepository.findById(request.getCategory())
                 .orElseThrow(() ->

@@ -16,13 +16,18 @@ VALUES ('m3-trainer@example.test', 'DEMO_AUTH_ONLY', 'Demo', 'Trainer'),
 ON CONFLICT (email) DO NOTHING;
 
 INSERT INTO monolith.course (trainer_id, name, status)
-SELECT trainer.user_id, '[M3 DEMO] Web Accessibility Basics', 'PUBLISHED'
+SELECT trainer.user_id, '[M3 DEMO] Web Accessibility Basics', 'AVAILABLE'
 FROM monolith."user" trainer
 WHERE trainer.email = 'm3-trainer@example.test'
   AND NOT EXISTS (
       SELECT 1 FROM monolith.course c
       WHERE c.trainer_id = trainer.user_id AND c.name = '[M3 DEMO] Web Accessibility Basics'
   );
+
+UPDATE monolith.course
+SET status = 'AVAILABLE'
+WHERE name = '[M3 DEMO] Web Accessibility Basics'
+  AND status = 'PUBLISHED';
 
 INSERT INTO monolith.enrollment (user_id, course_id, status)
 SELECT learner.user_id, c.course_id, 'ACTIVE'

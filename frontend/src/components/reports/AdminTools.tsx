@@ -8,7 +8,7 @@ import { broadcast } from "@/services/report-service";
 import type { Priority } from "@/types/notification";
 import type { AtRiskLearner, Audience, AuditEntry } from "@/types/report";
 
-const inputClass = "w-full rounded-md border border-gray-300 px-3 py-2 text-sm";
+const inputClass = "form-control text-sm";
 
 /** Admin announcement with chosen priority */
 export function BroadcastForm({ onSent }: { onSent?: () => void }) {
@@ -41,11 +41,11 @@ export function BroadcastForm({ onSent }: { onSent?: () => void }) {
     }
 
     return (
-        <section aria-label="Send announcement" className="rounded-lg border border-gray-200 bg-white p-4">
-            <h2 className="text-sm font-semibold text-gray-900">Send announcement</h2>
+        <section aria-label="Send announcement" className="ui-card p-4">
+            <h2 className="text-sm font-semibold text-text">Send announcement</h2>
             <form onSubmit={handleSubmit} noValidate className="mt-3 space-y-3">
                 <div className="grid grid-cols-2 gap-3">
-                    <label className="text-sm text-gray-700">
+                    <label className="text-sm text-text-secondary">
                         Audience
                         <select value={audience} onChange={(e) => setAudience(e.target.value as Audience)} className={inputClass}>
                             <option value="ALL">Everyone</option>
@@ -54,7 +54,7 @@ export function BroadcastForm({ onSent }: { onSent?: () => void }) {
                             <option value="ADMIN">Admins</option>
                         </select>
                     </label>
-                    <label className="text-sm text-gray-700">
+                    <label className="text-sm text-text-secondary">
                         Priority
                         <select value={priority} onChange={(e) => setPriority(e.target.value as Priority)} className={inputClass}>
                             <option value="HIGH">High</option>
@@ -63,18 +63,18 @@ export function BroadcastForm({ onSent }: { onSent?: () => void }) {
                         </select>
                     </label>
                 </div>
-                <label className="block text-sm text-gray-700">
+                <label className="block text-sm text-text-secondary">
                     Title
                     <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} className={inputClass} />
                 </label>
-                <label className="block text-sm text-gray-700">
+                <label className="block text-sm text-text-secondary">
                     Message
                     <textarea value={message} onChange={(e) => setMessage(e.target.value)} maxLength={500} rows={3} className={inputClass} />
                 </label>
-                {formError && <p role="alert" className="text-sm text-red-700">{formError}</p>}
-                {status === "error" && <p role="alert" className="text-sm text-red-700">Could not send. Please try again.</p>}
+                {formError && <p role="alert" className="text-sm text-danger">{formError}</p>}
+                {status === "error" && <p role="alert" className="text-sm text-danger">Could not send. Please try again.</p>}
                 {status === "sent" && (
-                    <p role="status" className="text-sm text-green-700">
+                    <p role="status" className="text-sm text-success">
                         Sent to {sentCount} users.{" "}
                         <Link href="/notifications" className="font-medium underline">Open notifications</Link>
                     </p>
@@ -82,7 +82,7 @@ export function BroadcastForm({ onSent }: { onSent?: () => void }) {
                 <button
                     type="submit"
                     disabled={status === "sending"}
-                    className="rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white disabled:bg-gray-400"
+                    className="ui-button ui-button--primary"
                 >
                     {status === "sending" ? "Sending..." : "Send"}
                 </button>
@@ -117,14 +117,14 @@ export function AtRiskLearners({ learners, onSent }: AtRiskLearnersProps) {
     }
 
     return (
-        <section aria-label="At risk learners" className="rounded-lg border border-gray-200 bg-white p-4">
-            <h2 className="text-sm font-semibold text-gray-900">At risk learners</h2>
+        <section aria-label="At risk learners" className="ui-card p-4">
+            <h2 className="text-sm font-semibold text-text">At risk learners</h2>
             {learners.length === 0 ? (
-                <p className="mt-2 text-sm text-gray-500">No learners are failing right now.</p>
+                <p className="mt-2 text-sm text-muted">No learners are failing right now.</p>
             ) : (
                 <table className="mt-2 w-full text-sm">
                     <thead>
-                        <tr className="text-left text-xs text-gray-500">
+                        <tr className="text-left text-xs text-muted">
                             <th className="py-2 font-medium">Learner</th>
                             <th className="py-2 font-medium">Assessment</th>
                             <th className="py-2 font-medium">Last score</th>
@@ -136,11 +136,11 @@ export function AtRiskLearners({ learners, onSent }: AtRiskLearnersProps) {
                         {learners.map((learner) => {
                             const state = notified[learner.userId];
                             return (
-                                <tr key={`${learner.userId}-${learner.assessmentId}`} data-testid="at-risk-row" className="border-t border-gray-100">
-                                    <td className="py-2 text-gray-900">{learner.firstName} {learner.lastName}</td>
-                                    <td className="py-2 text-gray-700">{learner.assessmentTitle}</td>
-                                    <td className="py-2 text-gray-700">{learner.lastScore}% (pass {learner.passingScore}%)</td>
-                                    <td className={`py-2 font-medium ${learner.attemptsLeft <= 1 ? "text-red-700" : "text-gray-700"}`}>
+                                <tr key={`${learner.userId}-${learner.assessmentId}`} data-testid="at-risk-row" className="border-t border-border">
+                                    <td className="py-2 text-text">{learner.firstName} {learner.lastName}</td>
+                                    <td className="py-2 text-text-secondary">{learner.assessmentTitle}</td>
+                                    <td className="py-2 text-text-secondary">{learner.lastScore}% (pass {learner.passingScore}%)</td>
+                                    <td className={`py-2 font-medium ${learner.attemptsLeft <= 1 ? "text-danger" : "text-text-secondary"}`}>
                                         {learner.attemptsLeft}
                                     </td>
                                     <td className="py-2 text-right">
@@ -148,7 +148,7 @@ export function AtRiskLearners({ learners, onSent }: AtRiskLearnersProps) {
                                             type="button"
                                             onClick={() => nudge(learner)}
                                             disabled={state === "sending" || state === "sent"}
-                                            className="rounded-md border border-gray-300 px-2 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:text-gray-400"
+                                            className="ui-button min-h-8 px-2 py-1 text-xs"
                                         >
                                             {state === "sent" ? "Notified" : state === "error" ? "Retry" : "Notify"}
                                         </button>
@@ -166,19 +166,19 @@ export function AtRiskLearners({ learners, onSent }: AtRiskLearnersProps) {
 /** Saved admin actions newest first */
 export function AuditLog({ entries }: { entries: AuditEntry[] }) {
     return (
-        <section aria-label="Recent admin activity" className="rounded-lg border border-gray-200 bg-white p-4">
-            <h2 className="text-sm font-semibold text-gray-900">Recent admin activity</h2>
+        <section aria-label="Recent admin activity" className="ui-card p-4">
+            <h2 className="text-sm font-semibold text-text">Recent admin activity</h2>
             {entries.length === 0 ? (
-                <p className="mt-2 text-sm text-gray-500">No admin actions recorded yet.</p>
+                <p className="mt-2 text-sm text-muted">No admin actions recorded yet.</p>
             ) : (
-                <ul className="mt-2 divide-y divide-gray-100 text-sm">
+                <ul className="mt-2 divide-y divide-border text-sm">
                     {entries.map((entry) => (
                         <li key={entry.auditId} data-testid="audit-row" className="flex items-start justify-between gap-4 py-2">
                             <div>
-                                <p className="text-gray-900">{entry.detail}</p>
-                                <p className="text-xs text-gray-500">{entry.adminName} · {entry.action}</p>
+                                <p className="text-text">{entry.detail}</p>
+                                <p className="text-xs text-muted">{entry.adminName} · {entry.action}</p>
                             </div>
-                            <time dateTime={entry.createdAt} className="shrink-0 text-xs text-gray-500">
+                            <time dateTime={entry.createdAt} className="shrink-0 text-xs text-muted">
                                 {new Date(entry.createdAt).toLocaleString("en-US")}
                             </time>
                         </li>

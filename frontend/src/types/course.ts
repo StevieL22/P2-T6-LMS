@@ -3,10 +3,10 @@ export type CourseStatus = "DRAFT" | "AVAILABLE" | "ARCHIVED" | "UNAVAILABLE";
 export interface Course {
     courseId: number;
     trainerId: number;
-    category: number;
-    categoryName: string;
+    category: number | null;
+    categoryName: string | null;
     courseName: string;
-    description: string;
+    description: string | null;
     status: CourseStatus;
 }
 

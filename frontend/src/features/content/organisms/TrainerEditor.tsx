@@ -76,17 +76,17 @@ export function TrainerEditor({ client, initial }: { client: ContentApi; initial
         <ActionButton primary disabled={busy} onClick={() => setEditing({ kind: "module", position: nextPosition(content.modules) })}>Add module</ActionButton>
         <ActionButton disabled={busy} onClick={() => change(() => Promise.resolve(), "Curriculum refreshed.")}>Refresh</ActionButton>
       </div>
-      {error && !editing && <p role="alert" className="mb-3 text-rose-300">{error}</p>}
-      {notice && <p role="status" className="mb-3 text-emerald-200">{notice}</p>}
+      {error && !editing && <p role="alert" className="mb-3 text-danger">{error}</p>}
+      {notice && <p role="status" className="mb-3 text-success">{notice}</p>}
       {editing && (
         <EditorForm key={JSON.stringify(editing)} target={editing} busy={busy} error={error}
           submit={submit} cancel={() => { setEditing(undefined); setError(""); }} />
       )}
       {content.modules.length === 0 && <p>No modules yet. Add a module to start the curriculum.</p>}
       {content.modules.map((module) => (
-        <article key={module.id} className="mb-4 rounded-xl border border-[#364260] bg-[#222b46] p-5">
+        <article key={module.id} className="ui-card mb-4 p-5">
           <h2 className="text-xl font-semibold">{module.title}{!module.active && " (Inactive)"}</h2>
-          {module.description && <p className="mt-1 text-sm text-[#b7c2e3]">{module.description}</p>}
+          {module.description && <p className="mt-1 text-sm text-muted">{module.description}</p>}
           {module.active && (
             <div className="my-3 flex flex-wrap gap-2">
               <ActionButton disabled={busy} onClick={() => setEditing({ kind: "module", existing: module, position: module.position })}>Edit module</ActionButton>
@@ -101,9 +101,9 @@ export function TrainerEditor({ client, initial }: { client: ContentApi; initial
             </div>
           )}
           {module.lessons.map((lesson) => (
-            <section key={lesson.id} className="mt-3 border-t border-[#364260] pt-3">
+            <section key={lesson.id} className="mt-3 border-t border-border pt-3">
               <h3 className="font-semibold">{lesson.title}{!lesson.active && " (Inactive)"}</h3>
-              <p className="text-sm text-[#b7c2e3]">{lesson.required ? "Required" : "Optional"} · {lesson.lessonType}</p>
+              <p className="text-sm text-muted">{lesson.required ? "Required" : "Optional"} · {lesson.lessonType}</p>
               {module.active && lesson.active && (
                 <div className="my-2 flex flex-wrap gap-2">
                   <ActionButton disabled={busy} onClick={() => setEditing({ kind: "lesson", moduleId: module.id, existing: lesson, position: lesson.position })}>Edit lesson</ActionButton>
@@ -156,7 +156,7 @@ function EditorForm({ target, busy, error, submit, cancel }: {
   return (
     <dialog ref={dialog} aria-labelledby="m3-editor-title"
       onCancel={(event) => { event.preventDefault(); if (!busy) cancel(); }}
-      className="fixed inset-0 m-auto max-h-[90svh] w-[min(32rem,calc(100vw-2rem))] overflow-auto rounded-2xl border border-[#465272] bg-[#222b46] p-5 text-[#eef1ff] shadow-2xl backdrop:bg-[#070b19]/80 md:p-7">
+      className="fixed inset-0 m-auto max-h-[90svh] w-[min(32rem,calc(100vw-2rem))] overflow-auto rounded-xl border border-border bg-surface p-5 text-text shadow-2xl backdrop:bg-black/50 md:p-7">
     <form onSubmit={submit} className="grid gap-4">
       <h2 id="m3-editor-title" className="text-lg font-semibold">{target.existing ? "Edit" : "Add"} {target.kind}</h2>
       <Field label="Title"><input className={inputStyle} name="title" required maxLength={target.kind === "module" ? 50 : undefined} defaultValue={target.existing?.title} autoFocus /></Field>

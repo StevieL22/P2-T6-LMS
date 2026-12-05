@@ -21,6 +21,8 @@ public class Course {
     @Enumerated(EnumType.STRING)
     @Column(name = "status")
     private CourseStatus status;
+    @Column(name = "is_active")
+    private Boolean active;
 
     public Course(Long courseId, Long trainerId, String courseName, String description, Category category, CourseStatus status) {
         this.courseId = courseId;
@@ -58,6 +60,9 @@ public class Course {
     public CourseStatus getStatus() {
         return status;
     }
+    public Boolean getActive() {
+        return active;
+    }
     //----------------------------------------------------------------------------------------------------------------------
 
     public void setTrainerId(Long trainerId) {
@@ -78,5 +83,9 @@ public class Course {
 
     public void setStatus(CourseStatus status) {
         this.status = status;
+    }
+
+    public void setActive(Boolean active) {
+        this.active = active;
     }
 }

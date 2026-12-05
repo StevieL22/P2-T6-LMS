@@ -2,8 +2,8 @@
 .dashboard {
     min-height: 100vh;
     padding: 40px;
-    background: #f4f6fb;
-    color: #1e293b;
+    background: var(--background);
+    color: var(--text);
 }
 
 .header {
@@ -17,28 +17,28 @@
     font-size: 28px;
     font-weight: 700;
     margin: 0 0 8px;
-    color: #172554;
+    color: var(--primary);
 }
 
 .heading p {
     margin: 0;
-    color: #64748b;
+    color: var(--muted);
     font-size: 14px;
 }
 
 .logoutButton {
     padding: 10px 18px;
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--border);
     border-radius: 8px;
-    background: white;
-    color: #334155;
+    background: var(--surface);
+    color: var(--text-secondary);
     font-weight: 600;
     cursor: pointer;
     transition: background 0.2s;
 }
 
 .logoutButton:hover {
-    background: #f1f5f9;
+    background: var(--surface-subtle);
 }
 
 .welcome {
@@ -51,7 +51,7 @@
 }
 
 .welcome p {
-    color: #64748b;
+    color: var(--muted);
     margin: 0;
 }
 
@@ -64,14 +64,14 @@
 
 .statCard {
     background: white;
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--border);
     border-radius: 12px;
     padding: 22px;
     box-shadow: 0 2px 8px rgb(15 23 42 / 4%);
 }
 
 .statLabel {
-    color: #64748b;
+    color: var(--muted);
     font-size: 13px;
     font-weight: 600;
     margin: 0 0 12px;
@@ -80,13 +80,13 @@
 .statValue {
     font-size: 30px;
     font-weight: 700;
-    color: #172554;
+    color: var(--primary);
     margin: 0;
 }
 
 .section {
     background: white;
-    border: 1px solid #e2e8f0;
+    border: 1px solid var(--border);
     border-radius: 12px;
     padding: 24px;
     box-shadow: 0 2px 8px rgb(15 23 42 / 4%);
@@ -103,12 +103,12 @@
 .sectionHeader h2 {
     margin: 0 0 6px;
     font-size: 20px;
-    color: #172554;
+    color: var(--primary);
 }
 
 .sectionHeader p {
     margin: 0;
-    color: #64748b;
+    color: var(--muted);
     font-size: 14px;
 }
 
@@ -116,7 +116,7 @@
     padding: 10px 16px;
     border: none;
     border-radius: 8px;
-    background: #2563eb;
+    background: var(--primary);
     color: white;
     font-weight: 600;
     cursor: pointer;
@@ -124,7 +124,7 @@
 }
 
 .primaryButton:hover {
-    background: #1d4ed8;
+    background: var(--primary-hover);
 }
 
 .primaryButton:disabled {
@@ -146,8 +146,8 @@
 
 .userTable th {
     padding: 14px 16px;
-    background: #f8fafc;
-    color: #64748b;
+    background: var(--surface-subtle);
+    color: var(--muted);
     font-size: 12px;
     font-weight: 700;
     text-transform: uppercase;
@@ -157,32 +157,32 @@
 
 .userTable td {
     padding: 16px;
-    border-bottom: 1px solid #e2e8f0;
-    color: #334155;
+    border-bottom: 1px solid var(--border);
+    color: var(--text-secondary);
     white-space: nowrap;
 }
 
 .userTable tbody tr:hover {
-    background: #f8fafc;
+    background: var(--surface-subtle);
 }
 
 .userName {
     font-weight: 600;
-    color: #172554;
+    color: var(--primary);
 }
 
 .roleSelect {
     padding: 8px 10px;
-    border: 1px solid #cbd5e1;
+    border: 1px solid var(--border);
     border-radius: 7px;
-    background: white;
-    color: #334155;
+    background: var(--surface);
+    color: var(--text-secondary);
     font-size: 13px;
 }
 
 .roleSelect:focus {
-    outline: 2px solid #93c5fd;
-    border-color: #2563eb;
+    outline: 2px solid var(--focus);
+    border-color: var(--primary);
 }
 
 .actionButton {
@@ -190,15 +190,15 @@
     padding: 8px 12px;
     border: none;
     border-radius: 7px;
-    background: #e0eaff;
-    color: #1d4ed8;
+    background: var(--primary-soft);
+    color: var(--primary-hover);
     font-size: 12px;
     font-weight: 700;
     cursor: pointer;
 }
 
 .actionButton:hover {
-    background: #bfdbfe;
+    background: var(--primary-soft);
 }
 
 .actionButton:disabled {
@@ -216,21 +216,21 @@
 }
 
 .activeBadge {
-    background: #dcfce7;
-    color: #166534;
+    background: var(--success-soft);
+    color: var(--success);
 }
 
 .inactiveBadge {
-    background: #fee2e2;
-    color: #991b1b;
+    background: var(--danger-soft);
+    color: var(--danger);
 }
 
 .error {
     margin: 16px 0;
     padding: 12px 14px;
     border-radius: 8px;
-    background: #fee2e2;
-    color: #991b1b;
+    background: var(--danger-soft);
+    color: var(--danger);
     font-size: 14px;
 }
 
@@ -238,15 +238,15 @@
     margin: 16px 0;
     padding: 12px 14px;
     border-radius: 8px;
-    background: #dcfce7;
-    color: #166534;
+    background: var(--success-soft);
+    color: var(--success);
     font-size: 14px;
 }
 
 .emptyState {
     padding: 32px;
     text-align: center;
-    color: #64748b;
+    color: var(--muted);
 }
 
 @media (max-width: 900px) {
@@ -290,21 +290,21 @@
 }
 
 .deactivateButton {
-    background: #fee2e2;
-    color: #991b1b;
+    background: var(--danger-soft);
+    color: var(--danger);
 }
 
 .deactivateButton:hover {
-    background: #fecaca;
+    background: var(--danger-soft);
 }
 
 .activateButton {
-    background: #dcfce7;
-    color: #166534;
+    background: var(--success-soft);
+    color: var(--success);
 }
 
 .activateButton:hover {
-    background: #bbf7d0;
+    background: var(--success-soft);
 }
 
 .statusButton:disabled {

@@ -16,18 +16,19 @@ export default function CourseCard({
     return (
         <article className={`course-card${isSelected ? " selected" : ""}`}>
             <h3>{course.courseName}</h3>
-            <p>{course.description}</p>
+            <p>{course.description || "No description provided."}</p>
             <div className="course-meta">
                 <span>Status: {course.status}</span>
             </div>
             <details className="course-details">
                 <summary>Details</summary>
-                <p>Category: {course.categoryName}</p>
+                <p>Category: {course.categoryName ?? "Uncategorized"}</p>
             </details>
             <button
                 type="button"
                 disabled={!isAvailable}
                 onClick={() => onSelect(course.courseId)}
+                className={`ui-button${isAvailable ? " ui-button--primary" : ""}`}
             >
                 {!isAvailable
                     ? "Unavailable"

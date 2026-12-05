@@ -5,9 +5,9 @@ import type {
 } from "./types";
 
 /** Every request stays under one course and uses the current user's authorization header. */
-export function contentApi(courseId: number, authorization: string) {
+export function contentApi(courseId: number, authorization?: string) {
   const root = `/api/v1/courses/${courseId}/content`;
-  const config = { headers: { Authorization: authorization } };
+  const config = authorization ? { headers: { Authorization: authorization } } : undefined;
   const modules = `${root}/modules`;
   const lessons = (moduleId: number) => `${modules}/${moduleId}/lessons`;
   const lesson = (moduleId: number, lessonId: number) => `${lessons(moduleId)}/${lessonId}`;

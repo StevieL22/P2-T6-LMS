@@ -101,8 +101,8 @@ function NotificationsView() {
         <main className="mx-auto max-w-3xl">
             <div className="mb-6 flex items-center justify-between">
                 <div>
-                    <h1 className="text-2xl font-bold text-gray-900">Notifications</h1>
-                    <p className="text-sm text-gray-500">Updates about your enrolments, assessments and courses.</p>
+                    <h1 className="page-title">Notifications</h1>
+                    <p className="text-sm text-muted">Updates about your enrolments, assessments and courses.</p>
                 </div>
                 <NotificationBell />
             </div>

@@ -64,8 +64,8 @@ export default function AdminReportsPage() {
         <main className="mx-auto max-w-5xl">
             <div className="mb-6 flex items-center justify-between">
                 <div>
-                    <h1 className="text-2xl font-bold text-gray-900">Reports</h1>
-                    <p className="text-sm text-gray-500">
+                    <h1 className="page-title">Reports</h1>
+                    <p className="text-sm text-muted">
                         {summary ? `Updated ${new Date(summary.generatedAt).toLocaleString("en-US")}` : "LMS activity at a glance."}
                     </p>
                 </div>
@@ -73,16 +73,16 @@ export default function AdminReportsPage() {
                     type="button"
                     onClick={reload}
                     disabled={loading}
-                    className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:text-gray-400"
+                    className="ui-button min-h-8 px-3 py-1.5"
                 >
                     Refresh
                 </button>
             </div>
 
             {error ? (
-                <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm">
-                    <p className="text-red-700">{error}</p>
-                    <button type="button" onClick={reload} className="mt-2 font-medium text-blue-700 hover:underline">
+                <div role="alert" className="ui-card p-4 text-sm">
+                    <p className="text-danger">{error}</p>
+                    <button type="button" onClick={reload} className="mt-2 font-medium text-primary hover:underline">
                         Retry
                     </button>
                 </div>
@@ -98,7 +98,7 @@ export default function AdminReportsPage() {
                     <AuditLog entries={audit} />
                 </div>
             ) : (
-                <p className="text-sm text-gray-500">Loading report...</p>
+                <p className="text-sm text-muted">Loading report...</p>
             )}
         </main>
     );

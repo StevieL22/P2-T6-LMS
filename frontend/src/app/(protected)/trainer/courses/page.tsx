@@ -97,11 +97,12 @@ export default function TrainerCoursesPage() {
                     {courses.map((course) => (
                         <article key={course.courseId} className="course-card">
                             <h2>{course.courseName}</h2>
-                            <p>{course.description}</p>
-                            <p>Category: {course.categoryName}</p>
+                            <p>{course.description || "No description provided."}</p>
+                            <p>Category: {course.categoryName ?? "Uncategorized"}</p>
                             <p>Status: {course.status}</p>
                             <button
                                 type="button"
+                                className="ui-button"
                                 onClick={() => {
                                     setShowCreateForm(false);
                                     setSelectedCourse(course);

@@ -10,12 +10,16 @@ import com.revature.lms.course.dto.CourseDTO;
 import com.revature.lms.course.dto.CreateCourseRequest;
 import com.revature.lms.course.dto.UpdateCourseRequest;
 import com.revature.lms.course.service.CourseService;
+import com.revature.lms.identity.domain.enums.RoleName;
+import com.revature.lms.identity.security.LmsUserPrincipal;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
@@ -55,13 +59,13 @@ class CourseControllerTest {
 
     @Test
     void getCoursesByTrainerReturnsTrainerCourses() throws Exception {
-        when(courseService.getCoursesByTrainer(21L)).thenReturn(List.of());
+        when(courseService.getCoursesByTrainer(21L, 21L, false)).thenReturn(List.of());
 
-        mockMvc.perform(get("/api/courses/trainer/21"))
+        mockMvc.perform(get("/api/courses/trainer/21").principal(trainerAuthentication()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray());
 
-        verify(courseService).getCoursesByTrainer(21L);
+        verify(courseService).getCoursesByTrainer(21L, 21L, false);
     }
 
     @Test
@@ -84,9 +88,11 @@ class CourseControllerTest {
                 "Java", "Basics", CourseStatus.AVAILABLE, 7L, 21L);
         CourseDTO response = new CourseDTO(9L, "Java", "Basics", CourseStatus.AVAILABLE,
                 21L, 7L, "Programming");
-        when(courseService.addCourse(any(CreateCourseRequest.class))).thenReturn(response);
+        when(courseService.addCourse(any(CreateCourseRequest.class), eq(21L), eq(false)))
+                .thenReturn(response);
 
         mockMvc.perform(post("/api/courses")
+                        .principal(trainerAuthentication())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
@@ -96,12 +102,13 @@ class CourseControllerTest {
 
     @Test
     void createCourseReturnsConflictForDuplicate() throws Exception {
-        when(courseService.addCourse(any(CreateCourseRequest.class)))
+        when(courseService.addCourse(any(CreateCourseRequest.class), eq(21L), eq(false)))
                 .thenThrow(new CourseExistsException("You already have a course with this name."));
         CreateCourseRequest request = new CreateCourseRequest(
                 "Java", "Basics", CourseStatus.AVAILABLE, 7L, 21L);
 
         mockMvc.perform(post("/api/courses")
+                        .principal(trainerAuthentication())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isConflict())
@@ -117,12 +124,22 @@ class CourseControllerTest {
         request.setCategory(8L);
         CourseDTO response = new CourseDTO(4L, "Spring", "Spring basics",
                 CourseStatus.AVAILABLE, 21L, 8L, "Frameworks");
-        when(courseService.updateCourse(eq(4L), any(UpdateCourseRequest.class))).thenReturn(response);
+        when(courseService.updateCourse(eq(4L), any(UpdateCourseRequest.class), eq(21L), eq(false)))
+                .thenReturn(response);
 
         mockMvc.perform(put("/api/courses/4")
+                        .principal(trainerAuthentication())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.courseName").value("Spring"));
+    }
+
+    private UsernamePasswordAuthenticationToken trainerAuthentication() {
+        return UsernamePasswordAuthenticationToken.authenticated(
+                new LmsUserPrincipal(21L, "trainer@example.test", RoleName.TRAINER),
+                "access-token",
+                List.of(new SimpleGrantedAuthority("ROLE_TRAINER"))
+        );
     }
 }

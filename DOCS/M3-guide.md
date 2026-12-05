@@ -2,7 +2,22 @@
 
 M3 lets trainers build an ordered curriculum and lets enrolled learners open the content, use supplementary resources, and track their progress. The standalone demo uses the same Next.js screens, Spring controllers, services, JPA entities, and PostgreSQL tables used by the M3 feature.
 
-The M3 routes follow the supplied navy and violet theme. The trainer uses a modal to edit content, and the learner uses a curriculum sidebar and a lesson panel that stack on narrow screens.
+The M3 routes use the shared LMS design tokens. The trainer uses a modal to edit content, and the learner uses a curriculum sidebar and a lesson panel that stack on narrow screens.
+
+## Normal M1/JWT integration
+
+Sign in through `/auth` and use the shared authenticated navigation's
+**Learning content** link. `/content` offers the workspace allowed for the
+current role. The editor and learner pages use the M1 session token through
+the shared Axios client instead of asking for a manually pasted token.
+Direct-route role checks are backed by backend ownership and enrollment checks.
+
+The M2 `AVAILABLE` status is treated as published by M3; legacy `PUBLISHED`
+rows remain readable for compatibility. Trainer/admin content access resolves
+ownership from `monolith.course`. Learner access checks
+`monolith.enrollment` for `ACTIVE` or `COMPLETED` rows. The repository has no
+enrollment API, so a newly registered learner cannot open a course until a
+valid enrollment exists.
 
 ## Start the local demo
 
@@ -14,15 +29,16 @@ Use Java 25, Maven, Node 24, the existing frontend dependencies, and a local Pos
    createdb -h 127.0.0.1 -p 5432 -U your_local_postgres_user lms_m3_demo
    ```
 
-2. Start the backend with two distinct passwords you choose for the local demo accounts. The prompts keep input out of shell history. Set PostgreSQL's actual password when prompted. The optional MySQL datasource still uses the team's existing configuration.
+2. Start the backend with two distinct passwords you choose for the local demo accounts. The prompts keep input out of shell history. Set PostgreSQL's actual password when prompted. The demo uses PostgreSQL only.
 
    ```sh
-   printf 'PostgreSQL password: '; stty -echo; read -r POSTGRES_PASSWORD; stty echo; printf '\n'
+   printf 'PostgreSQL password: '; stty -echo; read -r DB_PASSWORD; stty echo; printf '\n'
    printf 'M3 trainer password: '; stty -echo; read -r M3_DEMO_TRAINER_PASSWORD; stty echo; printf '\n'
    printf 'M3 learner password: '; stty -echo; read -r M3_DEMO_LEARNER_PASSWORD; stty echo; printf '\n'
-   export POSTGRES_PASSWORD M3_DEMO_TRAINER_PASSWORD M3_DEMO_LEARNER_PASSWORD
-   export POSTGRES_USERNAME=your_local_postgres_user
-   export SPRING_DATASOURCE_URL=jdbc:postgresql://127.0.0.1:5432/lms_m3_demo
+   export DB_PASSWORD M3_DEMO_TRAINER_PASSWORD M3_DEMO_LEARNER_PASSWORD
+   export DB_USERNAME=your_local_postgres_user
+   export DB_URL=jdbc:postgresql://127.0.0.1:5432/lms_m3_demo?currentSchema=monolith
+   export JWT_SECRET_BASE64="$(openssl rand -base64 32)"
    export SPRING_PROFILES_ACTIVE=dev,m3-demo
    export SERVER_PORT=8080
    cd backend
@@ -62,7 +78,7 @@ Use Java 25, Maven, Node 24, the existing frontend dependencies, and a local Pos
 | 403 or 404 | Check the role, printed course ID, course publication, ownership, and active enrollment. |
 | 409 when saving a position | Refresh the editor and choose a free position. Inactive siblings still occupy their positions. Use the move buttons to swap active siblings. |
 | MongoDB monitor reports connection refused | The shared application starts a Mongo client. If nothing is listening locally, it logs a refusal. M3 persists to PostgreSQL and its tested flows can continue. |
-| Outside demo mode, the API reports 503 | Implement the team's `ContentAccess` adapter and run behind the M1 security configuration. |
+| API reports 503 outside the demo | Confirm the normal M1/JWT profile is active and the `MonolithContentAccess` bean is available. |
 
 ## Architecture and request flow
 
@@ -92,10 +108,11 @@ flowchart LR
 | `ModuleRequest`, `LessonRequest`, `ResourceRequest`, `ReorderRequest`, `ProgressRequest` | Define accepted JSON fields. Bean Validation checks required values, lengths, positive IDs and positions, and nested list values. |
 | `ModuleResponse`, `LessonResponse`, `ResourceResponse`, `CourseContentResponse`, `LessonProgressResponse`, `CourseProgressResponse` | Define response JSON independently of JPA and include derived progress information. |
 | `ContentController` and `ContentErrors` | Translate HTTP into service calls and expose Swagger operations. The scoped advice reports validation and conflict errors without exposing SQL. M1's filter chain owns authentication failures during team integration. |
-| `ContentPermissions` and `ContentAccess` | Apply ownership, publication, and enrollment checks. The interface lets M2 and M4 supply facts through service calls. The default identity resolver reads a verified JWT subject already supplied by Spring Security. |
+| `ContentPermissions` and `ContentAccess` | Apply ownership, publication, and enrollment checks. `MonolithContentAccess` reads course ownership/status and existing eligible enrollments from the shared tables. The default identity resolver reads the verified numeric JWT subject supplied by Spring Security. |
 | `ContentService` | Manages curriculum and filters learner content. Reordering locks siblings and moves active rows through temporary unused positions before assigning their final slots. Both writes commit or roll back together. Inactive rows retain their positions. |
 | `ProgressService` | Updates progress in a transaction. Retries keep the original timestamps and cannot reverse completion. The summary counts active required lessons in active modules. Zero required lessons means there is no required content left. |
 | `ContentResponses` | Converts entities to response records and represents missing progress as `NOT_STARTED`. |
+| `MonolithContentAccess` | Resolves trainer ownership, publication status, active state, and existing eligible enrollments from the shared M2/M4 tables in normal JWT mode. |
 | `DemoContentAccess`, `DemoContentSecurity`, `DemoOpenApi` | Supply fixture-based access, two local accounts, and matching Swagger auth. They require the development and M3 demo profiles and are disabled in stage and production. The demo server binds to loopback. |
 
 ### Frontend components to know
@@ -104,15 +121,15 @@ flowchart LR
 | --- | --- |
 | `ActionButton` | An atom that gives standard buttons consistent interaction and focus styles. |
 | `Field`, `OrderControls`, `LessonBody` | Molecules for labeled form fields, sibling move controls, and content/resource rendering. URL links are checked before they become clickable. |
-| `ContentWorkspace` | Opens a course for the selected role and owns temporary in-memory credentials. The API still enforces access. |
-| `ContentShell` | Applies the shared M3 navigation and navy workspace theme to the three feature routes. |
+| `ContentWorkspace` | Opens a course for the authenticated role in normal mode. Temporary credentials are used only by the isolated demo mode. The API enforces access in both modes. |
+| `ContentShell` | Reuses the authenticated app navigation and shared design tokens; the isolated demo has its own entry header. |
 | `TrainerEditor` and `EditorForm` | Present modules, lessons and resources, gather form values, and refresh from PostgreSQL-backed APIs after a write. The first proposed position is one past all occupied positions. |
 | `LearnerCourse` | Chooses an in-progress lesson on entry when available, displays required and optional statuses, and refreshes the progress summary after a write. |
 | `contentApi.ts` and `types.ts` | Send typed requests through the team's existing Axios instance and describe the request and response shapes. |
 
 ## API reference
 
-All paths below are relative to `/api/v1/courses/{courseId}/content`. IDs and positions are positive integers. Outside demo mode, send `Authorization: Bearer <M1 access token>`. In the local demo, use the HTTP Basic credentials for the selected role. `Owner` includes an admin and the owning trainer. `Learner` means the authenticated learner must meet the enrollment policy for a published, active course.
+All paths below are relative to `/api/v1/courses/{courseId}/content`. IDs and positions are positive integers. Normal app requests use `Authorization: Bearer <M1 access token>` from the shared frontend API client. In the local demo, use the HTTP Basic credentials for the selected role. `Owner` includes an admin and the owning trainer. `Learner` means the authenticated learner must meet the enrollment policy for a published, active course.
 
 | Method | Path | Role | Request | Success |
 | --- | --- | --- | --- | --- |
@@ -174,11 +191,11 @@ cd frontend
 npx cypress run
 ```
 
-## Team integration handoff
+## Team integration status
 
-- **M1:** Use the shared JWT filter, role authorities, login flow, and frontend session. Replace the standalone access-token form with the shared session adapter when available. The current backend resolver expects the signed subject to be the numeric user ID, as in the inspected M1 converter.
-- **M2:** Implement `ContentAccess.findCourse` through the course service. Supply owner ID, active state, and publication state. Link the course editor or details page to the trainer route.
-- **M4:** Implement `ContentAccess.findEligibleEnrollment` through the enrollment service and agree on allowed states. Enrollment and assessment completion remain M4 responsibilities. M4 can consume M3's required-content completion through an agreed application interface.
+- **M1:** Integrated. The frontend uses the shared session and JWT API client; the backend resolver accepts the verified numeric subject from M1's converter.
+- **M2:** Integrated. `MonolithContentAccess` reads course owner, active state, and publication status from the existing tables. `AVAILABLE` is the current published status; `PUBLISHED` is accepted for legacy/demo records.
+- **M4:** Enrollment creation and its API remain unavailable in this repository. M3 reads existing `ACTIVE` or `COMPLETED` enrollment rows; enrollment/assessment completion and any cross-module completion contract remain M4 responsibilities.
 - **M5 and M6:** Agree on completion read contracts or events if reviews and notifications need M3 data. The demo does not write review or notification data.
 - **Resource policy:** Resource metadata can be created and edited. `lesson_resource` has no soft-delete flag, so resource removal needs a team-approved policy. Video lessons open their linked video. Uploading, streaming, and transcoding are outside this implementation.
 - **Scale:** Curriculum reads use straightforward queries per module and lesson. If large courses warrant it, measure and batch those reads. Concurrent position conflicts are resolved by PostgreSQL constraints and reported as 409.

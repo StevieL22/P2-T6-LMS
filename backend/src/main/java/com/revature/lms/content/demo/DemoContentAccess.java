@@ -33,8 +33,13 @@ class DemoContentAccess implements ContentAccess {
                 FROM monolith.course c JOIN monolith."user" u ON c.trainer_id = u.user_id
                 WHERE c.course_id = ? AND u.email = 'm3-trainer@example.test'
                     AND c.name LIKE '[M3 DEMO] %'
-                """, (row, index) -> new Course(row.getLong("trainer_id"),
-                "PUBLISHED".equals(row.getString("status")), row.getBoolean("is_active")), courseId)
+                """, (row, index) -> {
+            String status = row.getString("status");
+            Boolean activeFlag = row.getObject("is_active", Boolean.class);
+            boolean active = !Boolean.FALSE.equals(activeFlag) && !"ARCHIVED".equals(status);
+            boolean published = "AVAILABLE".equals(status) || "PUBLISHED".equals(status);
+            return new Course(row.getLong("trainer_id"), published, active);
+        }, courseId)
                 .stream().findFirst();
     }
 

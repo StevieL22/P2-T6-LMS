@@ -21,7 +21,7 @@ import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
-/** Isolated local accounts for a standalone demo while M1 integration is pending. */
+/** Isolated local accounts for the standalone M3 demo profile. */
 @Configuration(proxyBeanMethods = false)
 @Profile("dev & m3-demo & !prod & !stage")
 class DemoContentSecurity {

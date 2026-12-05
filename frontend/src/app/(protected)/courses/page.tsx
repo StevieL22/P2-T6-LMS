@@ -19,16 +19,19 @@ export default function CoursesPage() {
         void getAllCourses()
             .then((courses) => {
                 if (!active) return;
-                const grouped = courses.reduce<Record<number, CourseSelection>>(
+                const grouped = courses.reduce<Record<string, CourseSelection>>(
                     (groups, course) => {
-                        if (!groups[course.category]) {
-                            groups[course.category] = {
-                                heading: course.categoryName,
+                        const categoryKey = course.category == null
+                            ? "uncategorized"
+                            : String(course.category);
+                        if (!groups[categoryKey]) {
+                            groups[categoryKey] = {
+                                heading: course.categoryName ?? "Uncategorized",
                                 subheading: "",
                                 courses: [],
                             };
                         }
-                        groups[course.category].courses.push(course);
+                        groups[categoryKey].courses.push(course);
                         return groups;
                     },
                     {},
@@ -67,7 +70,7 @@ export default function CoursesPage() {
             ...section,
             courses: section.courses.filter((course: Course) =>
                 course.courseName.toLowerCase().includes(normalizedQuery) ||
-                course.description.toLowerCase().includes(normalizedQuery) ||
+                (course.description ?? "").toLowerCase().includes(normalizedQuery) ||
                 section.heading.toLowerCase().includes(normalizedQuery),
             ),
         }))

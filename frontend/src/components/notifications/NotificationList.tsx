@@ -38,11 +38,11 @@ export default function NotificationList({
     onRetry,
 }: NotificationListProps) {
     const tabClass = (active: boolean) =>
-        `rounded-md px-3 py-1.5 text-sm font-medium ${active ? "bg-gray-900 text-white" : "text-gray-700 hover:bg-gray-100"}`;
+        `rounded-md px-3 py-1.5 text-sm font-medium ${active ? "bg-primary text-white" : "text-text-secondary hover:bg-surface-subtle"}`;
 
     return (
-        <section aria-label="Notifications list" className="rounded-lg border border-gray-200 bg-white">
-            <div className="flex items-center justify-between border-b border-gray-200 px-4 py-3">
+        <section aria-label="Notifications list" className="ui-card">
+            <div className="flex items-center justify-between border-b border-border px-4 py-3">
                 <div role="tablist" aria-label="Filter notifications" className="flex gap-2">
                     <button type="button" role="tab" aria-selected={filter === "all"} className={tabClass(filter === "all")} onClick={() => onFilterChange("all")}>
                         All
@@ -51,12 +51,12 @@ export default function NotificationList({
                         Unread ({unreadCount})
                     </button>
                 </div>
-                <label className="flex items-center gap-2 text-sm text-gray-700">
+                <label className="flex items-center gap-2 text-sm text-text-secondary">
                     Priority
                     <select
                         value={priority ?? ""}
                         onChange={(event) => onPriorityChange((event.target.value || undefined) as Priority | undefined)}
-                        className="rounded-md border border-gray-300 px-2 py-1"
+                        className="form-control min-h-8 w-auto px-2 py-1 text-sm"
                     >
                         <option value="">All</option>
                         <option value="HIGH">High</option>
@@ -69,30 +69,30 @@ export default function NotificationList({
                     data-testid="mark-all-read"
                     onClick={onMarkAll}
                     disabled={unreadCount === 0}
-                    className="text-sm font-medium text-blue-700 hover:underline disabled:cursor-not-allowed disabled:text-gray-400 disabled:no-underline"
+                    className="text-sm font-medium text-primary hover:underline disabled:cursor-not-allowed disabled:text-muted disabled:no-underline"
                 >
                     Mark all read
                 </button>
             </div>
 
             {loading ? (
-                <p className="px-4 py-10 text-center text-sm text-gray-500">Loading notifications...</p>
+                <p className="px-4 py-10 text-center text-sm text-muted">Loading notifications...</p>
             ) : error ? (
                 <div role="alert" className="px-4 py-10 text-center text-sm">
-                    <p className="text-red-700">{error}</p>
-                    <button type="button" onClick={onRetry} className="mt-2 font-medium text-blue-700 hover:underline">
+                    <p className="text-danger">{error}</p>
+                    <button type="button" onClick={onRetry} className="mt-2 font-medium text-primary hover:underline">
                         Retry
                     </button>
                 </div>
             ) : items.length === 0 ? (
                 <div className="px-4 py-10 text-center">
-                    <p className="font-medium text-gray-900">You&apos;re all caught up</p>
-                    <p className="text-sm text-gray-500">
+                    <p className="font-medium text-text">You&apos;re all caught up</p>
+                    <p className="text-sm text-muted">
                         {filter === "unread" ? "No unread notifications." : priority ? "Nothing at this priority." : "No notifications yet."}
                     </p>
                 </div>
             ) : (
-                <ul className="divide-y divide-gray-100">
+                <ul className="divide-y divide-border">
                     {items.map((n) => (
                         <NotificationItem key={n.notificationId} notification={n} onSelect={onSelect} />
                     ))}
@@ -100,14 +100,14 @@ export default function NotificationList({
             )}
 
             {totalPages > 1 && (
-                <nav aria-label="Pagination" className="flex items-center justify-between border-t border-gray-200 px-4 py-3 text-sm">
-                    <button type="button" onClick={() => onPageChange(page - 1)} disabled={page === 0} className="font-medium text-blue-700 disabled:text-gray-400">
+                <nav aria-label="Pagination" className="flex items-center justify-between border-t border-border px-4 py-3 text-sm">
+                    <button type="button" onClick={() => onPageChange(page - 1)} disabled={page === 0} className="font-medium text-primary disabled:text-muted">
                         Previous
                     </button>
-                    <span className="text-gray-600">
+                    <span className="text-muted">
                         Page {page + 1} of {totalPages}
                     </span>
-                    <button type="button" onClick={() => onPageChange(page + 1)} disabled={page >= totalPages - 1} className="font-medium text-blue-700 disabled:text-gray-400">
+                    <button type="button" onClick={() => onPageChange(page + 1)} disabled={page >= totalPages - 1} className="font-medium text-primary disabled:text-muted">
                         Next
                     </button>
                 </nav>

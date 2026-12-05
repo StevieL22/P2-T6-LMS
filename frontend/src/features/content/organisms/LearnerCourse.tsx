@@ -47,8 +47,8 @@ export function LearnerCourse({ client, content, initialProgress }: {
 
   return (
     <section aria-label="Course learning view">
-      <div className="mb-5 rounded-xl border border-[#364260] bg-[#222b46] px-5 py-4">
-        <p className="mb-2 text-sm font-semibold text-emerald-200" role="status">
+      <div className="ui-card mb-5 px-5 py-4">
+        <p className="mb-2 text-sm font-semibold text-success" role="status">
           {progress.completedRequiredLessonCount} of {progress.requiredLessonCount} required lessons complete
           {progress.contentComplete && " · Course content complete"}
         </p>
@@ -56,13 +56,13 @@ export function LearnerCourse({ client, content, initialProgress }: {
           max={Math.max(progress.requiredLessonCount, 1)}
           value={progress.requiredLessonCount === 0 ? 1 : progress.completedRequiredLessonCount} />
       </div>
-      {error && <p role="alert" className="mb-3 text-rose-300">{error}</p>}
+      {error && <p role="alert" className="mb-3 text-danger">{error}</p>}
       <div className="grid gap-4 md:grid-cols-[minmax(230px,1fr)_minmax(0,2fr)]">
-        <nav aria-label="Course lessons" className="space-y-3 rounded-xl border border-[#364260] bg-[#202943] p-5">
+        <nav aria-label="Course lessons" className="ui-card space-y-3 p-5">
           {content.modules.map((module) => (
             <section key={module.id}>
               <h2 className="font-semibold">{module.title}</h2>
-              {module.description && <p className="mb-2 text-sm text-[#b7c2e3]">{module.description}</p>}
+              {module.description && <p className="mb-2 text-sm text-muted">{module.description}</p>}
               {module.lessons.length === 0 && <p className="text-sm">No lessons yet.</p>}
               <ul className="mt-2 space-y-1">
                 {module.lessons.map((lesson) => (
@@ -83,13 +83,13 @@ export function LearnerCourse({ client, content, initialProgress }: {
           {content.modules.length === 0 && <p>No modules are available yet.</p>}
         </nav>
         {selected && (
-          <article className="space-y-4 rounded-xl border border-[#364260] bg-[#202943] p-5">
+          <article className="ui-card space-y-4 p-5">
             <h2 className="text-2xl font-semibold">{selected.title}</h2>
             <LessonBody lesson={selected} />
             <div className="flex flex-wrap gap-2">
               {status(selected.id) === "NOT_STARTED" && <ActionButton disabled={busy} onClick={() => update("IN_PROGRESS")}>Start lesson</ActionButton>}
               {status(selected.id) !== "COMPLETED" && <ActionButton primary disabled={busy} onClick={() => update("COMPLETED")}>Mark complete</ActionButton>}
-              {status(selected.id) === "COMPLETED" && <p className="font-semibold text-emerald-200">Lesson complete</p>}
+              {status(selected.id) === "COMPLETED" && <p className="font-semibold text-success">Lesson complete</p>}
             </div>
           </article>
         )}

@@ -12,10 +12,10 @@ interface StatCardProps {
 // Single KPI card used here only
 function StatCard({ label, value, hint }: StatCardProps) {
     return (
-        <div data-testid="stat-card" className="rounded-lg border border-gray-200 bg-white p-4">
-            <p className="text-sm text-gray-500">{label}</p>
-            <p className="mt-1 text-2xl font-semibold text-gray-900">{value}</p>
-            {hint && <p className="mt-1 text-xs text-gray-500">{hint}</p>}
+        <div data-testid="stat-card" className="ui-card p-4">
+            <p className="text-sm text-muted">{label}</p>
+            <p className="mt-1 text-2xl font-semibold text-text">{value}</p>
+            {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
         </div>
     );
 }
@@ -47,14 +47,14 @@ export default function ReportsSummary({ summary }: ReportsSummaryProps) {
                 <StatCard label="Pass rate" value={formatPercent(summary.passRatePercent)} />
             </div>
 
-            <section aria-label="Users by role" className="rounded-lg border border-gray-200 bg-white p-4">
-                <h2 className="text-sm font-semibold text-gray-900">Users by role</h2>
+            <section aria-label="Users by role" className="ui-card p-4">
+                <h2 className="text-sm font-semibold text-text">Users by role</h2>
                 <table className="mt-2 w-full text-sm">
                     <tbody>
                         {roles.map(([role, count]) => (
-                            <tr key={role} className="border-t border-gray-100">
-                                <td className="py-2 text-gray-700">{role.charAt(0) + role.slice(1).toLowerCase()}</td>
-                                <td className="py-2 text-right font-medium text-gray-900">{formatNumber(count)}</td>
+                            <tr key={role} className="border-t border-border">
+                                <td className="py-2 text-text-secondary">{role.charAt(0) + role.slice(1).toLowerCase()}</td>
+                                <td className="py-2 text-right font-medium text-text">{formatNumber(count)}</td>
                             </tr>
                         ))}
                     </tbody>
