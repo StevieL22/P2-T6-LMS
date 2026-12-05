@@ -4,8 +4,8 @@ import com.revature.lms.review.application.dto.PageResponse;
 import com.revature.lms.review.application.dto.PublicReviewResponse;
 import com.revature.lms.review.application.dto.RatingSummaryResponse;
 import com.revature.lms.review.application.dto.ReviewResponse;
-import com.revature.lms.review.application.dto.ReviewableEnrolmentResponse;
-import com.revature.lms.review.application.service.EnrollmentGateway.CompletedEnrollment;
+import com.revature.lms.review.application.dto.EligibleEnrolmentResponse;
+import com.revature.lms.review.application.service.EnrollmentGateway.LearnerEnrollment;
 import com.revature.lms.review.domain.entity.Review;
 import com.revature.lms.review.domain.enums.ReviewStatus;
 import com.revature.lms.review.event.ReviewSubmittedEvent;
@@ -377,24 +377,43 @@ class ReviewServiceTest {
         }
 
         @Test
-        void reviewableEnrolmentsMarkWhichAreAlreadyReviewed() {
+        void eligibleListShowsEveryEnrolmentWithItsTrainerAndWhetherItCanBeReviewed() {
             OffsetDateTime done = OffsetDateTime.parse("2026-11-20T10:00:00Z");
-            when(enrollments.findCompletedByUser(LEARNER_ID)).thenReturn(List.of(
-                    new CompletedEnrollment(13L, 3L, "React Basics", done),
-                    new CompletedEnrollment(ENROLLMENT_ID, COURSE_ID, "Java Fundamentals", done)));
+            when(enrollments.findByUser(LEARNER_ID)).thenReturn(List.of(
+                    new LearnerEnrollment(13L, 3L, "React Basics", OTHER_TRAINER_ID, "COMPLETED", done),
+                    new LearnerEnrollment(ENROLLMENT_ID, COURSE_ID, "Java Fundamentals", TRAINER_ID, "COMPLETED", done),
+                    new LearnerEnrollment(12L, 2L, "Spring Boot APIs", TRAINER_ID, "ACTIVE", null)));
             when(reviews.findByUserIdAndActiveTrueOrderByCreatedAtDesc(LEARNER_ID)).thenReturn(List.of(review(ReviewStatus.APPROVED)));
+            when(reviewers.displayNames(anyCollection())).thenReturn(Map.of(OTHER_TRAINER_ID, "Omar T.", TRAINER_ID, "Tara T."));
 
-            List<ReviewableEnrolmentResponse> list = service.getMyReviewableEnrolments(LEARNER);
+            List<EligibleEnrolmentResponse> list = service.getEligibleEnrolments(LEARNER);
 
-            assertThat(list).hasSize(2);
-            assertThat(list.get(0)).isEqualTo(new ReviewableEnrolmentResponse(13L, 3L, "React Basics", done, null, null));
-            assertThat(list.get(1).reviewId()).isEqualTo(REVIEW_ID);
-            assertThat(list.get(1).reviewStatus()).isEqualTo(ReviewStatus.APPROVED);
+            assertThat(list).containsExactly(
+                    new EligibleEnrolmentResponse(13L, 3L, "React Basics", "Omar T.", "COMPLETED", done, true, null, null),
+                    new EligibleEnrolmentResponse(ENROLLMENT_ID, COURSE_ID, "Java Fundamentals", "Tara T.", "COMPLETED", done,
+                            false, REVIEW_ID, ReviewStatus.APPROVED),
+                    new EligibleEnrolmentResponse(12L, 2L, "Spring Boot APIs", "Tara T.", "ACTIVE", null, false, null, null));
         }
 
         @Test
-        void reviewableEnrolmentsAreForLearnersOnly() {
-            assertThatThrownBy(() -> service.getMyReviewableEnrolments(TRAINER)).isInstanceOf(ReviewAccessDeniedException.class);
+        void eligibleListUsesOneNameLookupForAllTrainers() {
+            when(enrollments.findByUser(LEARNER_ID)).thenReturn(List.of(
+                    new LearnerEnrollment(ENROLLMENT_ID, COURSE_ID, "Java Fundamentals", TRAINER_ID, "COMPLETED", null),
+                    new LearnerEnrollment(12L, 2L, "Spring Boot APIs", TRAINER_ID, "ACTIVE", null)));
+            when(reviews.findByUserIdAndActiveTrueOrderByCreatedAtDesc(LEARNER_ID)).thenReturn(List.of());
+            when(reviewers.displayNames(anyCollection())).thenReturn(Map.of());
+
+            List<EligibleEnrolmentResponse> list = service.getEligibleEnrolments(LEARNER);
+
+            verify(reviewers).displayNames(List.of(TRAINER_ID));
+            assertThat(list.getFirst().canReview()).isTrue();
+            assertThat(list.getFirst().trainerName()).isEqualTo("Trainer");
+        }
+
+        @Test
+        void eligibleListIsForLearnersOnly() {
+            assertThatThrownBy(() -> service.getEligibleEnrolments(TRAINER)).isInstanceOf(ReviewAccessDeniedException.class);
+            verifyNoInteractions(enrollments);
         }
     }
 

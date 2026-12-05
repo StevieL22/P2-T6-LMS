@@ -2,7 +2,7 @@ package com.revature.lms.review.repository;
 
 import com.revature.lms.review.ReviewH2;
 import com.revature.lms.review.application.service.CourseGateway.CourseInfo;
-import com.revature.lms.review.application.service.EnrollmentGateway.CompletedEnrollment;
+import com.revature.lms.review.application.service.EnrollmentGateway.LearnerEnrollment;
 import com.revature.lms.review.application.service.EnrollmentGateway.EnrollmentInfo;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -57,14 +57,20 @@ class ReviewGatewaysTest {
     }
 
     @Test
-    void listsALearnersCompletedEnrolmentsWithCourseNamesNewestFirst() {
-        List<CompletedEnrollment> completed = enrollments.findCompletedByUser(7L);
+    void listsALearnersEnrolmentsExceptCancelledCompletedFirst() {
+        List<LearnerEnrollment> mine = enrollments.findByUser(7L);
 
-        assertThat(completed).extracting(CompletedEnrollment::enrollmentId).containsExactly(13L, 11L);
-        assertThat(completed.getFirst().courseId()).isEqualTo(3L);
-        assertThat(completed.getFirst().courseName()).isEqualTo("React Basics");
-        assertThat(completed.getFirst().completedAt()).isNotNull();
-        assertThat(enrollments.findCompletedByUser(9L)).isEmpty();
+        assertThat(mine).extracting(LearnerEnrollment::enrollmentId).containsExactly(13L, 11L, 12L);
+        assertThat(mine.getFirst().courseName()).isEqualTo("React Basics");
+        assertThat(mine.getFirst().trainerId()).isEqualTo(6L);
+        assertThat(mine.getFirst().completedAt()).isNotNull();
+        assertThat(mine.getFirst().isCompleted()).isTrue();
+        LearnerEnrollment active = mine.getLast();
+        assertThat(active.courseName()).isEqualTo("Spring Boot APIs");
+        assertThat(active.status()).isEqualTo("ACTIVE");
+        assertThat(active.completedAt()).isNull();
+        assertThat(active.isCompleted()).isFalse();
+        assertThat(enrollments.findByUser(9L)).as("only a CANCELLED enrolment").isEmpty();
     }
 
     @Test

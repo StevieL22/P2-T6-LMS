@@ -89,6 +89,18 @@ abstract class ReviewFlowScenario extends ReviewWebTestSupport {
     void learnerReviewsAdminModeratesAndTheCoursePageUpdates() throws Exception {
         String body = "{\"rating\":5,\"comment\":\"Clear explanations and great labs.\"}";
 
+        // 0. the learner's list: completed course can be reviewed, the ACTIVE one cannot (shown greyed out)
+        mockMvc.perform(get("/api/v1/reviews/eligible").header(HttpHeaders.AUTHORIZATION, as(RoleName.LEARNER)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].enrolmentId").value(COMPLETED_ENROLMENT))
+                .andExpect(jsonPath("$[0].courseName").value("Java Fundamentals"))
+                .andExpect(jsonPath("$[0].trainerName").value("Tara T."))
+                .andExpect(jsonPath("$[0].canReview").value(true))
+                .andExpect(jsonPath("$[1].enrolmentId").value(ACTIVE_ENROLMENT))
+                .andExpect(jsonPath("$[1].enrolmentStatus").value("ACTIVE"))
+                .andExpect(jsonPath("$[1].canReview").value(false));
+
         // 1. completed learner writes a review -> 201 PENDING
         MvcResult created = mockMvc.perform(post("/api/v1/enrolments/{id}/reviews", COMPLETED_ENROLMENT)
                         .header(HttpHeaders.AUTHORIZATION, as(RoleName.LEARNER))
@@ -121,10 +133,10 @@ abstract class ReviewFlowScenario extends ReviewWebTestSupport {
         mockMvc.perform(get("/api/v1/courses/{id}/rating-summary", JAVA))
                 .andExpect(jsonPath("$.reviewCount").value(0)).andExpect(jsonPath("$.averageRating").value(0.0));
 
-        // 4. learner sees it as reviewable-and-reviewed
-        mockMvc.perform(get("/api/v1/reviews/me/enrolments").header(HttpHeaders.AUTHORIZATION, as(RoleName.LEARNER)))
+        // 4. the course moved to "already reviewed"
+        mockMvc.perform(get("/api/v1/reviews/eligible").header(HttpHeaders.AUTHORIZATION, as(RoleName.LEARNER)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].canReview").value(false))
                 .andExpect(jsonPath("$[0].reviewId").value(reviewId))
                 .andExpect(jsonPath("$[0].reviewStatus").value("PENDING"));
 

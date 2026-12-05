@@ -9,7 +9,7 @@ import com.revature.lms.review.application.dto.RatingSummaryResponse;
 import com.revature.lms.review.application.dto.RejectReviewRequest;
 import com.revature.lms.review.application.dto.ReviewRequest;
 import com.revature.lms.review.application.dto.ReviewResponse;
-import com.revature.lms.review.application.dto.ReviewableEnrolmentResponse;
+import com.revature.lms.review.application.dto.EligibleEnrolmentResponse;
 import com.revature.lms.review.application.service.ReviewActor;
 import com.revature.lms.review.application.service.ReviewModerationService;
 import com.revature.lms.review.application.service.ReviewService;
@@ -230,16 +230,22 @@ class ReviewApiTest extends ReviewWebTestSupport {
         @Test
         void myReviewsAndReviewableEnrolments() throws Exception {
             when(reviewService.getMyReviews(learner())).thenReturn(List.of(response(ReviewStatus.REJECTED)));
-            when(reviewService.getMyReviewableEnrolments(learner())).thenReturn(List.of(
-                    new ReviewableEnrolmentResponse(11L, 1L, "Java Fundamentals", AT, null, null)));
+            when(reviewService.getEligibleEnrolments(learner())).thenReturn(List.of(
+                    new EligibleEnrolmentResponse(11L, 1L, "Java Fundamentals", "Tara T.", "COMPLETED", AT, true, null, null)));
 
             mockMvc.perform(get("/api/v1/reviews/me").header(HttpHeaders.AUTHORIZATION, bearer(RoleName.LEARNER)))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$[0].status").value("REJECTED"));
-            mockMvc.perform(get("/api/v1/reviews/me/enrolments").header(HttpHeaders.AUTHORIZATION, bearer(RoleName.LEARNER)))
+            mockMvc.perform(get("/api/v1/reviews/eligible").header(HttpHeaders.AUTHORIZATION, bearer(RoleName.LEARNER)))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$[0].enrolmentId").value(11))
-                    .andExpect(jsonPath("$[0].courseName").value("Java Fundamentals"));
+                    .andExpect(jsonPath("$[0].courseName").value("Java Fundamentals"))
+                    .andExpect(jsonPath("$[0].trainerName").value("Tara T."))
+                    .andExpect(jsonPath("$[0].enrolmentStatus").value("COMPLETED"))
+                    .andExpect(jsonPath("$[0].canReview").value(true));
+            assertError(mockMvc.perform(get("/api/v1/reviews/eligible").header(HttpHeaders.AUTHORIZATION, bearer(RoleName.ADMIN))),
+                    403, "ACCESS_DENIED");
+            assertError(mockMvc.perform(get("/api/v1/reviews/eligible")), 401, "UNAUTHENTICATED");
             assertError(mockMvc.perform(get("/api/v1/reviews/me").header(HttpHeaders.AUTHORIZATION, bearer(RoleName.TRAINER))),
                     403, "ACCESS_DENIED");
         }

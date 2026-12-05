@@ -19,7 +19,7 @@ class ReviewOpenApiTest extends ReviewWebTestSupport {
     private static final Map<String, List<String>> ENDPOINTS = Map.of(
             "/api/v1/enrolments/{enrolmentId}/reviews", List.of("post"),
             "/api/v1/reviews/me", List.of("get"),
-            "/api/v1/reviews/me/enrolments", List.of("get"),
+            "/api/v1/reviews/eligible", List.of("get"),
             "/api/v1/reviews/{reviewId}", List.of("put", "delete"),
             "/api/v1/courses/{courseId}/reviews", List.of("get"),
             "/api/v1/courses/{courseId}/rating-summary", List.of("get"),
