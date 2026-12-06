@@ -1,210 +1,125 @@
 # M5 Reviews & Learner Feedback - Integration Notes
 
-What my module (M5, `com.revature.lms.review`) must match so it merges cleanly with the team.
-Checked with `git fetch` on **2026-12-04** (re-checked after Bhavik pulled develop into feature-m5,
-merge f0e7651) against these remote heads:
+How the M5 module (`com.revature.lms.review`, including `com.revature.lms.review.trainerfeedback`) fits together
+with the other modules. State of `develop` at **ce42a2c** (M1, M2, M3 and M6 merged; M4 not merged yet).
 
-| Branch | Head | On develop? |
-|---|---|---|
-| origin/develop | 2558497 "Merge M1, M2, and M6 backend modules into dev" (was aeafdf2 at the pull) | - |
-| origin/feature-m1 | 29f59a7 | **Yes, merged** |
-| origin/feature-m2 | bcb98ce | **Yes, merged** (2558497) |
-| origin/feature-m3 | ac048ef | Yes (base of everyone, PR #1) |
-| origin/feature-m4 | 6d7d29d | No |
-| origin/feature-m6 | 9d0caef | **Yes, merged** (aeafdf2) |
-
-Rule: if it is **on develop, import and use it** (never edit it). If it is only on a feature branch,
-read it through my own gateway interface and keep my own small implementation.
-Re-check this file after every `git pull origin develop`.
+General rule followed by M5: code that is on `develop` is imported and used, never edited. Data owned by a module
+that is not on `develop` yet (M4 enrolments) is read through an M5 gateway interface with a small JDBC
+implementation, so it can be swapped for the owning module's service later without changing M5's services.
 
 ---
 
-## 1. M1 Identity & Security (ON DEVELOP - use it)
+## 1. M1 Identity & Security
 
 ### JWT
-- HS256, `NimbusJwtDecoder` built in `identity/config/JwtConfiguration` (beans `jwtSecretKey`,
-  `jwtEncoder`, `jwtDecoder`).
-- Properties (in `application.properties`, shared): `app.security.jwt.secret=${JWT_SECRET_BASE64}`
-  (Base64, >= 32 bytes), `app.security.jwt.issuer=https://lms.revature.com`,
-  `app.security.jwt.expiration=PT15M`.
-- Claims (`identity/security/JwtService.generateToken`): `iss`, `iat`, `exp`, **`sub` = userId (string)**,
-  `email`, **`role` = `ADMIN` | `TRAINER` | `LEARNER`**.
-- Roles: `identity/domain/enums/RoleName { ADMIN, TRAINER, LEARNER }` (seeded in V2 into `app_role`).
+- HS256; decoder/encoder beans in `identity/config/JwtConfiguration`.
+- Properties (shared `application.properties`): `app.security.jwt.secret=${JWT_SECRET_BASE64}` (Base64, >= 32 bytes),
+  `app.security.jwt.issuer`, `app.security.jwt.expiration=PT15M`.
+- Claims: `sub` = user id, `email`, `role` = `ADMIN` | `TRAINER` | `LEARNER`.
 
 ### Authentication object
-- `identity/security/LmsJwtAuthenticationConverter` (a `@Component`):
-  `sub` -> loads the user from DB, rejects inactive users, reads the **current DB role**
-  (not the token's role claim).
-- Result: `UsernamePasswordAuthenticationToken(principal = LmsUserPrincipal, credentials = Jwt,
-  authorities = [ROLE_<role>])`.
-- `identity/security/LmsUserPrincipal(Long userId, String email, RoleName role)`.
-- **M5 must:** get the current user from `LmsUserPrincipal` (inject nothing new), and check roles
-  with `hasRole("ADMIN")` etc.
+- `identity/security/LmsJwtAuthenticationConverter` loads the user from the database on every request (inactive users
+  are rejected, the **current database role** is used) and produces `LmsUserPrincipal(userId, email, role)` with
+  authority `ROLE_<role>`.
+- M5 reads the current user from `LmsUserPrincipal` and checks roles with `hasRole(...)`.
 
 ### Security chain
-- `identity/config/SecurityConfiguration`: ONE chain, **no `securityMatcher`** (catch-all), no `@Order`,
-  `@EnableMethodSecurity`, stateless, CSRF off, CORS bean `corsConfigurationSource` (origins from
-  `app.cors.allowed-origins`), permits Swagger, `/actuator/health`, `POST /api/v1/auth/register|login`,
-  everything else `authenticated()`.
-- Its 401/403 bodies are hand-written JSON `{status, error, message}`.
-- **M5 must:** have its own `SecurityFilterChain` bean with a **unique bean name**
-  (e.g. `reviewSecurityFilterChain`), `securityMatcher` on my URLs only, and an explicit
-  `@Order(1)`-style value **lower** than M1's default, so mine runs first for my URLs only.
-  Reuse M1's `JwtDecoder` bean and `LmsJwtAuthenticationConverter`. Define **no** `JwtDecoder`,
-  `CorsConfigurationSource`, `OpenAPI` or `PasswordEncoder` beans (they would clash).
-  Call `.cors(...)` so M1's CORS bean also applies to my chain.
+- M1's `SecurityConfiguration` is the catch-all chain (no `securityMatcher`).
+- M5 has its own chain `reviewSecurityFilterChain` (`review/security/ReviewSecurityConfig`): `securityMatcher` on the
+  M5 URLs only, `@Order(20)` so it runs before M1's chain for those URLs, M1's `JwtDecoder` and converter reused,
+  M1's CORS configuration applied. M5 defines **no** `JwtDecoder`, CORS, `OpenAPI` or `PasswordEncoder` beans.
+- 401 = missing/invalid token (`code: UNAUTHENTICATED`); 403 = valid token, not allowed (`ACCESS_DENIED` or a
+  specific ownership code such as `NOT_COURSE_TRAINER`).
 
 ### OpenAPI
-- `identity/config/OpenApiConfiguration` defines the `OpenAPI` bean with security scheme
-  **`bearerAuth`** (HTTP bearer JWT). **M5 must:** reference `bearerAuth` with
-  `@SecurityRequirement(name = "bearerAuth")`, never define a second `OpenAPI` bean.
+- M1's `OpenApiConfiguration` defines the `bearerAuth` scheme; every M5 endpoint uses
+  `@SecurityRequirement(name = "bearerAuth")` and documents 400/401/403/404/409.
 
-### Error JSON (develop)
-- `identity/presentation/GlobalExceptionHandler` is a **global** `@RestControllerAdvice`
-  (no package scope) that also catches `Exception.class` -> 500.
-- Its body: `GlobalExceptionHandler.ApiErrorResponse(Instant timestamp, int status, String error,
-  String message, String path, Map<String,String> validationErrors)`.
-- The HLD / M4 design doc / my prompt use: `timestamp, status, code, message, path, fieldErrors, traceId`.
-- **Decision to confirm at "go" (my recommendation):** M5 returns develop's names as a superset:
-  `timestamp, status, error, message, path, validationErrors` **plus** `code` (machine code, e.g.
-  `DUPLICATE_REVIEW`) and `traceId`. That way the shared frontend helper
-  `lib/getApiErrorMessage` (reads `message`) works on my errors, and the HLD's `code`/`traceId` exist.
-  My advice is `@RestControllerAdvice(basePackages = "com.revature.lms.review")` with
-  `@Order(Ordered.HIGHEST_PRECEDENCE)` so it wins over M1's global handler for my controllers only
-  and never touches other modules.
+### Error JSON
+- M1's `GlobalExceptionHandler` is global. M5's `ReviewExceptionHandler` is limited to M5 controllers
+  (`assignableTypes`) with `@Order(HIGHEST_PRECEDENCE)`, so it never affects other modules.
+- M5 error body (superset of develop's fields): `timestamp, status, error, code, message, path, validationErrors, traceId`.
+  `message` works with the shared frontend helper; `code` is a stable machine code (e.g. `DUPLICATE_REVIEW`).
 
-### Frontend (develop)
-- `services/api.ts`: shared axios; **adds `Authorization: Bearer` itself** from
-  `setApiAccessToken(token)` (called by `contexts/AuthContext`). M5's service must NOT add its own header.
-- `types/auth.ts`: `RoleName = "ADMIN" | "TRAINER" | "LEARNER"`; `types/api.ts`: `UserRole` (same),
-  `ApiErrorResponse { message?, error?, detail?, errors? }`.
-- `lib/api-error.ts`: `getApiErrorMessage(error, fallback)` - reuse it.
-- `contexts/AuthContext`: `useAuth()` -> `user`, `isAuthenticated`, `isDemo`, `demoLogin(role)`.
-- `app/(protected)/layout.tsx` redirects unauthenticated users to `/auth`; dashboards `/admin`,
-  `/trainer`, `/learner`. My routes stay under `src/app/reviews/` (outside that group).
-- Theme (`app/globals.css`): `--primary: #243b73` (navy), `--primary-hover: #192d5c`,
-  `--text: #20283a`, `--muted: #6d7688`, `--border: #dfe4ed`, `--background: #f4f6fb` (light gray).
-
-### Config files on develop
-- `application*.yml` were **replaced by `application*.properties`** (dev / prod / stage / test).
-  Test profile: H2 `MODE=PostgreSQL`, `ddl-auto=create-drop`, Flyway off.
-- Dev DB URL default: `jdbc:postgresql://localhost:5432/lms?currentSchema=monolith`, env `DB_URL`,
-  `DB_USERNAME`, `DB_PASSWORD`; backend `.env` file supported (`backend/.env.example`).
-- `pom.xml`: Spring Boot **4.1.3** (was 4.1.2), dependency list reorganised, first blank line removed.
-- `frontend/package.json`: `"dev": "next dev --webpack"`.
+### Frontend
+- `services/api.ts` (shared axios) adds `Authorization: Bearer` itself; M5 services never add the header.
+- `contexts/AuthContext`: `useAuth()` -> `user`, `accessToken`, `isAuthenticated`, `login`, `logout`; the token is kept
+  in sessionStorage (`lms.accessToken`), so a reload stays signed in.
+- `app/(protected)/layout.tsx` wraps the dashboards with `components/layout/AuthenticatedNav`. M5 routes live in
+  `src/app/reviews/` with their own layout; when a user is signed in, the review shell renders the same
+  `AuthenticatedNav` plus a "Reviews" sub-navigation.
+- Styling uses the shared theme tokens from `app/globals.css` (`bg-background`, `bg-surface`, `text-primary`,
+  `border-border`, ...) and the shared classes `ui-button`, `ui-button--primary`, `form-control`, `page-title`,
+  `app-header`, `app-content` (see `components/reviews/review-ui.ts`).
 
 ---
 
-## 2. Database (develop's V1 + V2 are the source of truth)
+## 2. Database
 
-develop rewrote **V1** (no identity columns, few NOT NULLs, FKs added at the end); V2 = M1 identity.
+Flyway migrations owned by M5: `V5`, `V5_1`, `V5_2` (only M5 tables). Other modules' tables are read, never altered.
 
-### `monolith.review` (V1 on develop) - mine to extend with V5_x only
-```
-review_id BIGINT PK (NO identity!), enrollment_id BIGINT (FK enrollment, UNIQUE uq_enrollment_id),
-rating BIGINT (no check), comment VARCHAR, created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-```
-- My `V5__review_moderation_and_soft_delete.sql` adds `status` (PENDING/APPROVED/REJECTED),
-  `is_active`, `moderated_by` (FK user), `moderated_at`, index (status, is_active). Its header comment
-  ("confirm version V2") is outdated - fix wording in Part 2 (comment only).
-- **Part 2 needs a `V5_1__...` migration** for: identity on `review_id` (+ setval),
-  `updated_at`, `rating` NOT NULL + CHECK 1-5, `enrollment_id` NOT NULL, `rejection_reason`,
-  comment length check. H2 tests (create-drop) will NOT catch a missing identity - the Postgres
-  test must.
-- Flyway order on the team: V1, V2 (M1), V4 (M4, not merged), **V5, V5_x (me)**, V6, V6_1 (M6).
+### `monolith.review` (V1 + V5 + V5_1)
+- V1: `review_id`, `enrollment_id` (UNIQUE), `rating`, `comment`, `created_at`.
+- V5: `status` (PENDING / APPROVED / REJECTED), `is_active` (soft delete), `moderated_by`, `moderated_at`.
+- V5_1: database-generated `review_id`, `course_id` and `user_id` copied from the enrolment, `updated_at`,
+  `rejection_reason`, rating CHECK 1-5, NOT NULL rules, comment length check.
 
-### `monolith.enrollment` (V1, owned by M4) - read-only through my gateway
-```
-enrollment_id BIGINT PK, user_id BIGINT FK user, course_id BIGINT FK course, status VARCHAR,
-enrolled_at TIMESTAMPTZ, completed_at TIMESTAMPTZ, UNIQUE (user_id, course_id)
-```
-- Status values (M4's `EnrolmentStatus`): **`ACTIVE`, `COMPLETED`, `CANCELLED`**
-  ("completed" is literally `COMPLETED`). V1 has no CHECK, so my gateway treats
-  "completed" as `status = 'COMPLETED'` (current code uses `completed_at IS NOT NULL` - change it).
-- Spelling: table/columns are **`enrollment`** (double L); API path is **`/enrolments`** (contract).
+### `monolith.trainer_feedback_request` and `monolith.trainer_feedback_response` (V5_2)
+- Request: `course_id`, `trainer_id`, `status` (OPEN / CLOSED), optional `message` (500), `opens_at`, optional
+  `closes_at`, `closed_at`. At most one OPEN request per course (partial unique index).
+- Response: `request_id`, `learner_id`, `overall_rating` (required), optional `clarity_rating`, `pace_rating`,
+  `helpfulness_rating`, `engagement_rating` (all CHECK 1-5), optional `comment` (1000).
+  `UNIQUE (request_id, learner_id)` = one answer per learner and request.
 
-### `monolith.course` (V1, owned by M2) - read-only through my gateway
-```
-course_id BIGINT PK, trainer_id BIGINT NOT NULL FK user, category_id, name VARCHAR(155) NOT NULL,
-description, status VARCHAR, is_active BOOLEAN, created_at, updated_at
-```
-- M5 needs `trainer_id` (trainer owns course -> may see feedback) and `name` (display).
-
-### `monolith."user"` (M1) - only `user_id` FK (+ first/last name for reviewer display, read-only).
+### Tables read from other modules (please keep these columns stable)
+- `enrollment(enrollment_id, user_id, course_id, status, completed_at)` - status values `ACTIVE`, `COMPLETED`,
+  `CANCELLED`. Reviews need `COMPLETED`; trainer feedback accepts `ACTIVE` or `COMPLETED`.
+  Spelling: table `enrollment`, API path `/enrolments`.
+- `course(course_id, trainer_id, name, is_active)` - `is_active` NULL counts as active (M2's entity has no such field).
+- `"user"(user_id, first_name, last_name, email)` - display names only.
 
 ---
 
-## 3. M4 Enrolment & Assessment (NOT on develop)
-- Branch has Java + migration under a wrong folder **`backend/backend/...`** and a separate table
-  `enrolment` (no schema, `team_id`, references `users(id)`) that does not match V1. Not mergeable
-  as-is; I don't depend on it.
-- No entity/repository for enrolment exists on develop -> my `JdbcEnrollmentGateway` (JdbcTemplate on
-  `monolith.enrollment`) stays. M4's design doc promises
-  `EnrolmentQueryService.findCompletedEnrolment(learnerId, courseId)` for M5; when it lands on develop,
-  swap my gateway implementation to call it (interface unchanged).
-- Routes (M4 design doc): `POST /api/v1/courses/{courseId}/enrolments`, `GET /api/v1/enrolments/me`.
-  Frontend pages `/enrolments`, `/enrolments/[enrolmentId]`, `/courses/[courseId]`.
-- M4 design doc error shape = `timestamp, status, code, message, path, fieldErrors, traceId`.
+## 3. M4 Enrolment (not on develop yet)
+- M5 reads enrolments through `EnrollmentGateway` / `FeedbackEnrollmentGateway` with JDBC implementations on
+  `monolith.enrollment`. When M4's enrolment query service is on `develop`, only these implementations change.
 
-## 4. M2 Course Management (ON DEVELOP since 2558497 - re-checked 2026-12-04 evening)
-- Entity `course/domain/Course` on `monolith.course`: course_id (IDENTITY), trainer_id, `name`, description,
-  category_id, status. **No `is_active` field.** `CourseStatus { DRAFT, AVAILABLE, ARCHIVED, UNAVAILABLE }`.
-- Routes `api/courses` (no `/v1`), `/api/courses/{id}`, `/api/courses/trainer/{trainerId}`.
-- Impact on M5 (handled, my files only):
-  - My `JdbcReviewCourseGateway` reads `trainer_id`, `name` and `COALESCE(is_active, TRUE)`, so courses M2
-    creates (is_active NULL) count as active. Kept the gateway (no edit of M2 code needed).
-  - In H2 tests Hibernate now creates `monolith.course` from M2's entity (without is_active): my test SQL and
-    `DOCS/m5-demo/h2-bootstrap.sql` add it with `ADD COLUMN IF NOT EXISTS` (patch 15).
-  - Demo/test course status values use M2's enum (`AVAILABLE`), never anything else.
-- Verified: my full working tree merged with origin/develop 2558497 (merge-tree, no conflicts) builds and
-  passes 123 tests (all 104 review tests + LmsApplicationTests + NotificationApiTest).
-- Problems on develop that are **M2's**, not mine (see "Needs Bhavik" in M5-COMMIT-QUEUE.md):
-  root `frontend/app/` makes Next ignore every `frontend/src/app` route; `Course.courseId` is IDENTITY but V1's
-  `course_id` has no identity on PostgreSQL.
+## 4. M2 Course Management
+- `course/domain/Course` on `monolith.course`, statuses `DRAFT, AVAILABLE, ARCHIVED, UNAVAILABLE`, routes under `/api/courses`.
+- M5 reads courses through `CourseGateway` (`trainer_id`, `name`, `COALESCE(is_active, TRUE)`); demo and test data use
+  M2's status values.
 
-## 5. M6 Notifications (ON DEVELOP since aeafdf2 - use it)
-- `notification/NotificationService` listens with
-  `@TransactionalEventListener(fallbackExecution = true)` for
-  `NotificationService.NotificationEvent(recipientId, NotificationType type, title, message, priority)`.
-- `NotificationType` already has **`REVIEW_MODERATED`** (LOW priority).
-- `NotificationService.onNotificationEvent` = `@TransactionalEventListener(fallbackExecution = true)` +
-  `@Transactional(REQUIRES_NEW)`: it saves the notification only after the publisher's transaction commits.
-- M6's `NotificationExceptionHandler` is scoped (`assignableTypes` = its controllers) with
-  `@Order(HIGHEST_PRECEDENCE)` - the same pattern M5 uses. M6 has no SecurityFilterChain of its own.
-- Because M6 is on develop, M5 **uses** it: `review.event.ReviewNotificationBridge` (plain
-  `@EventListener`, runs inside my transaction) turns `ReviewModeratedEvent` into
-  `NotificationService.NotificationEvent(learnerId, REVIEW_MODERATED, ...)`; M6 then saves it after commit
-  (nothing is sent if my transaction rolls back). M6's code is imported, never edited.
-- **M5 also publishes its own events** (stable contract for anyone else):
-  `ReviewSubmittedEvent` and `ReviewModeratedEvent` in `com.revature.lms.review.event`, published
-  inside the transaction so `@TransactionalEventListener` receives them **after commit**.
-  Fields will be documented in "For M6" (Part 2): reviewId, enrollmentId, courseId, learnerId,
-  trainerId, rating, status, reason, moderatedBy, occurredAt.
-- Migrations V6 / V6_1 alter `monolith.notification` only - no overlap with mine.
+## 5. M6 Notifications
+- M6 saves `NotificationService.NotificationEvent(recipientId, type, title, message, priority)` after the publishing
+  transaction commits (`@TransactionalEventListener(fallbackExecution = true)`).
+- M5 publishes its own events inside its transactions (stable contract):
+  - `ReviewSubmittedEvent(reviewId, enrolmentId, courseId, learnerId, rating, resubmitted, occurredAt)`
+  - `ReviewModeratedEvent(reviewId, enrolmentId, courseId, courseName, learnerId, status, reason, moderatorId, occurredAt)`
+  - `FeedbackRequestedEvent(requestId, courseId, courseName, trainerId, message, closesAt, learnerIds, occurredAt)`
+- Bridges in M5 turn them into M6 notifications: `ReviewNotificationBridge` (`REVIEW_MODERATED`) and
+  `TrainerFeedbackNotificationBridge` (`SYSTEM`, one per enrolled learner). M6 code is not changed.
 
 ---
 
-## 6. Shared files - current differences between feature-m5 and develop
+## 6. What M5 offers other modules
+- **Pages to link to:** `/reviews` (learner home), `/reviews/course/{courseId}` (public course reviews),
+  `/reviews/new?enrolmentId={id}` (review form for an enrolment), `/reviews/trainer` (trainer course feedback),
+  `/reviews/moderation` (admin), `/reviews/teaching` (trainer: private teaching feedback),
+  `/reviews/feedback/{requestId}` (learner: answer a feedback request), `/reviews/insights` (admin: trainer insights).
+- **Review API:** `POST /api/v1/enrolments/{enrolmentId}/reviews`, `GET /api/v1/reviews/me`, `GET /api/v1/reviews/eligible`,
+  `PUT|DELETE /api/v1/reviews/{reviewId}`, `GET /api/v1/courses/{courseId}/reviews`,
+  `GET /api/v1/courses/{courseId}/rating-summary`, `GET /api/v1/reviews/moderation[/stats]`,
+  `PATCH /api/v1/reviews/{reviewId}/approve|reject`, `GET /api/v1/reviews/trainer/courses[/{courseId}]`.
+- **Trainer feedback API** (role in the URL): `/api/v1/trainer-feedback/trainer/**` (TRAINER),
+  `/api/v1/trainer-feedback/learner/**` (LEARNER), `/api/v1/trainer-feedback/admin/**` (ADMIN, read-only).
 
-| File | feature-m5 vs base | develop vs base | Merge result |
-|---|---|---|---|
-| `backend/pom.xml` | removed first blank line | same removal + Boot 4.1.3 + re-ordered deps | Clean (identical hunk). |
-| `frontend/.env.development` | `+NEXT_PUBLIC_USE_MOCKS=true` | unchanged | Clean. M6 adds the **same** line (identical, no conflict). |
-| `frontend/package.json` | unchanged | `dev` script changed | Clean. |
-| V1 migration | unchanged | rewritten | Clean (I never touch it). |
-
-Read-only check `git merge-tree --write-tree HEAD origin/develop` on 2026-12-04 (before cleanup):
-**no conflicts**. After the pull, develop (aeafdf2) is fully contained in feature-m5.
-
-Migrations now on feature-m5: V1, V2 (M1), V5 (me), V6, V6_1 (M6). Mine: V5_1 (Part 2).
-
-## 7. What M5 offers others
-- **For M2/M4 (links):** frontend `/reviews/course/{courseId}` (public course reviews page),
-  `/reviews/new?enrolmentId={id}` (opens the form for that enrolment; friendly message if not completed / not
-  yours / already reviewed), `/reviews` (learner home). API: `GET /api/v1/courses/{courseId}/reviews`,
-  `GET /api/v1/courses/{courseId}/rating-summary`, `POST /api/v1/enrolments/{enrolmentId}/reviews`,
-  `GET /api/v1/reviews/eligible` (learner's enrolments with course, trainer and review state).
-- **Stable columns I read (please keep):** `enrollment(enrollment_id, user_id, course_id, status, completed_at)`
-  with status `COMPLETED` / `ACTIVE` / `CANCELLED`; `course(course_id, trainer_id, name, is_active)`.
-- **For M6:** `ReviewSubmittedEvent` and `ReviewModeratedEvent` (published in the review transaction);
-  `ReviewNotificationBridge` already turns moderation into M6 `NotificationEvent(REVIEW_MODERATED)`.
+## 7. Integration notes
+- **Flyway order:** `V5_2` sorts before `V6_x`. A fresh database is fine. A database that already applied `V6_x`
+  rejects `V5_2` as out of order: recreate it, or enable `spring.flyway.out-of-order=true` (shared properties).
+- **JWT secret in tests:** `SecurityContextTest` (M1) and `ContentWorkflowTests` (M3) need `JWT_SECRET_BASE64`
+  (environment variable or `backend/.env`); without it they error. M5 tests do not depend on it.
+- **Navigation:** `components/layout/AuthenticatedNav` has no Reviews links yet. Suggested entries:
+  LEARNER `/reviews` "Reviews"; TRAINER `/reviews/trainer` "Course feedback", `/reviews/teaching` "Teaching feedback";
+  ADMIN `/reviews/moderation` "Reviews", `/reviews/insights` "Trainer insights".
+- **PostgreSQL tests:** schema and flow tests for M5 run only when `POSTGRES_PASSWORD` is set; they create their own
+  databases (`lms_m5_*`) and never touch `lms` / `lms_dev`.
