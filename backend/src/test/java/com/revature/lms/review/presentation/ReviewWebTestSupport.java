@@ -65,6 +65,11 @@ public abstract class ReviewWebTestSupport {
         otherLearnerId = create("other@lms.test", "Olga", "Other", RoleName.LEARNER);
     }
 
+    /** Extra users for a scenario (for example more learners than the default two). */
+    protected Long createUser(String email, String first, String last, RoleName role) {
+        return create(email, first, last, role);
+    }
+
     private Long create(String email, String first, String last, RoleName role) {
         User user = users.save(new User(email, "not-used", first, last, null));
         userRoles.save(new UserRole(user, roles.findByName(role).orElseThrow()));
