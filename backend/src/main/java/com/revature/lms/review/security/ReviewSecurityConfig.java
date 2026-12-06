@@ -21,7 +21,9 @@ import org.springframework.security.web.SecurityFilterChain;
  *   LEARNER: write review, my reviews, my reviewable enrolments, edit own review
  *   LEARNER or ADMIN: delete review (owner / any)
  *   ADMIN:   moderation queue, stats, approve, reject
- *   TRAINER or ADMIN: trainer feedback views
+ *   TRAINER or ADMIN: trainer feedback views (course reviews)
+ * Private trainer feedback (/api/v1/trainer-feedback/..., one area per role):
+ *   TRAINER: /trainer/**   LEARNER: /learner/**   ADMIN: /admin/** (read-only)
  */
 @Configuration
 public class ReviewSecurityConfig {
@@ -32,7 +34,8 @@ public class ReviewSecurityConfig {
             "/api/v1/reviews", "/api/v1/reviews/**",
             "/api/v1/enrolments/*/reviews",
             "/api/v1/courses/*/reviews",
-            "/api/v1/courses/*/rating-summary"
+            "/api/v1/courses/*/rating-summary",
+            "/api/v1/trainer-feedback/**"
     };
 
     @Bean
@@ -56,6 +59,9 @@ public class ReviewSecurityConfig {
                         .requestMatchers("/api/v1/reviews/trainer/**").hasAnyRole("TRAINER", "ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/v1/reviews/*").hasRole("LEARNER")
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/reviews/*").hasAnyRole("LEARNER", "ADMIN")
+                        .requestMatchers("/api/v1/trainer-feedback/trainer/**").hasRole("TRAINER")
+                        .requestMatchers("/api/v1/trainer-feedback/learner/**").hasRole("LEARNER")
+                        .requestMatchers("/api/v1/trainer-feedback/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtConverter))

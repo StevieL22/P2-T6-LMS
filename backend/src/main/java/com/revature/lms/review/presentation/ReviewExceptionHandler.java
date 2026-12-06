@@ -1,6 +1,9 @@
 package com.revature.lms.review.presentation;
 
 import com.revature.lms.review.exception.ReviewException;
+import com.revature.lms.review.trainerfeedback.presentation.LearnerFeedbackController;
+import com.revature.lms.review.trainerfeedback.presentation.TrainerFeedbackRequestController;
+import com.revature.lms.review.trainerfeedback.presentation.TrainerInsightsController;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
@@ -31,7 +34,8 @@ import java.util.Map;
  * are never touched. Unexpected errors are logged with the trace id and answered without details.
  */
 @RestControllerAdvice(assignableTypes = {ReviewController.class, CourseReviewController.class,
-        ReviewModerationController.class, TrainerFeedbackController.class})
+        ReviewModerationController.class, TrainerFeedbackController.class,
+        TrainerFeedbackRequestController.class, LearnerFeedbackController.class, TrainerInsightsController.class})
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class ReviewExceptionHandler {
 
