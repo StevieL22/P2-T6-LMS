@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 
 import ReviewEnrolmentCard from "@/components/reviews/molecules/ReviewEnrolmentCard";
+import ReviewFeedbackRequestCard from "@/components/reviews/molecules/ReviewFeedbackRequestCard";
 import { ReviewEmpty, ReviewErrorBox, ReviewLoading } from "@/components/reviews/molecules/ReviewStates";
 import ReviewMyReviewCard from "@/components/reviews/organisms/ReviewMyReviewCard";
 import { reviewUi } from "@/components/reviews/review-ui";
@@ -12,6 +13,7 @@ import { useReviewSession } from "@/components/reviews/ReviewSession";
 import ReviewSignIn from "@/components/reviews/ReviewSignIn";
 import { useReviewQuery } from "@/components/reviews/useReviewQuery";
 import { getEligibleEnrolments, getMyReviews } from "@/services/review-service";
+import { getMyFeedbackRequests } from "@/services/review-trainer-feedback-service";
 
 const HOME_BY_ROLE = { ADMIN: "/reviews/moderation", TRAINER: "/reviews/trainer" } as const;
 
@@ -65,6 +67,8 @@ function LearnerHome() {
                 </p>
             )}
 
+            <LearnerFeedbackRequests />
+
             <section aria-labelledby="can-review" className="space-y-3">
                 <h2 id="can-review" className={reviewUi.sectionTitle}>Courses you can review</h2>
                 {toReview.length === 0 ? (
@@ -97,5 +101,20 @@ function LearnerHome() {
                 </section>
             )}
         </div>
+    );
+}
+
+/** Open trainer feedback requests for the learner's courses (hidden when there are none or they fail to load). */
+function LearnerFeedbackRequests() {
+    const { data } = useReviewQuery("learner-feedback-requests", getMyFeedbackRequests);
+    if (!data || data.length === 0) return null;
+    return (
+        <section aria-labelledby="feedback-requests" className="space-y-3">
+            <h2 id="feedback-requests" className={reviewUi.sectionTitle}>Feedback requests</h2>
+            <p className={reviewUi.muted}>Your trainer asked how the teaching is going. Your answers are anonymous to your trainer.</p>
+            <div className="grid gap-4 sm:grid-cols-2">
+                {data.map((request) => <ReviewFeedbackRequestCard key={request.requestId} request={request} />)}
+            </div>
+        </section>
     );
 }

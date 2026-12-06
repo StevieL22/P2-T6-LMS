@@ -15,8 +15,12 @@ const NAV: Record<RoleName, { href: string; label: string }[]> = {
     ADMIN: [
         { href: "/reviews/moderation", label: "Moderation" },
         { href: "/reviews/trainer", label: "All course feedback" },
+        { href: "/reviews/insights", label: "Trainer insights" },
     ],
-    TRAINER: [{ href: "/reviews/trainer", label: "My course feedback" }],
+    TRAINER: [
+        { href: "/reviews/trainer", label: "My course feedback" },
+        { href: "/reviews/teaching", label: "My teaching feedback" },
+    ],
 };
 
 /**

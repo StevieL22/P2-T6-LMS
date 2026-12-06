@@ -149,6 +149,11 @@ const CODE_MESSAGES: Record<string, string> = {
     NOT_REVIEW_OWNER: "You can only change your own reviews.",
     NOT_COURSE_TRAINER: "You can only see feedback for your own courses.",
     INVALID_STATUS_TRANSITION: "This review was already moderated.",
+    FEEDBACK_REQUEST_ALREADY_OPEN: "This course already has an open feedback request.",
+    FEEDBACK_REQUEST_CLOSED: "This feedback request is closed.",
+    DUPLICATE_FEEDBACK: "You have already answered this feedback request.",
+    NOT_ENROLLED_IN_COURSE: "Only learners of this course can answer this request.",
+    NOT_REQUEST_OWNER: "You can only see your own feedback requests.",
     UNAUTHENTICATED: "Please sign in first.",
     ACCESS_DENIED: "Your role cannot open this page.",
 };

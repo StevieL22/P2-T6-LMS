@@ -11,6 +11,7 @@ import type { ReactNode } from "react";
 
 import ReviewSegmented from "@/components/reviews/atoms/ReviewSegmented";
 import { useAuth } from "@/contexts/AuthContext";
+import { resetTrainerFeedbackMocks } from "@/services/mocks/review-trainer-feedback.mock";
 import { DEMO_VIEWERS, resetReviewMocks, setMockViewer } from "@/services/mocks/reviews.mock";
 import { isMockMode } from "@/services/review-service";
 import type { RoleName } from "@/types/auth";
@@ -82,6 +83,7 @@ export function ReviewSessionProvider({ children }: { children: ReactNode }) {
 
     const resetDemo = useCallback(() => {
         resetReviewMocks();
+        resetTrainerFeedbackMocks();
         setDataVersion((v) => v + 1);
     }, []);
 
