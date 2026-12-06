@@ -1,5 +1,5 @@
 import api from "@/services/api";
-import { MOCK_NOTIFICATIONS } from "@/services/mocks/notifications.mock";
+import { MOCK_ADMIN_NOTIFICATIONS, MOCK_NOTIFICATIONS, MOCK_TRAINER_NOTIFICATIONS } from "@/services/mocks/notifications.mock";
 import type { Notification, Page, Priority, UnreadCountResponse } from "@/types/notification";
 
 // Mock mode uses in memory data
@@ -9,12 +9,45 @@ export function isMockMode(): boolean {
     return process.env.NEXT_PUBLIC_USE_MOCKS === "true";
 }
 
-// A working copy of the mocks.
-let mockStore: Notification[] = MOCK_NOTIFICATIONS.map((n) => ({ ...n }));
+export type MockRole = "ADMIN" | "TRAINER" | "LEARNER";
+
+const SEED: Record<MockRole, Notification[]> = {
+    ADMIN: MOCK_ADMIN_NOTIFICATIONS,
+    TRAINER: MOCK_TRAINER_NOTIFICATIONS,
+    LEARNER: MOCK_NOTIFICATIONS,
+};
+
+function freshStores(): Record<MockRole, Notification[]> {
+    return {
+        ADMIN: SEED.ADMIN.map((n) => ({ ...n })),
+        TRAINER: SEED.TRAINER.map((n) => ({ ...n })),
+        LEARNER: SEED.LEARNER.map((n) => ({ ...n })),
+    };
+}
+
+// One working inbox per role
+let mockStores = freshStores();
 
 /** Resets mock data between tests */
 export function resetMockNotifications(): void {
-    mockStore = MOCK_NOTIFICATIONS.map((n) => ({ ...n }));
+    mockStores = freshStores();
+}
+
+// Role from the signed in token
+export function mockRole(): MockRole {
+    try {
+        const token = window.sessionStorage.getItem("lms.accessToken");
+        const payload = token?.split(".")[1];
+        if (!payload) return "LEARNER";
+        const role = JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/"))).role;
+        return role === "ADMIN" || role === "TRAINER" ? role : "LEARNER";
+    } catch {
+        return "LEARNER";
+    }
+}
+
+function inbox(): Notification[] {
+    return mockStores[mockRole()];
 }
 
 function delay(ms = 300): Promise<void> {
@@ -24,14 +57,16 @@ function delay(ms = 300): Promise<void> {
 const RANK: Record<Priority, number> = { HIGH: 0, MEDIUM: 1, LOW: 2 };
 
 /** Adds a mock notification on top */
-export function addMockNotification(notification: Notification): void {
-    mockStore = [notification, ...mockStore];
+export function addMockNotification(notification: Notification, roles: MockRole[] = ["LEARNER"]): void {
+    roles.forEach((role) => {
+        mockStores[role] = [{ ...notification }, ...mockStores[role]];
+    });
 }
 
 export async function getNotifications(page = 0, size = 10, unreadOnly = false, priority?: Priority): Promise<Page<Notification>> {
     if (isMockMode()) {
         await delay();
-        const filtered = mockStore.filter((n) => (!unreadOnly || !n.isRead) && (!priority || n.priority === priority));
+        const filtered = inbox().filter((n) => (!unreadOnly || !n.isRead) && (!priority || n.priority === priority));
         const start = page * size;
 
         return {
@@ -50,8 +85,8 @@ export async function getNotifications(page = 0, size = 10, unreadOnly = false, 
 export async function getTopNotifications(limit = 5): Promise<Notification[]> {
     if (isMockMode()) {
         await delay();
-        const unread = mockStore.filter((n) => !n.isRead).sort((a, b) => RANK[a.priority] - RANK[b.priority]);
-        return [...unread, ...mockStore.filter((n) => n.isRead)].slice(0, limit);
+        const unread = inbox().filter((n) => !n.isRead).sort((a, b) => RANK[a.priority] - RANK[b.priority]);
+        return [...unread, ...inbox().filter((n) => n.isRead)].slice(0, limit);
     }
     const response = await api.get<Notification[]>(`${BASE}/top`, { params: { limit } });
     return response.data;
@@ -60,7 +95,7 @@ export async function getTopNotifications(limit = 5): Promise<Notification[]> {
 export async function getUnreadCount(): Promise<UnreadCountResponse> {
     if (isMockMode()) {
         await delay(100);
-        const unread = mockStore.filter((n) => !n.isRead);
+        const unread = inbox().filter((n) => !n.isRead);
         return { count: unread.length, highCount: unread.filter((n) => n.priority === "HIGH").length };
     }
     const response = await api.get<UnreadCountResponse>(`${BASE}/unread-count`);
@@ -70,7 +105,7 @@ export async function getUnreadCount(): Promise<UnreadCountResponse> {
 export async function markAsRead(notificationId: number): Promise<Notification> {
     if (isMockMode()) {
         await delay(150);
-        const item = mockStore.find((n) => n.notificationId === notificationId);
+        const item = inbox().find((n) => n.notificationId === notificationId);
         if (!item) {
             throw new Error(`Notification ${notificationId} not found`);
         }
@@ -88,7 +123,7 @@ export async function markAllAsRead(): Promise<number> {
     if (isMockMode()) {
         await delay(150);
         const now = new Date().toISOString();
-        const unread = mockStore.filter((n) => !n.isRead);
+        const unread = inbox().filter((n) => !n.isRead);
         unread.forEach((n) => {
             n.isRead = true;
             n.readAt = now;

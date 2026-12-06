@@ -31,18 +31,18 @@ describe("report service", () => {
     test("returns the mock summary in mock mode", async () => {
         const summary = await getReportSummary();
 
-        expect(summary.totalUsers).toBe(40);
+        expect(summary.totalUsers).toBe(9);
         expect(mockedGet).not.toHaveBeenCalled();
     });
 
     test("broadcast in mock mode reaches the demo learner", async () => {
         const result = await broadcast({ audience: "LEARNER", priority: "HIGH", title: "Exam moved", message: "Now Friday" });
 
-        expect(result.sent).toBe(32);
+        expect(result.sent).toBe(6);
         const [first] = await getTopNotifications(1);
         expect(first.title).toBe("Exam moved");
         expect(first.priority).toBe("HIGH");
-        expect((await broadcast({ userIds: [21], priority: "LOW", title: "Hi", message: "Hey" })).sent).toBe(1);
+        expect((await broadcast({ userIds: [9008], priority: "LOW", title: "Hi", message: "Hey" })).sent).toBe(1);
     });
 
     test("calls the admin endpoints otherwise", async () => {
@@ -72,11 +72,11 @@ describe("ReportsSummary", () => {
         render(<ReportsSummary summary={MOCK_REPORT_SUMMARY} />);
 
         expect(screen.getAllByTestId("stat-card")).toHaveLength(6);
-        expect(screen.getByText("32.6%")).toBeInTheDocument();
-        expect(screen.getByText("64 active, 31 completed")).toBeInTheDocument();
+        expect(screen.getByText("46.2%")).toBeInTheDocument();
+        expect(screen.getByText("7 active, 6 completed")).toBeInTheDocument();
 
         const roles = screen.getByRole("region", { name: "Users by role" });
-        expect(within(roles).getByText("Learner").nextSibling).toHaveTextContent("32");
+        expect(within(roles).getByText("Learner").nextSibling).toHaveTextContent("6");
     });
 });
 
@@ -128,7 +128,7 @@ describe("admin tools", () => {
 
         await userEvent.click(screen.getByRole("button", { name: "Send" }));
 
-        expect(await screen.findByRole("status")).toHaveTextContent("Sent to 32 users.");
+        expect(await screen.findByRole("status")).toHaveTextContent("Sent to 6 users.");
         expect(screen.getByRole("link", { name: "Open notifications" })).toHaveAttribute("href", "/notifications");
     });
 
@@ -155,11 +155,25 @@ describe("admin tools", () => {
 
         expect(await within(first).findByRole("button", { name: "Notified" })).toBeDisabled();
         expect(mockedPost).toHaveBeenCalledWith("/api/v1/admin/notifications/broadcast", {
-            userIds: [21],
+            userIds: [9008],
             priority: "HIGH",
             title: "Your quiz needs attention",
-            message: "You scored 30% on SQL Final Quiz. 1 attempts left.",
+            message: "You scored 45% on Module 1 Quiz. 1 attempt left.",
         });
+    });
+
+    test("notify wording handles no attempts left", async () => {
+        process.env.NEXT_PUBLIC_USE_MOCKS = "false";
+        mockedPost.mockResolvedValueOnce({ data: { sent: 1 } });
+        render(<AtRiskLearners learners={MOCK_AT_RISK.slice(2, 3)} />);
+
+        await userEvent.click(screen.getByRole("button", { name: "Notify" }));
+
+        expect(mockedPost).toHaveBeenCalledWith("/api/v1/admin/notifications/broadcast", expect.objectContaining({
+            userIds: [9007],
+            priority: "HIGH",
+            message: "You scored 58% on React Basics Quiz. No attempts left. Please contact your trainer.",
+        }));
     });
 
     test("at risk table offers retry on failure", async () => {
@@ -189,7 +203,7 @@ describe("admin tools", () => {
 describe("course and learner reports", () => {
     test("service calls the report endpoints", async () => {
         expect(await getCourseReports()).toHaveLength(4);
-        expect(await getLearnerReports()).toHaveLength(4);
+        expect(await getLearnerReports()).toHaveLength(6);
         process.env.NEXT_PUBLIC_USE_MOCKS = "false";
         mockedGet.mockResolvedValueOnce({ data: MOCK_COURSE_REPORTS }).mockResolvedValueOnce({ data: [] });
 
@@ -205,16 +219,17 @@ describe("course and learner reports", () => {
         const rows = screen.getAllByTestId("report-row");
         expect(rows).toHaveLength(4);
         expect(rows[0]).toHaveTextContent("Java Fundamentals");
-        expect(rows[0]).toHaveTextContent("12 (42.9%)");
+        expect(rows[0]).toHaveTextContent("3 (60%)");
         expect(rows[0]).toHaveAttribute("data-low", "false");
-        expect(rows[3]).toHaveAttribute("data-low", "false");
+        expect(rows[1]).toHaveAttribute("data-low", "false");
+        expect(rows[3]).toHaveAttribute("data-low", "true");
     });
 
     test("learner table flags low pass rates", () => {
         render(<LearnerReports learners={MOCK_LEARNER_REPORTS} />);
 
-        const ben = screen.getAllByTestId("report-row")[2];
-        expect(ben).toHaveTextContent("ben.ng@lms.dev");
+        const ben = screen.getAllByTestId("report-row")[3];
+        expect(ben).toHaveTextContent("ben.ng@team6.demo");
         expect(ben).toHaveAttribute("data-low", "true");
     });
 
@@ -229,7 +244,7 @@ describe("course and learner reports", () => {
         const csv = toCsv(COURSE_COLUMNS, [{ ...MOCK_COURSE_REPORTS[0], name: 'Java, "Core"' }]);
 
         expect(csv.split("\n")[0]).toBe("Course,Status,Trainer,Enrolled,Completed,Avg score,Pass rate");
-        expect(csv.split("\n")[1]).toBe('"Java, ""Core""",PUBLISHED,Tia Ray,28,12 (42.9%),74.2%,78%');
+        expect(csv.split("\n")[1]).toBe('"Java, ""Core""",AVAILABLE,Tara Trainer,5,3 (60%),69.3%,62.5%');
     });
 
     test("export downloads a csv file", async () => {
@@ -261,7 +276,7 @@ describe("admin audit log", () => {
         await broadcast({ audience: "ALL", priority: "LOW", title: "Hello", message: "Hi all" });
 
         const [latest] = await getAuditLog(1);
-        expect(latest.detail).toBe("LOW priority to 40 users: Hello");
+        expect(latest.detail).toBe("LOW priority to 9 users: Hello");
     });
 
     test("calls the audit endpoint otherwise", async () => {
@@ -288,7 +303,7 @@ describe("admin audit log", () => {
 
         await userEvent.click(screen.getByRole("button", { name: "Send" }));
 
-        expect(await screen.findByText("MEDIUM priority to 32 users: Exam moved")).toBeInTheDocument();
+        expect(await screen.findByText("MEDIUM priority to 6 users: Exam moved")).toBeInTheDocument();
         expect(screen.getAllByTestId("audit-row")).toHaveLength(3);
     });
 });

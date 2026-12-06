@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "@jest/globals";
 
 import api from "@/services/api";
-import { MOCK_NOTIFICATIONS } from "@/services/mocks/notifications.mock";
+import { MOCK_ADMIN_NOTIFICATIONS, MOCK_NOTIFICATIONS, MOCK_TRAINER_NOTIFICATIONS, attemptsText } from "@/services/mocks/notifications.mock";
 import {
     addMockNotification,
     getNotifications,
@@ -9,8 +9,10 @@ import {
     getUnreadCount,
     markAllAsRead,
     markAsRead,
+    mockRole,
     resetMockNotifications,
 } from "@/services/notification-service";
+import { broadcast } from "@/services/report-service";
 
 jest.mock("@/services/api", () => ({
     __esModule: true,
@@ -118,5 +120,56 @@ describe("notification service against the API", () => {
         await getTopNotifications(5);
 
         expect(mockedApi.get).toHaveBeenCalledWith("/api/v1/notifications/top", { params: { limit: 5 } });
+    });
+});
+
+// Fake token with a role
+function signInAs(role: string) {
+    const payload = btoa(JSON.stringify({ sub: "1", role })).replace(/=+$/, "");
+    window.sessionStorage.setItem("lms.accessToken", `header.${payload}.signature`);
+}
+
+describe("role aware mock inbox", () => {
+    beforeEach(() => {
+        process.env.NEXT_PUBLIC_USE_MOCKS = "true";
+        window.sessionStorage.clear();
+        resetMockNotifications();
+    });
+
+    test("reads the role from the token", () => {
+        expect(mockRole()).toBe("LEARNER");
+        signInAs("ADMIN");
+        expect(mockRole()).toBe("ADMIN");
+        signInAs("TRAINER");
+        expect(mockRole()).toBe("TRAINER");
+        window.sessionStorage.setItem("lms.accessToken", "not.a-token");
+        expect(mockRole()).toBe("LEARNER");
+    });
+
+    test("each role sees its own notifications", async () => {
+        signInAs("ADMIN");
+        expect((await getNotifications(0, 20)).totalElements).toBe(MOCK_ADMIN_NOTIFICATIONS.length);
+        expect((await getTopNotifications(1))[0].title).toBe("Reviews waiting");
+
+        signInAs("TRAINER");
+        expect((await getNotifications(0, 20)).totalElements).toBe(MOCK_TRAINER_NOTIFICATIONS.length);
+        expect(await getUnreadCount()).toEqual({ count: 2, highCount: 1 });
+    });
+
+    test("broadcast reaches only the chosen roles", async () => {
+        await broadcast({ audience: "TRAINER", priority: "LOW", title: "Grade quizzes", message: "By Friday" });
+        signInAs("TRAINER");
+        expect((await getTopNotifications(10)).some((n) => n.title === "Grade quizzes")).toBe(true);
+        signInAs("ADMIN");
+        expect((await getTopNotifications(10)).some((n) => n.title === "Grade quizzes")).toBe(false);
+
+        await broadcast({ audience: "ALL", priority: "HIGH", title: "Maintenance", message: "Tonight" });
+        expect((await getTopNotifications(1))[0].title).toBe("Maintenance");
+    });
+
+    test("attempts text handles plural and zero", () => {
+        expect(attemptsText(2)).toBe("2 attempts left.");
+        expect(attemptsText(1)).toBe("1 attempt left.");
+        expect(attemptsText(0)).toBe("No attempts left. Please contact your trainer.");
     });
 });

@@ -12,6 +12,12 @@ interface NotificationVars {
     text?: string; //  text for system announcements
 }
 
+// Plural aware attempts text
+export function attemptsText(left: number): string {
+    if (left <= 0) return "No attempts left. Please contact your trainer.";
+    return `${left} attempt${left === 1 ? "" : "s"} left.`;
+}
+
 const TEMPLATES: Record<NotificationType, (v: NotificationVars) => { title: string; message: string }> = {
     ENROLMENT_CREATED: ({ course }) => ({
         title: "Enrolment confirmed",
@@ -25,7 +31,7 @@ const TEMPLATES: Record<NotificationType, (v: NotificationVars) => { title: stri
             title: passed ? "Quiz passed" : "Quiz not passed",
             message: passed
                 ? `You passed ${course} with ${grade}% (${score}/${maxScore}).`
-                : `You failed ${course} with ${grade}% (${score}/${maxScore}). ${attemptsLeft} attempts left.`,
+                : `You failed ${course} with ${grade}% (${score}/${maxScore}). ${attemptsText(attemptsLeft)}`,
         };
     },
     COURSE_PUBLISHED: ({ course }) => ({
@@ -84,19 +90,43 @@ Notification {
         createdAt: hoursAgo(ageInHours),
     };
 }
-// notifications
-// Argument order for makeNotification
+// Custom title for admin and trainer
+function makeCustom(id: number, type: NotificationType, priority: Priority, title: string, message: string, ageInHours: number, isRead: boolean): Notification {
+    return { ...makeNotification(id, type, {}, ageInHours, isRead), priority, title, message };
+}
+
+// Names match the M5 demo seed
+// Learner view of Leo Learner
 export const MOCK_NOTIFICATIONS: Notification[] = [
-    makeNotification(1, "ENROLMENT_CREATED", { course: "Java Fundamentals" }, 0.1, false),
+    makeNotification(1, "ENROLMENT_CREATED", { course: "React Basics" }, 0.1, false),
     makeNotification(2, "ATTEMPT_GRADED", { course: "Java Fundamentals", score: 8, maxScore: 10 }, 1, false),
-    makeNotification(3, "COURSE_PUBLISHED", { course: "Spring Boot Essentials" }, 3, false),
-    makeNotification(4, "COURSE_COMPLETED", { course: "SQL Basics" }, 6, false),
-    makeNotification(5, "REVIEW_MODERATED", { course: "SQL Basics" }, 12, false),
-    makeNotification(6, "ATTEMPT_GRADED", { course: "React with TypeScript", score: 5, maxScore: 10, attemptsLeft: 1 }, 20, false),
-    makeNotification(7, "ENROLMENT_CREATED", { course: "React with TypeScript" }, 32, true),
+    makeNotification(3, "COURSE_PUBLISHED", { course: "React Basics" }, 3, false),
+    makeNotification(4, "COURSE_COMPLETED", { course: "Java Fundamentals" }, 6, false),
+    makeNotification(5, "REVIEW_MODERATED", { course: "Java Fundamentals" }, 12, false),
+    makeNotification(6, "ATTEMPT_GRADED", { course: "Spring Boot APIs", score: 5, maxScore: 10, attemptsLeft: 1 }, 20, false),
+    makeNotification(7, "ENROLMENT_CREATED", { course: "Spring Boot APIs" }, 32, true),
     makeNotification(8, "SYSTEM", { text: "The LMS will be down Saturday 10 PM to 11 PM." }, 48, true),
-    makeNotification(9, "COURSE_PUBLISHED", { course: "Docker for Developers" }, 72, true),
-    makeNotification(10, "ATTEMPT_GRADED", { course: "SQL Basics", score: 9, maxScore: 10 }, 96, true),
-    makeNotification(11, "ENROLMENT_CREATED", { course: "SQL Basics" }, 144, true),
+    makeNotification(9, "COURSE_PUBLISHED", { course: "Spring Boot APIs" }, 72, true),
+    makeNotification(10, "ATTEMPT_GRADED", { course: "Java Fundamentals", score: 9, maxScore: 10 }, 96, true),
+    makeNotification(11, "ENROLMENT_CREATED", { course: "Java Fundamentals" }, 144, true),
     makeNotification(12, "SYSTEM", { text: "Welcome to Team 6 LMS! Browse the catalogue to get started." }, 168, true),
+];
+
+// Trainer view of Tara Trainer
+export const MOCK_TRAINER_NOTIFICATIONS: Notification[] = [
+    makeCustom(101, "SYSTEM", "HIGH", "Learner needs help", "Ben Ng scored 45% on Module 1 Quiz with 1 attempt left.", 1, false),
+    makeCustom(102, "SYSTEM", "MEDIUM", "New enrolments", "Priya Shah and Ben Ng joined Java Fundamentals this week.", 4, false),
+    makeNotification(103, "COURSE_PUBLISHED", { course: "Spring Boot APIs" }, 30, true),
+    makeNotification(104, "SYSTEM", { text: "The LMS will be down Saturday 10 PM to 11 PM." }, 48, true),
+    makeCustom(105, "SYSTEM", "LOW", "Welcome", "Welcome to Team 6 LMS. Your courses and quizzes are under Courses.", 168, true),
+];
+
+// Admin view of Ada Admin
+export const MOCK_ADMIN_NOTIFICATIONS: Notification[] = [
+    makeCustom(201, "SYSTEM", "HIGH", "Reviews waiting", "3 course reviews need moderation and one looks like spam.", 0.5, false),
+    makeCustom(202, "SYSTEM", "MEDIUM", "Learners at risk", "4 learners failed their latest quiz. Ben Ng has 1 attempt left.", 2, false),
+    makeNotification(203, "COURSE_PUBLISHED", { course: "React Basics" }, 5, false),
+    makeCustom(204, "SYSTEM", "LOW", "Draft course", "Omar Okafor saved React Advanced as a draft.", 26, true),
+    makeNotification(205, "SYSTEM", { text: "The LMS will be down Saturday 10 PM to 11 PM." }, 48, true),
+    makeCustom(206, "SYSTEM", "LOW", "Welcome", "Reports and announcements are under Reports.", 168, true),
 ];

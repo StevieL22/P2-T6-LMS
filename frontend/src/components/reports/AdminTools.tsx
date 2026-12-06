@@ -10,6 +10,12 @@ import type { AtRiskLearner, Audience, AuditEntry } from "@/types/report";
 
 const inputClass = "form-control text-sm";
 
+// Plural aware attempts text
+function attemptsText(left: number): string {
+    if (left <= 0) return "No attempts left. Please contact your trainer.";
+    return `${left} attempt${left === 1 ? "" : "s"} left.`;
+}
+
 /** Admin announcement with chosen priority */
 export function BroadcastForm({ onSent }: { onSent?: () => void }) {
     const [audience, setAudience] = useState<Audience>("LEARNER");
@@ -75,7 +81,7 @@ export function BroadcastForm({ onSent }: { onSent?: () => void }) {
                 {status === "error" && <p role="alert" className="text-sm text-danger">Could not send. Please try again.</p>}
                 {status === "sent" && (
                     <p role="status" className="text-sm text-success">
-                        Sent to {sentCount} users.{" "}
+                        Sent to {sentCount} {sentCount === 1 ? "user" : "users"}.{" "}
                         <Link href="/notifications" className="font-medium underline">Open notifications</Link>
                     </p>
                 )}
@@ -107,7 +113,7 @@ export function AtRiskLearners({ learners, onSent }: AtRiskLearnersProps) {
                 userIds: [learner.userId],
                 priority: learner.attemptsLeft <= 1 ? "HIGH" : "MEDIUM",
                 title: "Your quiz needs attention",
-                message: `You scored ${learner.lastScore}% on ${learner.assessmentTitle}. ${learner.attemptsLeft} attempts left.`,
+                message: `You scored ${learner.lastScore}% on ${learner.assessmentTitle}. ${attemptsText(learner.attemptsLeft)}`,
             });
             setNotified((current) => ({ ...current, [learner.userId]: "sent" }));
             onSent?.();

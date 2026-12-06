@@ -68,7 +68,7 @@ public class AdminController {
     ) {
         List<Long> recipients = reportService.findRecipients(request.audience(), request.userIds());
         int sent = notificationService.broadcast(recipients, request.priority(), request.title(), request.message());
-        String detail = "%s priority to %d users: %s".formatted(request.priority(), sent, request.title());
+        String detail = "%s priority to %d %s: %s".formatted(request.priority(), sent, sent == 1 ? "user" : "users", request.title());
         // Audit trail for announcements
         reportService.recordAudit(adminId, "BROADCAST", detail);
         log.info("Admin {} broadcast {}", adminId, detail);

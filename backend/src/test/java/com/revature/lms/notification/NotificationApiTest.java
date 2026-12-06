@@ -212,6 +212,21 @@ class NotificationApiTest {
         verify(reportService).recordAudit(1L, "BROADCAST", "HIGH priority to 2 users: Maintenance");
     }
     @Test
+    void notifyingOneLearnerAuditsSingular() throws Exception {
+        when(reportService.findRecipients(null, List.of(9L))).thenReturn(List.of(9L));
+        when(notificationService.broadcast(List.of(9L), Priority.HIGH, "Quiz help", "One try left")).thenReturn(1);
+
+        mockMvc.perform(post("/api/v1/admin/notifications/broadcast").with(signedIn(1L, "ADMIN")).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"userIds":[9],"priority":"HIGH","title":"Quiz help","message":"One try left"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sent").value(1));
+
+        verify(reportService).recordAudit(1L, "BROADCAST", "HIGH priority to 1 user: Quiz help");
+    }
+    @Test
     void broadcastNeedsATarget() throws Exception {
         mockMvc.perform(post("/api/v1/admin/notifications/broadcast").with(signedIn(1L, "ADMIN")).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)

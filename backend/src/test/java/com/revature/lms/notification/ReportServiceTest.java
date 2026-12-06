@@ -146,13 +146,13 @@ class ReportServiceTest {
         jdbc.update("INSERT INTO monolith.\"user\" (user_id, is_active, first_name, last_name) VALUES (1, true, 'Ada', 'Admin')");
         reportService.recordAudit(1L, "BROADCAST", "HIGH priority to 3 users: Exam");
         reportService.recordAudit(1L, "BROADCAST", "x".repeat(600));
-        reportService.recordAudit(99L, "BROADCAST", "LOW priority to 1 users: Hi");
+        reportService.recordAudit(99L, "BROADCAST", "LOW priority to 1 user: Hi");
 
         List<AuditEntry> log = reportService.getAuditLog(2);
 
         assertEquals(2, log.size());
         assertEquals("Unknown", log.get(0).adminName());
-        assertEquals("LOW priority to 1 users: Hi", log.get(0).detail());
+        assertEquals("LOW priority to 1 user: Hi", log.get(0).detail());
         assertEquals("Ada Admin", log.get(1).adminName());
         assertEquals(500, log.get(1).detail().length());
         assertNotNull(log.get(1).createdAt());
