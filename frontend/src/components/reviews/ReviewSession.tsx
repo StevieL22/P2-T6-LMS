@@ -56,8 +56,6 @@ interface ReviewSessionValue {
     ready: boolean;
     viewer: ReviewViewer | null;
     mock: boolean;
-    /** M1's front-end-only demo accounts have no JWT, so the review API cannot be called with them */
-    frontendDemoLogin: boolean;
     /** bumps after "Reset demo data" so the screens reload */
     dataVersion: number;
     signOut: () => void;
@@ -69,7 +67,7 @@ const ReviewSessionContext = createContext<ReviewSessionValue | null>(null);
 
 export function ReviewSessionProvider({ children }: { children: ReactNode }) {
     const mock = isMockMode();
-    const { user, accessToken, isDemo, logout } = useAuth();
+    const { user, accessToken, logout } = useAuth();
     const mockRole = useSyncExternalStore(subscribe, readViewAs, () => "LEARNER" as RoleName);
     const [dataVersion, setDataVersion] = useState(0);
     const ready = useSyncExternalStore(subscribeNever, () => true, () => false);
@@ -91,12 +89,11 @@ export function ReviewSessionProvider({ children }: { children: ReactNode }) {
         ready,
         viewer,
         mock,
-        frontendDemoLogin: !mock && isDemo,
         dataVersion,
         signOut: logout,
         viewAs: writeViewAs,
         resetDemo,
-    }), [ready, viewer?.userId, viewer?.role, viewer?.name, mock, isDemo, dataVersion, logout, resetDemo]); // eslint-disable-line react-hooks/exhaustive-deps
+    }), [ready, viewer?.userId, viewer?.role, viewer?.name, mock, dataVersion, logout, resetDemo]); // eslint-disable-line react-hooks/exhaustive-deps
 
     return <ReviewSessionContext.Provider value={value}>{children}</ReviewSessionContext.Provider>;
 }

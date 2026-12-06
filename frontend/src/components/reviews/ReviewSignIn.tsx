@@ -4,7 +4,6 @@ import { useState } from "react";
 import type { SyntheticEvent } from "react";
 
 import { reviewUi } from "@/components/reviews/review-ui";
-import { useReviewSession } from "@/components/reviews/ReviewSession";
 import { useAuth } from "@/contexts/AuthContext";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { login as loginRequest } from "@/services/auth-service";
@@ -16,7 +15,6 @@ import { login as loginRequest } from "@/services/auth-service";
  */
 export default function ReviewSignIn({ reason }: { reason?: string }) {
     const { login } = useAuth();
-    const { frontendDemoLogin, signOut } = useReviewSession();
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [error, setError] = useState<string | null>(null);
@@ -43,12 +41,6 @@ export default function ReviewSignIn({ reason }: { reason?: string }) {
         <section className={`${reviewUi.card} mx-auto max-w-md`} aria-label="Sign in">
             <h2 className={reviewUi.sectionTitle}>Sign in to continue</h2>
             <p className={`${reviewUi.muted} mt-1`}>{reason ?? "Reviews are linked to your account."}</p>
-            {frontendDemoLogin && (
-                <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
-                    You are using a front-end demo account without a token. Sign in with a real account to use reviews.{" "}
-                    <button type="button" className={reviewUi.link} onClick={signOut}>Sign out of the demo account</button>
-                </p>
-            )}
             <form onSubmit={handleSubmit} noValidate className="mt-4 space-y-3">
                 <div>
                     <label htmlFor="review-signin-email" className="mb-1 block text-sm font-semibold">Email</label>
