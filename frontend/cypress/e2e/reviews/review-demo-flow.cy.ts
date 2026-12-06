@@ -52,7 +52,7 @@ function apiToken(email: string) {
             .find("a").should("not.exist");
         cy.screenshot("01-learner-courses-you-can-review");
 
-        cy.contains("article", "Java Fundamentals").contains("a", "Write a review").click();
+        cy.contains("section", "Courses you can review").contains("article", "Java Fundamentals").contains("a", "Write a review").click();
         cy.location("search").should("eq", "?enrolmentId=9201");
         cy.contains("h1", "Java Fundamentals", SLOW);
         cy.contains("button", "Submit review").should("be.disabled");

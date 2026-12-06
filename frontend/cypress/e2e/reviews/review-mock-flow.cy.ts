@@ -24,7 +24,7 @@ function viewAs(role: "Learner" | "Trainer" | "Admin") {
     });
 
     it("learner writes a review; a duplicate is blocked", () => {
-        cy.contains("article", "Java Fundamentals").contains("a", "Write a review").click();
+        cy.contains("section", "Courses you can review").contains("article", "Java Fundamentals").contains("a", "Write a review").click();
         cy.contains("button", "Submit review").should("be.disabled");
         cy.get("[role=radio][aria-label='4 stars']").click();
         cy.get("#review-comment").type("Clear explanations and useful labs, a bit fast at the end.");
