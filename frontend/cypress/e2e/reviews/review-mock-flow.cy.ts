@@ -1,5 +1,8 @@
 /// <reference types="cypress" />
 
+// A module (not a global script), so helper names never clash with other teams' specs (e.g. m3-content signIn).
+export {};
+
 // Backup: the same demo flow in mock mode (NEXT_PUBLIC_USE_MOCKS=true, no backend), using the
 // View-as toggle. State lives in sessionStorage, so this spec turns test isolation off.
 // Run:  npx cypress run --spec "cypress/e2e/reviews/**" --expose M5_MODE=mock

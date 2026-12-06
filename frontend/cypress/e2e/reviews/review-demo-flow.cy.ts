@@ -1,5 +1,8 @@
 /// <reference types="cypress" />
 
+// A module (not a global script), so helper names never clash with other teams' specs (e.g. m3-content signIn).
+export {};
+
 // M5 demo flow against the REAL backend with real M1 logins (JWT per login, no role toggle).
 // Needs: backend seeded with DOCS/m5-demo/m5-demo-seed.sql (fresh), frontend with NEXT_PUBLIC_USE_MOCKS=false.
 // Run:  npx cypress run --spec "cypress/e2e/reviews/**"          (mock-mode spec skips itself)
@@ -20,7 +23,10 @@ function signIn(email: string) {
 }
 
 function logOut() {
+    // develop's shared header (AuthenticatedNav) logs out and goes to /auth; come back to the reviews
     cy.contains("button", "Log out").click();
+    cy.location("pathname", SLOW).should("eq", "/auth");
+    cy.visit("/reviews");
     cy.contains("h2", "Sign in to continue", SLOW).should("be.visible");
 }
 

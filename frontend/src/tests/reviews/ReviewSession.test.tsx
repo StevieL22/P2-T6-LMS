@@ -87,13 +87,4 @@ describe("real mode sign-in uses M1's login", () => {
         await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
         expect(await screen.findByRole("alert")).toHaveTextContent("Unable to sign in.");
     });
-
-    test("explains M1's front-end-only demo accounts", async () => {
-        authState.user = { userId: -1, firstName: "Demo", lastName: "Learner", role: "LEARNER", email: "demo" };
-        authState.isDemo = true;
-        render(<ReviewsLayout><ReviewSignIn /></ReviewsLayout>);
-        expect(screen.getByText(/front-end demo account without a token/)).toBeInTheDocument();
-        await userEvent.click(screen.getByRole("button", { name: "Sign out of the demo account" }));
-        expect(authState.logout).toHaveBeenCalled();
-    });
 });

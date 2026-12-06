@@ -244,7 +244,7 @@ describe("trainer feedback", () => {
 describe("real mode (M1 login, no View-as)", () => {
     beforeEach(() => { process.env.NEXT_PUBLIC_USE_MOCKS = "false"; });
 
-    test("signed out: the sign-in card; signed in: name, role and Log out", async () => {
+    test("signed out: the sign-in card; signed in: develop's main navigation, name, role and Log out", async () => {
         const first = renderPage(<ModerationPage />);
         expect(screen.getByRole("region", { name: "Sign in" })).toBeInTheDocument();
         expect(screen.queryByText("Demo data")).not.toBeInTheDocument();
@@ -256,8 +256,12 @@ describe("real mode (M1 login, no View-as)", () => {
         expect(screen.getByTestId("signed-in-user")).toHaveTextContent("Leo Learner");
         expect(screen.queryByRole("group", { name: "View as" })).not.toBeInTheDocument();
         expect(screen.getByText("Your role cannot open this page.")).toBeInTheDocument();
+        // the shared app header from develop (AuthenticatedNav) sits above the review pages
+        expect(screen.getByRole("navigation", { name: "Main navigation" })).toBeInTheDocument();
+        expect(screen.getByRole("navigation", { name: "Reviews" })).toBeInTheDocument();
+        expect(screen.getAllByRole("button", { name: "Log out" })).toHaveLength(1);
         await userEvent.click(screen.getByRole("button", { name: "Log out" }));
         expect(authState.logout).toHaveBeenCalled();
-        expect(router.push).toHaveBeenCalledWith("/reviews");
+        expect(router.replace).toHaveBeenCalledWith("/auth");
     });
 });
