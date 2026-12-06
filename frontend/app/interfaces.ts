@@ -7,8 +7,7 @@ export interface Course{
   courseName: string;
   description: string;
   status: string;
-  // objectives: string[];
-  //prerequisites: number[];
+  prerequisites: number[];
 }
 // creating interface for course selection
 export interface CourseSelection{
@@ -23,6 +22,7 @@ export interface CreateCourseRequest{
     status : string;
     category: number;
     trainerId: number;
+    prerequisites: number[];
 
 }
 
@@ -31,4 +31,5 @@ export interface EditCourseRequest{
     description: string;
     status : string;
     category: number;
+    prerequisites: number[];
 }

@@ -67,3 +67,21 @@ export async function editCourse(courseId:number, course:EditCourseRequest):Prom
     return handleResponse<Course>(response);
 }
 
+//-------------------------------------------------------------------------------------------
+export async function deleteCourse(courseId:number):Promise<void> {
+    const response = await fetch(
+        `http://localhost:8080/api/courses/${courseId}`,
+        {
+            method: "DELETE",
+        }
+    );
+
+    if(!response.ok){
+        const data = await response.json().catch(() => null);
+
+        throw new Error(
+            data?.message ?? "Failed to delete course."
+        )
+    }
+}
+

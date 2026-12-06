@@ -6,8 +6,6 @@ import type { Course, CourseSelection } from './interfaces';
 import { getAllCourses } from './courseService';
 
 
-
-
 const CoursePage= () => {
     const [courseSelections, setCourseSelections]= useState<CourseSelection[]>([]);
     const [loading, setLoading] = useState(true);
@@ -132,18 +130,18 @@ const CoursePage= () => {
 
                     <div className="course-grid">
                         {section.courses.map((course) => {
-                            //const prerequisiteNames = course.prerequisites
-                            //     .map((id) =>
-                            //         allCourses.find((item) => item.courseId === id)?.courseName
-                            //     )
-                            //     .filter((name): name is string => name !== undefined);
+                            const prerequisiteNames = (course.prerequisites ?? [])
+                                .map((id) =>
+                                    allCourses.find((item) => item.courseId === id)?.courseName
+                                )
+                                .filter((name): name is string => name !== undefined);
 
                             return (
                                 <CourseCard
                                     key={course.courseId}
                                     course={course}
                                     isSelected={selectedCourses.includes(course.courseId)}
-                                    prereqNames={["null", "mull"]}
+                                    prereqNames={prerequisiteNames}
                                     onSelect={handleSelect}
                                 />
                             );

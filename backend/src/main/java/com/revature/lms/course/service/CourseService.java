@@ -2,6 +2,7 @@
 package com.revature.lms.course.service;
 
 import com.revature.lms.common.exception.CourseExistsException;
+import com.revature.lms.common.exception.CourseNotFoundException;
 import com.revature.lms.course.domain.Course;
 import com.revature.lms.course.domain.Category;
 import com.revature.lms.course.domain.CourseStatus;
@@ -15,6 +16,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Set;
+import java.util.HashSet;
 
 @Service
 public class CourseService {
@@ -22,10 +25,52 @@ public class CourseService {
     private final CourseRepository repository;
     private final CategoryRepository categoryRepository;
 
+
+    private Set<Course> getPrerequisiteCourses(Set<Long> prerequisiteIds) {
+
+        if (prerequisiteIds == null || prerequisiteIds.isEmpty()) {
+            return new HashSet<>();
+        }
+
+        List<Course> prerequisites =
+                repository.findAllById(prerequisiteIds);
+
+        if (prerequisites.size() != prerequisiteIds.size()) {
+            throw new CourseNotFoundException(
+                    "One or more prerequisite courses could not be found."
+            );
+        }
+
+        return new HashSet<>(prerequisites);
+    }
+
+    private CourseDTO mapToDTO(Course course) {
+
+        Set<Long> prerequisiteIds = course.getPrerequisites()
+                .stream()
+                .map(Course::getCourseId)
+                .collect(java.util.stream.Collectors.toSet());
+
+        Category category = course.getCategory();
+
+        return new CourseDTO(
+                course.getCourseId(),
+                course.getCourseName(),
+                course.getDescription(),
+                course.getStatus(),
+                course.getTrainerId(),
+                category != null ? category.getId() : null,
+                category != null ? category.getName() : null,
+                prerequisiteIds
+        );
+    }
+
+
     public CourseService(CourseRepository repository, CategoryRepository categoryRepository) {
         this.repository = repository;
         this.categoryRepository = categoryRepository;
     }
+
     @Transactional
     public CourseDTO addCourse(CreateCourseRequest request) {
 
@@ -33,7 +78,7 @@ public class CourseService {
                 .orElseThrow(() ->
                         new RuntimeException("Category not found"));
 
-        Course course = new Course();
+
         String courseName = request.getCourseName().trim();
 
         if (repository.existsByTrainerIdAndCourseNameIgnoreCase(
@@ -42,24 +87,21 @@ public class CourseService {
                     "You already have a course with this name."
             );
         }
-
+        Course course = new Course();
         course.setCourseName(courseName);
         course.setDescription(request.getDescription());
         course.setStatus(request.getStatus());
         course.setTrainerId(request.getTrainerId());
         course.setCategory(category);
 
+        Set<Course> prerequisites =
+                getPrerequisiteCourses(request.getPrerequisites());
+
+        course.setPrerequisites(prerequisites);
+
         Course savedCourse = repository.save(course);
 
-        return new CourseDTO(
-                savedCourse.getCourseId(),
-                savedCourse.getCourseName(),
-                savedCourse.getDescription(),
-                savedCourse.getStatus(),
-                savedCourse.getTrainerId(),
-                savedCourse.getCategory().getId(),
-                savedCourse.getCategory().getName()
-        );
+        return mapToDTO(savedCourse);
     }
 
     public Course getCourse(Long id) {
@@ -70,20 +112,7 @@ public class CourseService {
     public List<CourseDTO> getAllCourses() {
         return repository.findAll()
                 .stream()
-                .map(course -> {
-
-                    Category category = course.getCategory();
-
-                    return new CourseDTO(
-                            course.getCourseId(),
-                            course.getCourseName(),
-                            course.getDescription(),
-                            course.getStatus(),
-                            course.getTrainerId(),
-                            category != null ? category.getId() : null,
-                            category != null ? category.getName() : null
-                    );
-                })
+                .map(this::mapToDTO)
                 .toList();
     }
 
@@ -92,28 +121,19 @@ public class CourseService {
 
         return repository.findByTrainerId(trainerId)
                 .stream()
-                .map(course -> {
-                    Category category = course.getCategory();
-
-                    return new CourseDTO(
-                            course.getCourseId(),
-                            course.getCourseName(),
-                            course.getDescription(),
-                            course.getStatus(),
-                            course.getTrainerId(),
-                            category != null ? category.getId() : null,
-                            category != null ? category.getName() : null
-
-                    );
-                }).toList();
+                .map(this::mapToDTO)
+                .toList();
     }
 
     @Transactional
     public CourseDTO updateCourse(Long id, UpdateCourseRequest request) {
+
         Course course = repository.findById(id)
                 .orElseThrow(() ->
-                        new RuntimeException("Course Not Found with ID: " + id
+                        new CourseNotFoundException(
+                                "Course not found with ID: " + id
                         ));
+
         String courseName = request.getCourseName().trim();
 
         if (repository.existsByTrainerIdAndCourseNameIgnoreCaseAndCourseIdNot(
@@ -122,26 +142,74 @@ public class CourseService {
                     "You already have a course with this name."
             );
         }
-        course.setCourseName(courseName);
-        course.setDescription(request.getDescription());
-        course.setStatus(CourseStatus.valueOf(request.getStatus()));
 
         Category category = categoryRepository.findById(request.getCategory())
                 .orElseThrow(() ->
-                        new RuntimeException("Category Not Found"));
+                        new RuntimeException("Category not found"));
 
+        Set<Course> prerequisites =
+                getPrerequisiteCourses(request.getPrerequisites());
+        for (Course prerequisite : prerequisites) {
+
+            if (hasPrerequisitePath(
+                    prerequisite,
+                    id,
+                    new HashSet<>()
+            )) {
+                throw new IllegalArgumentException(
+                        "This prerequisite would create a circular course dependency."
+                );
+            }
+        }
+
+
+        // Replace the existing prerequisite relationships
+        course.setPrerequisites(prerequisites);
+
+        course.setCourseName(courseName);
+        course.setDescription(request.getDescription());
+        course.setStatus(CourseStatus.valueOf(request.getStatus()));
         course.setCategory(category);
+
         Course updatedCourse = repository.save(course);
 
-        return new CourseDTO(
-                updatedCourse.getCourseId(),
-                updatedCourse.getCourseName(),
-                updatedCourse.getDescription(),
-                updatedCourse.getStatus(),
-                updatedCourse.getTrainerId(),
-                updatedCourse.getCategory().getId(),
-                updatedCourse.getCategory().getName()
-        );
+        return mapToDTO(updatedCourse);
+    }
+
+    public void deleteCourse(Long id) {
+        if (!repository.existsById(id)) {
+            throw new CourseNotFoundException(
+                    "Course not found with ID: " + id
+            );
+        }
+
+        repository.deleteById(id);
+    }
+
+    private boolean hasPrerequisitePath(
+            Course current,
+            Long targetCourseId,
+            Set<Long> visited
+    ) {
+        if (current.getCourseId().equals(targetCourseId)) {
+            return true;
+        }
+
+        if (!visited.add(current.getCourseId())) {
+            return false;
+        }
+
+        for (Course prerequisite : current.getPrerequisites()) {
+            if (hasPrerequisitePath(
+                    prerequisite,
+                    targetCourseId,
+                    visited
+            )) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
 

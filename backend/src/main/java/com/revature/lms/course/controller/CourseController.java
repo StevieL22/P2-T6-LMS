@@ -55,6 +55,10 @@ public class CourseController {
         return ResponseEntity.ok(service.updateCourse(id, request));
     }
 
-
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteCourse(@PathVariable Long id){
+        service.deleteCourse(id);
+        return ResponseEntity.noContent().build();
+    }
 
 }

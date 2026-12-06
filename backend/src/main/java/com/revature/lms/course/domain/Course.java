@@ -2,6 +2,9 @@ package com.revature.lms.course.domain;
 
 import jakarta.persistence.*;
 
+import java.util.HashSet;
+import java.util.Set;
+
 @Entity
 @Table(name = "course", schema = "monolith")
 public class Course {
@@ -21,14 +24,29 @@ public class Course {
     @Enumerated(EnumType.STRING)
     @Column(name = "status")
     private CourseStatus status;
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+            name = "course_prerequisite",
+            schema = "monolith",
+            joinColumns = @JoinColumn(name = "course_id"),
+            inverseJoinColumns = @JoinColumn(name = "prerequisite_course_id")
+    )
+    private Set<Course> prerequisites = new HashSet<>();
 
-    public Course(Long courseId, Long trainerId, String courseName, String description, Category category, CourseStatus status) {
-        this.courseId = courseId;
+    public Course(Long trainerId, String courseName, String description, Category category, CourseStatus status, Set<Course> prerequisites) {
         this.trainerId = trainerId;
         this.courseName = courseName;
         this.description = description;
         this.category = category;
         this.status = status;
+        this.prerequisites = prerequisites;
+    }
+    public void addPrerequisite(Course course) {
+        this.prerequisites.add(course);
+    }
+
+    public void removePrerequisite(Course course) {
+        this.prerequisites.remove(course);
     }
 
     public Course(){
@@ -58,6 +76,10 @@ public class Course {
     public CourseStatus getStatus() {
         return status;
     }
+
+    public Set<Course> getPrerequisites() {
+        return prerequisites;
+    }
     //----------------------------------------------------------------------------------------------------------------------
 
     public void setTrainerId(Long trainerId) {
@@ -78,5 +100,9 @@ public class Course {
 
     public void setStatus(CourseStatus status) {
         this.status = status;
+    }
+
+    public void setPrerequisites(Set<Course> prerequisites) {
+        this.prerequisites = prerequisites;
     }
 }
