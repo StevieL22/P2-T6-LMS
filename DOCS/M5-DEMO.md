@@ -13,8 +13,8 @@ Wait for `Started LmsApplication`. Data resets every time you restart it.
 
 **B. Your PostgreSQL database** (Flyway migrations + `validate`):
 ```powershell
-# 1) start the app once so Flyway creates/updates the tables (dev profile, see M5-COMMIT-QUEUE "Needs Bhavik" #2)
-# 2) load the demo data (safe to run again - it removes only its own rows, ids 9001-9299):
+# 1) start the app once so Flyway creates/updates the tables (dev profile; on a database that already ran V6_x see M5-INTEGRATION-NOTES section 7)
+# 2) load the demo data (safe to run again - it removes only its own rows, ids 9001-9399):
 & "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -d lms -f DOCS/m5-demo/m5-demo-seed.sql
 ```
 
@@ -27,8 +27,8 @@ $env:NEXT_PUBLIC_USE_MOCKS = "false"; npm run dev
 ```
 Open **http://localhost:3000/reviews**.
 
-> M1 keeps the token in memory only: **don't reload the page** during the demo - use the links/buttons.
-> If you do reload, you are simply signed out: sign in again on the card.
+> develop's AuthContext keeps the token in sessionStorage, so a reload keeps you signed in. "Log out" (in develop's
+> shared header) goes to `/auth`; open http://localhost:3000/reviews again for the next login.
 
 ## 3. Demo logins (password for all: `ReviewDemo2026!`)
 
@@ -39,10 +39,12 @@ Open **http://localhost:3000/reviews**.
 | Noah Nguyen | `noah.learner@m5.demo` | LEARNER | pending reviews: Java (3 stars), Spring (spam) |
 | Ada Admin | `ada.admin@m5.demo` | ADMIN | moderation queue (3 pending at start) |
 | Tara Trainer | `tara.trainer@m5.demo` | TRAINER | owns Java Fundamentals + Spring Boot APIs |
-| Omar Okafor | `omar.trainer@m5.demo` | TRAINER | owns React Basics (Tara must NOT see it) |
+| Omar Okafor | `omar.trainer@m5.demo` | TRAINER | owns React Basics (Tara must NOT see it); teaching feedback 2.7 -> **Needs attention** |
+| Pia Patel | `pia.learner@m5.demo` | LEARNER | Java **ACTIVE** (answered Tara's first feedback request) |
+| Raj Rao | `raj.learner@m5.demo` | LEARNER | Java **COMPLETED**, React **ACTIVE** (answered both closed feedback requests) |
 
-M1's front-end "demo accounts" (`demo.*@team6lms.local`) have no JWT, so they cannot call the API; the
-review pages say so and ask for a real login.
+Trainer feedback seed (ids 9301-9363): request **9301** Tara / Java CLOSED with 4 answers (overall 5,4,4,4 = 4.25, shown
+**4.3**); **9302** Tara / Java OPEN, no answers yet; **9303** Omar / React CLOSED with 3 answers (3,2,3 = 2.67, shown **2.7**).
 
 ## 4. Demo script (about 5 minutes)
 
@@ -70,6 +72,30 @@ review pages say so and ask for a real login.
    Then try http://localhost:3000/reviews/trainer/9103 -> *"You can only see feedback for your own courses."* (403 NOT_COURSE_TRAINER).
 6. Optional: sign in as **noah.learner@m5.demo** -> "Already reviewed" shows Spring Boot APIs **Rejected** with the reason.
 
+## 4b. Private Trainer Feedback (about 3 minutes)
+
+The idea: learners rate their trainer's **teaching** (not the course) when the trainer asks. Trainers see only their own
+results, **anonymously and only from 3 answers**; admins can read everything (with names) but cannot change it; nothing is public.
+
+1. **Trainer asks** - sign in as **tara.trainer@m5.demo**, menu **My teaching feedback** (http://localhost:3000/reviews/teaching).
+   - "Ask your learners": Java Fundamentals already has an open request (**Close request** button); Spring Boot APIs has
+     **Request feedback** -> optional message (counter /500) and optional close date -> **Send request** ->
+     *"Feedback requested for Spring Boot APIs. Its learners have been notified."* (M6 saved one notification per learner.)
+   - "Results": request 9301 shows **4.3**, "4 responses", bars for Clarity / Pace / Helpfulness / Engagement and three
+     anonymous comments - no names, no dates per answer. Request 9302: *"Waiting for more responses (0/3)"*. Log out.
+2. **Learner answers** - sign in as **leo.learner@m5.demo** -> the Reviews home now has **Feedback requests** cards.
+   **Give feedback** on Java Fundamentals -> Overall stars are required (Send is disabled until picked), four optional
+   categories, optional comment (counter /1000) -> **Send feedback** -> *"Thanks, your feedback is anonymous to your trainer."*
+   The card now says "Answered - thank you" (a second answer -> 409 DUPLICATE_FEEDBACK).
+   - Try http://localhost:3000/reviews/teaching and http://localhost:3000/reviews/insights -> *"Your role cannot open this page."*
+     (API: 403 ACCESS_DENIED; no token: 401). Log out.
+3. **Trainer again** - Tara: request 9302 now says *"Waiting for more responses (1/3)"* - one answer is never shown,
+   so Tara cannot guess it was Leo.
+4. **Admin insights** - sign in as **ada.admin@m5.demo**, menu **Trainer insights**: one row per trainer with responses,
+   overall + category averages, last request date, trend vs the previous request, and Omar first with a red
+   **Needs attention** badge (overall below 3.0 with 3+ answers). Filters: course, from/to dates, **Flagged only**.
+   Click **Omar Okafor** -> every request and every answer **with the learner's name and e-mail**. Read-only: no edit/delete.
+
 ## 5. Backup: mock mode (no backend)
 `npm run dev` with the normal `.env.development` (`NEXT_PUBLIC_USE_MOCKS=true`). A **Demo data** banner appears with
 **View as Learner | Trainer | Admin** and **Reset demo data**. Same people, courses and rules as the seed; state is kept
@@ -83,7 +109,9 @@ npx cypress run --spec "cypress/e2e/reviews/**" --config video=true
 # mock mode: normal npm run dev
 npx cypress run --spec "cypress/e2e/reviews/**" --expose M5_MODE=mock --config video=true
 ```
-Screenshots: `frontend/cypress/screenshots/review-demo-flow.cy.ts/01-...png` to `12-...png`; videos in `frontend/cypress/videos/`.
+Screenshots: `frontend/cypress/screenshots/review-demo-flow.cy.ts/01-...png` to `12-...png` and
+`review-trainer-feedback.cy.ts/tf-01-...png` to `tf-06-...png`; videos in `frontend/cypress/videos/`.
+Run the real specs against a **freshly seeded** backend (they build on each other and change data).
 
 ## 7. Questions evaluators may ask
 - *Where does the role come from?* From M1's JWT (`role` claim), re-read from the database by M1's
@@ -93,3 +121,8 @@ Screenshots: `frontend/cypress/screenshots/review-demo-flow.cy.ts/01-...png` to 
 - *Why can't a learner review twice?* `UNIQUE(enrollment_id)` in the database (V1) + a service check -> 409.
 - *Why does the review list load fast?* One call, `GET /api/v1/reviews/eligible`, joins the learner's enrolments
   with course + trainer names and their review state.
+- *How is trainer feedback anonymous?* Trainer/learner DTOs have no learner id/name/e-mail field at all (a reflection
+  test fails if someone adds one); results appear only from 3 answers; comments are sorted alphabetically without dates.
+  Only the admin endpoints (ADMIN role in the M5 security chain) join the learner names.
+- *Why one open request per course?* A partial unique index (`WHERE status = 'OPEN'`) in V5_2 plus a service check -> 409.
+- *How is "Needs attention" decided?* Overall average below 3.0 with at least 3 answers (same 3-answer rule as the trainer view).
