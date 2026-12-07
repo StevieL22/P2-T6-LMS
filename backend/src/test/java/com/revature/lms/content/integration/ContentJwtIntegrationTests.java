@@ -13,6 +13,8 @@ import com.revature.lms.content.domain.Lesson;
 import com.revature.lms.content.domain.LessonType;
 import com.revature.lms.content.repository.CourseModuleRepository;
 import com.revature.lms.content.repository.LessonRepository;
+import com.revature.lms.enrolment.domain.Enrolment;
+import com.revature.lms.enrolment.repository.EnrolmentRepository;
 import com.revature.lms.identity.application.service.UserRoleService;
 import com.revature.lms.identity.domain.entity.AppRole;
 import com.revature.lms.identity.domain.entity.User;
@@ -27,9 +29,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -46,10 +46,6 @@ import org.springframework.transaction.annotation.Transactional;
 @AutoConfigureMockMvc
 @ActiveProfiles("m3-jwt-regression")
 @Transactional
-// The integrated adapter reads this M4 table directly. Hibernate has no enrollment entity on develop.
-@Sql(statements = "CREATE TABLE monolith.enrollment (enrollment_id BIGINT PRIMARY KEY, "
-        + "course_id BIGINT NOT NULL, user_id BIGINT NOT NULL, status VARCHAR NOT NULL)",
-        executionPhase = Sql.ExecutionPhase.BEFORE_TEST_CLASS)
 class ContentJwtIntegrationTests {
 
     @Autowired MockMvc mvc;
@@ -60,7 +56,7 @@ class ContentJwtIntegrationTests {
     @Autowired CourseRepository courses;
     @Autowired CourseModuleRepository modules;
     @Autowired LessonRepository lessons;
-    @Autowired JdbcTemplate jdbc;
+    @Autowired EnrolmentRepository enrolments;
 
     private String ownerToken;
     private String otherTrainerToken;
@@ -84,8 +80,7 @@ class ContentJwtIntegrationTests {
         var module = modules.saveAndFlush(new CourseModule(courseId, "Introduction", null, 1L));
         var lesson = lessons.saveAndFlush(new Lesson(module.getId(), "First lesson", "Lesson text",
                 LessonType.TEXT, 1L, true));
-        jdbc.update("INSERT INTO monolith.enrollment VALUES (?, ?, ?, ?)",
-                101L, courseId, enrolled.getUserId(), "ACTIVE");
+        enrolments.saveAndFlush(new Enrolment(enrolled.getUserId(), courseId, enrolled.getUserId()));
 
         ownerToken = bearer(owner, RoleName.TRAINER);
         otherTrainerToken = bearer(otherTrainer, RoleName.TRAINER);

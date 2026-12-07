@@ -6,6 +6,8 @@ import api from "@/services/api";
 interface Enrollment {
   courseId: number;
   courseTitle: string;
+  courseDescription?: string | null;
+  courseStatus?: string | null;
   status: "ACTIVE" | "COMPLETED" | "CANCELLED";
 }
 

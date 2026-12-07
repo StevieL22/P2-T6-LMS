@@ -15,8 +15,8 @@ The M2 `AVAILABLE` status is treated as published by M3; legacy `PUBLISHED`
 rows remain readable for compatibility. Trainer/admin content access resolves
 ownership from `monolith.course`. Learner access checks
 `monolith.enrollment` for `ACTIVE` or `COMPLETED` rows. The repository has no
-enrollment API, so a newly registered learner cannot open a course until a
-valid enrollment exists.
+manual enrollment endpoint in M3; learners enrol through M4's
+`POST /api/v1/courses/{courseId}/enrolments` endpoint before opening content.
 
 ## Start the integrated application
 
@@ -44,7 +44,7 @@ scheme with an M1 access token.
 | Frontend route | Purpose |
 | --- | --- |
 | `/content` | Select a trainer course or open My Learning as a learner. |
-| `/learner/learning` | List eligible courses when the M4 enrollment-list API is available. |
+| `/learner/learning` | List M4 enrolments with M3 progress and open eligible courses. |
 | `/trainer/courses/{courseId}/content` | Create and edit modules, lessons, and resource links, reorder active siblings, and deactivate content. |
 | `/learn/courses/{courseId}` | Browse lessons and resources, resume an in-progress lesson, and mark lessons complete. |
 
@@ -58,7 +58,7 @@ scheme with an M1 access token.
 | 403 or 404 | Check the role, printed course ID, course publication, ownership, and active enrollment. |
 | 409 when saving a position | Refresh the editor and choose a free position. Inactive siblings still occupy their positions. Use the move buttons to swap active siblings. |
 | MongoDB monitor reports connection refused | The shared application starts a Mongo client. If nothing is listening locally, it logs a refusal. M3 persists to PostgreSQL and its tested flows can continue. |
-| My Learning cannot load enrollments | Connect M4’s `/api/v1/enrolments/me` endpoint. |
+| My Learning cannot load enrolments | Confirm the M4 `/api/v1/enrolments/me` endpoint, M1 bearer token, and PostgreSQL migration V7 are available. |
 
 ## Architecture and request flow
 
@@ -88,11 +88,11 @@ flowchart LR
 | `ModuleRequest`, `LessonRequest`, `ResourceRequest`, `ReorderRequest`, `ProgressRequest` | Define accepted JSON fields. Bean Validation checks required values, lengths, positive IDs and positions, and nested list values. |
 | `ModuleResponse`, `LessonResponse`, `ResourceResponse`, `CourseContentResponse`, `LessonProgressResponse`, `CourseProgressResponse` | Define response JSON independently of JPA and include derived progress information. |
 | `ContentController` and `ContentErrors` | Translate HTTP into service calls and expose Swagger operations. The scoped advice reports validation and conflict errors without exposing SQL. M1's filter chain owns authentication failures during team integration. |
-| `ContentPermissions` and `ContentAccess` | Apply ownership, publication, and enrollment checks. `MonolithContentAccess` reads the authenticated user ID from M1’s principal and checks the shared course and enrollment tables. |
+| `ContentPermissions` and `ContentAccess` | Apply ownership, publication, and enrolment checks. `MonolithContentAccess` reads the authenticated user ID from M1’s principal and checks the shared course and enrolment tables. |
 | `ContentService` | Manages curriculum and filters learner content. Reordering locks siblings and moves active rows through temporary unused positions before assigning their final slots. Both writes commit or roll back together. Inactive rows retain their positions. |
 | `ProgressService` | Updates progress in a transaction. Retries keep the original timestamps and cannot reverse completion. The summary counts active required lessons in active modules. Zero required lessons means there is no required content left. |
 | `ContentResponses` | Converts entities to response records and represents missing progress as `NOT_STARTED`. |
-| `MonolithContentAccess` | Resolves trainer ownership, publication status, active state, and existing eligible enrollments from the shared M2/M4 tables in normal JWT mode. |
+| `MonolithContentAccess` | Resolves trainer ownership, publication status, active state, and eligible enrolments from the shared M2/M4 tables in normal JWT mode. |
 
 ### Frontend components to know
 
@@ -139,7 +139,10 @@ All paths below are relative to `/api/v1/courses/{courseId}/content`. IDs and po
 | Lesson progress response | `lessonId`, `status`, `startedAt`, and `completedAt`. Timestamps use UTC ISO-8601 strings or null. |
 | M3 error response | `timestamp`, `status`, `code`, `message`, `path`, `fieldErrors`, and optional trace information. |
 
-Errors include 400 for invalid input, 401 for missing or invalid authentication, 403 for denied access, 404 for an absent or out-of-scope ID, 409 for a conflicting change, and 503 when the production access adapter is unavailable.
+Errors include 400 for invalid input, 401 for missing or invalid authentication,
+403 for denied access, 404 for an absent or out-of-scope ID, and 409 for a
+conflicting change. A 503 indicates the configured access adapter is
+unavailable.
 
 ## Run the tests
 
@@ -179,7 +182,7 @@ npx cypress run
 
 - **M1:** Integrated. The frontend uses the shared session and JWT API client; the backend resolver accepts the verified numeric subject from M1's converter.
 - **M2:** Integrated. `MonolithContentAccess` reads course owner, active state, and publication status from the existing tables. `AVAILABLE` is the current published status; `PUBLISHED` is accepted for legacy records.
-- **M4:** Enrollment creation and its API remain unavailable in this repository. M3 reads existing `ACTIVE` or `COMPLETED` enrollment rows; enrollment/assessment completion and any cross-module completion contract remain M4 responsibilities.
-- **M5 and M6:** Agree on completion read contracts or events if reviews and notifications need M3 data. M3 does not write review or notification data.
+- **M4:** Integrated. Enrolment creation, learner enrolment lists, and assessment APIs use the shared schema. M3 progress events complete an ACTIVE enrolment when all active required lessons in active modules are complete.
+- **M5 and M6:** M5 reads the shared enrolment status; M6 receives M4 enrolment-created, course-completed, and assessment-graded notification events. M3 does not write review or notification data directly.
 - **Resource policy:** Resource metadata can be created and edited. `lesson_resource` has no soft-delete flag, so resource removal needs a team-approved policy. Video lessons open their linked video. Uploading, streaming, and transcoding are outside this implementation.
 - **Scale:** Curriculum reads use straightforward queries per module and lesson. If large courses warrant it, measure and batch those reads. Concurrent position conflicts are resolved by PostgreSQL constraints and reported as 409.

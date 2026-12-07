@@ -3,8 +3,6 @@ package com.revature.lms.course.controller;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.revature.lms.common.exception.CourseExistsException;
 import com.revature.lms.identity.presentation.GlobalExceptionHandler;
-import com.revature.lms.course.domain.Category;
-import com.revature.lms.course.domain.Course;
 import com.revature.lms.course.domain.CourseStatus;
 import com.revature.lms.course.dto.CourseDTO;
 import com.revature.lms.course.dto.CreateCourseRequest;
@@ -70,17 +68,27 @@ class CourseControllerTest {
     }
 
     @Test
-    void getCourseReturnsEntity() throws Exception {
-        Category category = new Category("Programming", "Programming topics");
-        category.setId(7L);
-        Course course = new Course(4L, 21L, "Java", "Basics", category,
-                CourseStatus.AVAILABLE);
+    void getCourseReturnsDto() throws Exception {
+        CourseDTO course = new CourseDTO(4L, "Java", "Basics",
+                CourseStatus.AVAILABLE, 21L, 7L, "Programming");
         when(courseService.getCourse(4L)).thenReturn(course);
 
         mockMvc.perform(get("/api/courses/4"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.courseId").value(4))
-                .andExpect(jsonPath("$.courseName").value("Java"));
+                .andExpect(jsonPath("$.courseName").value("Java"))
+                .andExpect(jsonPath("$.category").value(7))
+                .andExpect(jsonPath("$.categoryName").value("Programming"));
+    }
+
+    @Test
+    void getMissingCourseReturnsNotFound() throws Exception {
+        when(courseService.getCourse(404L))
+                .thenThrow(new ResourceNotFoundException("Course not found with ID: 404"));
+
+        mockMvc.perform(get("/api/courses/404"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Course not found with ID: 404"));
     }
 
     @Test

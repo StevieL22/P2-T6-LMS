@@ -115,7 +115,7 @@ export function CreateAssessmentForm() {
       <form onSubmit={handleSubmit} noValidate className="grid gap-6 lg:grid-cols-[18rem_1fr]">
         <aside className="space-y-4 lg:sticky lg:top-4 lg:self-start">
           <section className={quiz.panel} aria-label="Quiz settings">
-            <h2 className="mb-3 font-serif text-lg font-bold text-teal-950">Settings</h2>
+            <h2 className="mb-3 font-serif text-lg font-bold text-text">Settings</h2>
             <div className="space-y-3">
               <label className={quiz.label}>
                 Title
@@ -141,13 +141,13 @@ export function CreateAssessmentForm() {
               </div>
             </div>
           </section>
-          <section className="rounded-2xl bg-teal-950 p-5 text-teal-50" aria-label="Quiz summary">
+          <section className="rounded-xl bg-primary p-5 text-white" aria-label="Quiz summary">
             <dl className="grid grid-cols-2 gap-2">
               <Stat dark label="Questions" value={questions.length} />
               <Stat dark label="Points" value={totalPoints} />
             </dl>
-            <p className="mt-3 text-xs text-teal-200">
-              Learners need <strong className="text-amber-300">{pointsToPass}</strong> of {totalPoints} points to pass.
+            <p className="mt-3 text-xs text-primary-soft">
+              Learners need <strong className="text-white">{pointsToPass}</strong> of {totalPoints} points to pass.
             </p>
             <button type="submit" className={`${quiz.primary} mt-4 w-full`} disabled={saving}>
               {saving ? "Saving…" : "Save as draft"}
@@ -157,7 +157,7 @@ export function CreateAssessmentForm() {
 
         <div className="space-y-4">
           {problems.length > 0 && (
-            <div role="alert" className="rounded-2xl border-l-4 border-rose-500 bg-rose-50 px-5 py-3 text-sm text-rose-900">
+            <div role="alert" className="rounded-xl border-l-4 border-danger bg-danger-soft px-5 py-3 text-sm text-danger">
               <p className="mb-1 font-bold">Fix these before saving:</p>
               <ul className="list-disc pl-5">{problems.map((p) => <li key={p}>{p}</li>)}</ul>
             </div>
@@ -167,19 +167,19 @@ export function CreateAssessmentForm() {
           {questions.map((q, qi) => (
             <fieldset key={q.key} className={`${quiz.panel} space-y-4`}>
               <div className="flex items-center gap-3">
-                <span aria-hidden className="flex h-9 w-9 items-center justify-center rounded-full bg-teal-950 font-mono text-sm font-bold text-amber-300">
+                <span aria-hidden className="flex h-9 w-9 items-center justify-center rounded-full bg-primary font-mono text-sm font-bold text-white">
                   {qi + 1}
                 </span>
-                <legend className="font-serif text-lg font-bold text-teal-950">Question {qi + 1}</legend>
+                <legend className="font-serif text-lg font-bold text-text">Question {qi + 1}</legend>
                 <div className="ml-auto flex items-center gap-2">
-                  <div role="group" aria-label={`Question ${qi + 1} type`} className="flex rounded-full bg-teal-50 p-1 text-xs font-bold">
+                  <div role="group" aria-label={`Question ${qi + 1} type`} className="flex rounded-md bg-surface-subtle p-1 text-xs font-bold">
                     {(["SINGLE_CHOICE", "TRUE_FALSE"] as QuestionType[]).map((t) => (
                       <button
                         key={t}
                         type="button"
                         aria-pressed={q.type === t}
                         onClick={() => q.type !== t && setType(q, t)}
-                        className={`rounded-full px-3 py-1 ${q.type === t ? "bg-teal-800 text-white" : "text-teal-800 hover:bg-teal-100"}`}
+                        className={`rounded px-3 py-1 ${q.type === t ? "bg-primary text-white" : "text-primary hover:bg-primary-soft"}`}
                       >
                         {t === "SINGLE_CHOICE" ? "Single choice" : "True / false"}
                       </button>
@@ -208,7 +208,7 @@ export function CreateAssessmentForm() {
                   {q.options.map((o, oi) => (
                     <li
                       key={oi}
-                      className={`flex items-center gap-3 rounded-xl border-2 px-3 py-2 ${o.correct ? "border-emerald-500 bg-emerald-50" : "border-teal-100"}`}
+                      className={`flex items-center gap-3 rounded-lg border-2 px-3 py-2 ${o.correct ? "border-success bg-success-soft" : "border-border"}`}
                     >
                       <label className="relative cursor-pointer">
                         <input
@@ -220,17 +220,17 @@ export function CreateAssessmentForm() {
                           onChange={() => updateOption(q, oi, { correct: true })}
                         />
                         <LetterChip index={oi} state={o.correct ? "correct" : "idle"} />
-                        <span aria-hidden className="pointer-events-none absolute inset-0 rounded-lg peer-focus-visible:ring-2 peer-focus-visible:ring-amber-400" />
+                        <span aria-hidden className="pointer-events-none absolute inset-0 rounded-lg peer-focus-visible:ring-2 peer-focus-visible:ring-primary" />
                       </label>
                       <input
-                        className="w-full border-0 border-b border-dashed border-teal-200 bg-transparent px-1 py-1 text-sm text-slate-900 focus:border-amber-500 focus:outline-none"
+                        className="w-full border-0 border-b border-dashed border-border bg-transparent px-1 py-1 text-sm text-text focus:border-primary focus:outline-none"
                         aria-label={`Question ${qi + 1} option ${oi + 1}`}
                         placeholder={`Answer ${String.fromCharCode(65 + oi)}`}
                         value={o.text}
                         readOnly={q.type === "TRUE_FALSE"}
                         onChange={(e) => updateOption(q, oi, { text: e.target.value })}
                       />
-                      {o.correct && <span className="shrink-0 text-[11px] font-bold uppercase tracking-wider text-emerald-700">Correct</span>}
+                      {o.correct && <span className="shrink-0 text-[11px] font-bold uppercase tracking-wider text-success">Correct</span>}
                       {q.type === "SINGLE_CHOICE" && q.options.length > 2 && (
                         <button
                           type="button"
@@ -251,7 +251,7 @@ export function CreateAssessmentForm() {
                 {q.type === "SINGLE_CHOICE" && q.options.length < 6 && (
                   <button
                     type="button"
-                    className="mt-2 text-sm font-semibold text-teal-800 hover:text-amber-600"
+                    className="mt-2 text-sm font-semibold text-primary hover:underline"
                     onClick={() => updateQuestion(q.key, { options: [...q.options, { text: "", correct: false }] })}
                   >
                     + Add answer
@@ -263,7 +263,7 @@ export function CreateAssessmentForm() {
 
           <button
             type="button"
-            className="w-full rounded-2xl border-2 border-dashed border-teal-300 py-4 text-sm font-bold text-teal-800 hover:border-amber-400 hover:bg-amber-50"
+            className="w-full rounded-xl border-2 border-dashed border-primary-soft py-4 text-sm font-bold text-primary hover:border-primary hover:bg-primary-soft"
             onClick={() => setQuestions((qs) => [...qs, newQuestion()])}
           >
             + Add question

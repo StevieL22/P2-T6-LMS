@@ -1,6 +1,5 @@
--- Test-only copies of the columns M5 reads from other modules' V1 tables (course = M2, enrollment = M4).
--- No entities exist for them on develop, so Hibernate (create-drop) does not build them in H2.
--- IF NOT EXISTS keeps this safe if M2/M4 later add entities that create these tables.
+-- Test-only copies of the columns M5 reads from other modules' tables.
+-- Add defaults for fields managed by JPA callbacks so fixtures also work when Hibernate creates the table.
 CREATE TABLE IF NOT EXISTS monolith.course (
     course_id   BIGINT       NOT NULL PRIMARY KEY,
     trainer_id  BIGINT       NOT NULL,
@@ -18,8 +17,17 @@ CREATE TABLE IF NOT EXISTS monolith.enrollment (
     course_id     BIGINT,
     status        VARCHAR(30),
     enrolled_at   TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    completed_at  TIMESTAMP WITH TIME ZONE
+    completed_at  TIMESTAMP WITH TIME ZONE,
+    created_by    BIGINT,
+    updated_at    TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
+
+ALTER TABLE monolith.enrollment ADD COLUMN IF NOT EXISTS enrolled_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP;
+ALTER TABLE monolith.enrollment ADD COLUMN IF NOT EXISTS completed_at TIMESTAMP WITH TIME ZONE;
+ALTER TABLE monolith.enrollment ADD COLUMN IF NOT EXISTS created_by BIGINT;
+ALTER TABLE monolith.enrollment ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP;
+ALTER TABLE monolith.enrollment ALTER COLUMN enrolled_at SET DEFAULT CURRENT_TIMESTAMP;
+ALTER TABLE monolith.enrollment ALTER COLUMN updated_at SET DEFAULT CURRENT_TIMESTAMP;
 
 DELETE FROM monolith.enrollment;
 DELETE FROM monolith.course;

@@ -41,27 +41,27 @@ export function AttemptHistory() {
       {error && <ErrorAlert error={error} />}
       {loading && !data && <Loading />}
       {data && data.attempts.length === 0 && (
-        <div className="rounded-2xl border-2 border-dashed border-teal-200 p-10 text-center text-sm text-teal-800">
+        <div className="rounded-xl border-2 border-dashed border-border p-10 text-center text-sm text-primary">
           You haven&apos;t attempted this quiz yet.
         </div>
       )}
       {data && data.attempts.length > 0 && (
         <>
           <section className={`${quiz.panel} mb-5`} aria-label="Score trend">
-            <h2 className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-teal-700">Score trend</h2>
-            <div className="relative flex h-40 items-end gap-3 border-b-2 border-teal-100 px-2">
+            <h2 className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-primary">Score trend</h2>
+            <div className="relative flex h-40 items-end gap-3 border-b-2 border-border px-2">
               <div
                 aria-hidden
-                className="absolute inset-x-0 border-t-2 border-dashed border-amber-400"
+                className="absolute inset-x-0 border-t-2 border-dashed border-primary"
                 style={{ bottom: `${passMark}%` }}
               >
-                <span className="absolute -top-5 right-0 text-[10px] font-bold uppercase tracking-wider text-amber-600">Pass {passMark}%</span>
+                <span className="absolute -top-5 right-0 text-[10px] font-bold uppercase tracking-wider text-primary">Pass {passMark}%</span>
               </div>
               {chronological.map((a) => (
                 <div key={a.attemptId} className="flex h-full flex-1 flex-col items-center justify-end" title={`Attempt ${a.attemptNumber}: ${a.scorePercent}%`}>
-                  <span className="mb-1 font-mono text-[11px] font-bold text-teal-900">{a.scorePercent}%</span>
+                  <span className="mb-1 font-mono text-[11px] font-bold text-text-secondary">{a.scorePercent}%</span>
                   <div
-                    className={`w-full max-w-12 rounded-t-lg ${a.passed ? "bg-emerald-500" : "bg-rose-400"}`}
+                    className={`w-full max-w-12 rounded-t-lg ${a.passed ? "bg-success" : "bg-danger"}`}
                     style={{ height: `${Math.max(2, Number(a.scorePercent))}%` }}
                   />
                 </div>
@@ -76,13 +76,13 @@ export function AttemptHistory() {
 
           <ul className="space-y-2">
             {data.attempts.map((a) => (
-              <li key={a.attemptId} className="flex flex-wrap items-center gap-4 rounded-xl bg-white px-4 py-3 shadow-sm ring-1 ring-teal-100">
-                <span className="font-mono text-2xl font-bold text-amber-500">#{a.attemptNumber}</span>
+              <li key={a.attemptId} className="flex flex-wrap items-center gap-4 rounded-lg bg-surface px-4 py-3 shadow-sm ring-1 ring-border">
+                <span className="font-mono text-2xl font-bold text-primary">#{a.attemptNumber}</span>
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold text-teal-950">{a.score}/{a.maxScore} ({a.scorePercent}%)</p>
+                  <p className="font-semibold text-text">{a.score}/{a.maxScore} ({a.scorePercent}%)</p>
                   <p className="text-xs text-slate-500">{formatDate(a.submittedAt)}</p>
                 </div>
-                <span className={`rounded-full px-3 py-0.5 text-[11px] font-black uppercase tracking-wider ${a.passed ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"}`}>
+                <span className={`rounded-full px-3 py-0.5 text-[11px] font-black uppercase tracking-wider ${a.passed ? "bg-success-soft text-success" : "bg-danger-soft text-danger"}`}>
                   {a.passed ? "Passed" : "Failed"}
                 </span>
                 <Link className={quiz.ghost} href={`/attempts/${a.attemptId}`}>View</Link>

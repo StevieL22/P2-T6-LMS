@@ -12,6 +12,8 @@ export interface EnrolmentResponse {
   learnerId: number;
   courseId: number;
   courseTitle: string;
+  courseDescription?: string | null;
+  courseStatus?: string;
   status: EnrolmentStatus;
   enrolledAt: string;
   completedAt: string | null;

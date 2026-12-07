@@ -7,9 +7,9 @@ import { AxiosError } from "axios";
 import { useAuth } from "../contexts/AuthContext";
 import MyLearningPage from "../app/(protected)/learner/learning/page";
 import TrainerCoursesPage from "../app/(protected)/trainer/courses/page";
-import ContentLandingPage from "../app/content/page";
-import LearnerContentPage from "../app/learn/courses/[courseId]/page";
-import TrainerContentPage from "../app/trainer/courses/[courseId]/content/page";
+import ContentLandingPage from "../app/(protected)/content/page";
+import LearnerContentPage from "../app/(protected)/learn/courses/[courseId]/page";
+import TrainerContentPage from "../app/(protected)/trainer/courses/[courseId]/content/page";
 import api, { setApiAccessToken } from "../services/api";
 
 let courseId = "7";
@@ -102,7 +102,7 @@ test("My Courses includes a Manage Content link for every course", async () => {
 test("the old learner entry redirects to My Learning", async () => {
   useRole("LEARNER");
   render(<ContentLandingPage />);
-  expect(screen.getByRole("link", { name: "My Learning" })).toHaveAttribute("href", "/learner/learning");
+  expect(screen.getByRole("link", { name: "My courses" })).toHaveAttribute("href", "/learner/learning");
   await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/learner/learning"));
   expect(screen.queryByLabelText("Course ID")).toBeNull();
 });
@@ -111,7 +111,7 @@ test("My Learning uses the M4 contract and links only eligible enrollments", asy
   useRole("LEARNER");
   const get = jest.spyOn(api, "get")
     .mockResolvedValueOnce({ data: { totalPages: 2, content: [
-      { courseId: 42, courseTitle: "Web APIs", status: "ACTIVE" },
+      { courseId: 42, courseTitle: "Web APIs", courseDescription: "Build APIs with Spring.", courseStatus: "AVAILABLE", status: "ACTIVE" },
       { courseId: 43, courseTitle: "Unavailable course", status: "ACTIVE" },
       { courseId: 44, courseTitle: "Java Foundations", status: "ACTIVE" },
       { courseId: 53, courseTitle: "Cancelled course", status: "CANCELLED" },
@@ -128,6 +128,8 @@ test("My Learning uses the M4 contract and links only eligible enrollments", asy
       contentComplete: true, lessons: [] } });
   render(<MyLearningPage />);
   expect(await screen.findByRole("link", { name: "Continue Learning" })).toHaveAttribute("href", "/learn/courses/42");
+  expect(screen.getByText("Build APIs with Spring.")).toBeInTheDocument();
+  expect(screen.getByText(/Course: AVAILABLE/)).toBeInTheDocument();
   expect(screen.getByRole("progressbar", { name: "Web APIs progress" })).toHaveValue(50);
   expect(screen.getByRole("link", { name: "Start Learning" })).toHaveAttribute("href", "/learn/courses/44");
   expect(screen.queryByText("Cancelled course")).toBeNull();

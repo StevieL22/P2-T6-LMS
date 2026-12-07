@@ -20,16 +20,22 @@ explicitly enabled; authentication and courses always use the backend.
 
 - `/auth` — login and registration. Public registration is assigned the
   `LEARNER` role by the backend.
+- `/register` — registration view of the shared authentication page.
 - `/admin` and `/admin/reports` — administrator dashboard and M6 reports.
-- `/trainer` and `/trainer/courses` — trainer dashboard and M2 course
-  management.
-- `/learner` — learner dashboard.
-- `/courses` — course browsing for authenticated users.
+- `/trainer` redirects to `/trainer/courses`, the trainer's assigned courses
+  and M2 course-management page.
+- `/learner` redirects to `/learner/learning`, the learner's enrolled courses,
+  M3 progress, and course content.
+- `/courses` — authenticated course catalogue; course detail pages expose
+  enrolment and assessment actions.
+- `/enrolments`, `/assessments`, and `/attempts` — M4 enrolment, assessment,
+  and attempt flows.
 - `/content` — role-aware entry to the M3 workspaces.
 - `/trainer/courses/{courseId}/content` — trainer/admin M3 curriculum editor.
 - `/learn/courses/{courseId}` — learner M3 content and progress; requires an
   eligible backend enrollment.
 - `/notifications` and `/profile` — authenticated account functionality.
+- `/reviews` — M5 learner reviews; trainer and admin links are role-specific.
 
 The shared authenticated navigation only displays links applicable to the
 current role. The bearer token is kept in tab-scoped session storage, restored
@@ -39,18 +45,22 @@ a `401` response.
 The M3 workspaces use the shared M1 session and bearer-authenticated API
 client. Trainers can open their content editor from **My Courses** or
 **Learning content**. The learner **My Learning** list requires the M4
-enrollment API.
+enrolment API and includes course information and completion status from M2/M4.
 
-## Local test accounts and pending integrations
+## Local accounts and API configuration
 
 Use a valid account
 already provisioned in the backend, or register an account; registration
 creates a learner. Trainer/admin journeys require backend-provisioned accounts
 with those roles.
 
-The backend currently exposes course list/create/update endpoints but no course
-enrollment endpoint or category-list endpoint. The course browser therefore
-allows selection but does not submit enrollment, and the trainer form accepts
-a category ID directly. Learners can open M3 content only when an eligible
-enrollment already exists; the frontend does not simulate enrollment or
-category lookup.
+The shared Axios client attaches M1's session JWT to backend requests.
+`BACKEND_URL` configures the Next.js `/api/*` rewrite, and
+`NEXT_PUBLIC_API_URL` may be set to the backend origin for direct requests.
+M4 uses the backend by default; `NEXT_PUBLIC_M4_MOCK=true` is reserved for
+isolated UI tests and does not replace live integration testing.
+
+Course categories are available at `/api/categories`. M4 provides enrolment
+and assessment APIs; learner access to course content requires an active or
+completed enrolment. Backend role and course-ownership checks remain
+authoritative.

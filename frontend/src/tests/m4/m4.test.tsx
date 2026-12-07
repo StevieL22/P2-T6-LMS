@@ -16,7 +16,6 @@ import { validateAssessment } from "@/features/assessments/CreateAssessmentForm"
 import { QuizForm, formatClock } from "@/features/assessments/QuizForm";
 import { m4Mock, resetMockState } from "@/services/m4Mock";
 import { getCurrentRoles, getDemoRole, parseRole, setDemoRole, toM4ApiError } from "@/services/m4Api";
-import { LoginStub } from "@/features/auth/LoginStub";
 import type { AssessmentResponse, CreateAssessmentRequest } from "@/services/m4Types";
 
 beforeEach(() => {
@@ -134,14 +133,11 @@ describe("demo roles (sample-data mode)", () => {
     expect(parseRole("eyJhbGciOi.x.y")).toBeNull();
   });
 
-  test("typing a role on the sign-in page switches to it", async () => {
+  test("switching the mock role changes the mock caller identity", () => {
     window.localStorage.clear();
-    render(<LoginStub />);
-    expect(await screen.findByText("ADMIN", { selector: "strong" })).toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText("Role or JWT token"), "learner");
-    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    setDemoRole("LEARNER");
     expect(getDemoRole()).toBe("LEARNER");
-    expect(await screen.findByText("LEARNER", { selector: "strong" })).toBeInTheDocument();
+    expect(getCurrentRoles()).toEqual(["LEARNER"]);
   });
 
   test("an admin cannot enrol or take a quiz, but sees drafts and answers", async () => {

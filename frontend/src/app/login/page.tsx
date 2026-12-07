@@ -1,5 +1,5 @@
-import { LoginStub } from "@/features/auth/LoginStub";
+import { redirect } from "next/navigation";
 
 export default function LoginPage() {
-  return <LoginStub />;
+  redirect("/auth");
 }

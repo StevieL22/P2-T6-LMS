@@ -3,20 +3,19 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { isMockMode } from "@/services/m4Api";
-import { DemoRoleBar } from "./DemoRoleBar";
 import type { M4ApiError } from "@/services/m4Errors";
 
 export const btn = {
   primary:
-    "inline-flex items-center justify-center rounded-md bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50",
+    "inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50",
   secondary:
-    "inline-flex items-center justify-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-800 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50",
+    "inline-flex items-center justify-center rounded-md border border-border bg-surface px-4 py-2 text-sm font-semibold text-text-secondary hover:bg-surface-subtle disabled:cursor-not-allowed disabled:opacity-50",
   danger:
-    "inline-flex items-center justify-center rounded-md border border-red-300 bg-white px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50",
+    "inline-flex items-center justify-center rounded-md border border-danger bg-surface px-3 py-1.5 text-sm font-medium text-danger hover:bg-danger-soft",
 };
 
 export const inputClass =
-  "w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600";
+  "w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-text focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary";
 
 export function PageShell({ title, back, actions, children }: {
   title: string;
@@ -28,13 +27,12 @@ export function PageShell({ title, back, actions, children }: {
     <main>
     <div className="mx-auto max-w-4xl">
       <nav className="mb-6 flex items-center gap-4 text-sm">
-        <Link href="/" className="font-semibold text-gray-700 hover:underline">Home</Link>
-        <Link href="/enrolments" className="text-blue-700 hover:underline">My enrolments</Link>
-        <Link href="/login" className="text-blue-700 hover:underline">Sign in</Link>
-        <DemoRoleBar />
+        <Link href="/courses" className="font-semibold text-text-secondary hover:underline">Courses</Link>
+        <Link href="/enrolments" className="text-primary hover:underline">My enrolments</Link>
+        <Link href="/auth" className="text-primary hover:underline">Sign in</Link>
       </nav>
       {isMockMode() && (
-        <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900" role="note">
+        <p className="mb-4 rounded-md bg-warning-soft px-3 py-2 text-xs text-warning" role="note">
           Demo data: NEXT_PUBLIC_M4_MOCK is on, so these screens use sample data instead of the backend.
         </p>
       )}
@@ -54,24 +52,24 @@ export function PageShell({ title, back, actions, children }: {
 }
 
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <div className={`rounded-lg border border-gray-200 bg-white p-5 shadow-sm ${className}`}>{children}</div>;
+  return <div className={`rounded-lg border border-border bg-surface p-5 shadow-sm ${className}`}>{children}</div>;
 }
 
 const BADGE_COLOURS: Record<string, string> = {
-  ACTIVE: "bg-blue-100 text-blue-800",
-  COMPLETED: "bg-green-100 text-green-800",
-  CANCELLED: "bg-gray-200 text-gray-700",
-  DRAFT: "bg-amber-100 text-amber-800",
-  PUBLISHED: "bg-green-100 text-green-800",
-  ARCHIVED: "bg-gray-200 text-gray-700",
-  PASSED: "bg-green-100 text-green-800",
-  FAILED: "bg-red-100 text-red-800",
+  ACTIVE: "bg-primary-soft text-primary",
+  COMPLETED: "bg-success-soft text-success",
+  CANCELLED: "bg-surface-subtle text-muted",
+  DRAFT: "bg-warning-soft text-warning",
+  PUBLISHED: "bg-success-soft text-success",
+  ARCHIVED: "bg-surface-subtle text-muted",
+  PASSED: "bg-success-soft text-success",
+  FAILED: "bg-danger-soft text-danger",
 };
 
 export function StatusBadge({ status }: { status: string }) {
   const label = status.charAt(0) + status.slice(1).toLowerCase();
   return (
-    <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${BADGE_COLOURS[status] ?? "bg-gray-100 text-gray-700"}`}>
+    <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${BADGE_COLOURS[status] ?? "bg-surface-subtle text-muted"}`}>
       {label}
     </span>
   );
@@ -80,7 +78,7 @@ export function StatusBadge({ status }: { status: string }) {
 export function ErrorAlert({ error, children }: { error: M4ApiError | string; children?: ReactNode }) {
   const message = typeof error === "string" ? error : error.message;
   return (
-    <div role="alert" className="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+    <div role="alert" className="mb-4 rounded-md border border-danger bg-danger-soft px-4 py-3 text-sm text-danger">
       <p>{message}</p>
       {typeof error !== "string" && error.fieldErrors.length > 0 && (
         <ul className="mt-2 list-disc pl-5">
@@ -91,7 +89,7 @@ export function ErrorAlert({ error, children }: { error: M4ApiError | string; ch
       )}
       {typeof error !== "string" && error.status === 401 && !isMockMode() && (
         <p className="mt-2">
-          <Link href="/login" className="font-semibold underline">Sign in</Link> to continue.
+          <Link href="/auth" className="font-semibold underline">Sign in</Link> to continue.
         </p>
       )}
       {children}
@@ -100,7 +98,7 @@ export function ErrorAlert({ error, children }: { error: M4ApiError | string; ch
 }
 
 export function Loading({ label = "Loading…" }: { label?: string }) {
-  return <p className="text-sm text-gray-500" aria-live="polite">{label}</p>;
+  return <p className="text-sm text-muted" aria-live="polite">{label}</p>;
 }
 
 export function InvalidId({ what }: { what: string }) {
