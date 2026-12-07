@@ -117,7 +117,7 @@ public class AssessmentService {
         Course course = course(courseId);
         boolean learner = actor.role() == RoleName.LEARNER;
         if (learner) {
-            requireEnrolment(courseId, actor.userId(), false);
+            requireEnrolment(courseId, actor.userId());
         } else {
             requireCourseOwner(course, actor);
         }
@@ -135,7 +135,7 @@ public class AssessmentService {
         Course course = course(assessment.getCourseId());
         boolean learner = actor.role() == RoleName.LEARNER;
         if (learner) {
-            requireEnrolment(course.getCourseId(), actor.userId(), false);
+            requireEnrolment(course.getCourseId(), actor.userId());
             if (assessment.getStatus() != AssessmentStatus.PUBLISHED) {
                 throw M4Exception.notFound("ASSESSMENT_NOT_FOUND", "Assessment not found.");
             }
@@ -153,7 +153,7 @@ public class AssessmentService {
             throw M4Exception.conflict("ASSESSMENT_NOT_PUBLISHED", "This assessment is not published.");
         }
         Course course = course(assessment.getCourseId());
-        Enrolment enrolment = requireEnrolment(course.getCourseId(), learner.userId(), true);
+        Enrolment enrolment = requireEnrolment(course.getCourseId(), learner.userId());
         List<Question> assessmentQuestions = questions.findByAssessmentIdOrderByPositionAsc(assessmentId);
         if (assessmentQuestions.isEmpty()) {
             throw M4Exception.conflict("ASSESSMENT_EMPTY", "This assessment has no questions.");
@@ -203,7 +203,7 @@ public class AssessmentService {
     public List<AttemptResultResponse> myAttempts(Long assessmentId, LmsUserPrincipal learner) {
         Assessment assessment = assessments.findById(assessmentId)
                 .orElseThrow(() -> assessmentNotFound());
-        requireEnrolment(assessment.getCourseId(), learner.userId(), false);
+        requireEnrolment(assessment.getCourseId(), learner.userId());
         return attempts.findByAssessmentIdAndUserIdOrderBySubmittedAtDescIdDesc(assessmentId, learner.userId())
                 .stream().map(attempt -> attemptResponse(attempt, answers.findByAttemptIdOrderByIdAsc(attempt.getId())))
                 .toList();
@@ -304,13 +304,15 @@ public class AssessmentService {
                 attempt.getScorePercent().doubleValue(), attempt.isPassed(), attempt.getSubmittedAt(), results);
     }
 
-    private Enrolment requireEnrolment(Long courseId, Long learnerId, boolean activeOnly) {
+    /**
+     * ACTIVE or COMPLETED enrolments can view and take quizzes. An enrolment becomes COMPLETED as soon as
+     * every required lesson is done (or straight away when the course has no required lessons), and the
+     * learner must still be able to take the course's quizzes after that. Only CANCELLED is refused.
+     */
+    private Enrolment requireEnrolment(Long courseId, Long learnerId) {
         Enrolment enrolment = enrolments.findByUserIdAndCourseId(learnerId, courseId)
                 .orElseThrow(() -> M4Exception.forbidden("NOT_ENROLLED", "You must be enrolled in this course."));
-        boolean valid = activeOnly
-                ? enrolment.getStatus() == EnrolmentStatus.ACTIVE
-                : enrolment.getStatus() == EnrolmentStatus.ACTIVE || enrolment.getStatus() == EnrolmentStatus.COMPLETED;
-        if (!valid) {
+        if (enrolment.getStatus() != EnrolmentStatus.ACTIVE && enrolment.getStatus() != EnrolmentStatus.COMPLETED) {
             throw M4Exception.forbidden("NOT_ENROLLED", "You must be actively enrolled in this course.");
         }
         return enrolment;

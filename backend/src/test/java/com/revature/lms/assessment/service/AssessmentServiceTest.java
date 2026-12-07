@@ -119,6 +119,52 @@ class AssessmentServiceTest {
     }
 
     @Test
+    void learnerWithACompletedEnrolmentCanStillSubmit() {
+        // A course with no required lessons marks the enrolment COMPLETED as soon as the learner enrols.
+        Enrolment completed = new Enrolment(22L, 7L, 22L);
+        completed.setStatus(com.revature.lms.enrolment.domain.EnrolmentStatus.COMPLETED);
+        when(enrolments.findByUserIdAndCourseId(22L, 7L)).thenReturn(Optional.of(completed));
+
+        Question onlyQuestion = question(31L, 1L);
+        QuestionOption correctOption = mock(QuestionOption.class);
+        when(correctOption.getId()).thenReturn(41L);
+        when(correctOption.getQuestionId()).thenReturn(31L);
+        when(correctOption.isCorrect()).thenReturn(true);
+        when(options.findById(41L)).thenReturn(Optional.of(correctOption));
+        when(questions.findByAssessmentIdOrderByPositionAsc(3L)).thenReturn(List.of(onlyQuestion));
+        when(attempts.countByAssessmentIdAndUserId(3L, 22L)).thenReturn(0L);
+        when(attempts.findTopByAssessmentIdAndUserIdOrderByAttemptNumberDesc(3L, 22L))
+                .thenReturn(Optional.empty());
+
+        Attempt saved = mock(Attempt.class);
+        when(saved.getId()).thenReturn(52L);
+        when(saved.getAssessmentId()).thenReturn(3L);
+        when(saved.getAttemptNumber()).thenReturn(1);
+        when(saved.getScore()).thenReturn(1L);
+        when(saved.getMaxScore()).thenReturn(1L);
+        when(saved.getScorePercent()).thenReturn(java.math.BigDecimal.valueOf(100));
+        when(saved.isPassed()).thenReturn(true);
+        when(attempts.saveAndFlush(any(Attempt.class))).thenReturn(saved);
+
+        AttemptResultResponse result = service.submit(3L,
+                new SubmitAttemptRequest(List.of(new AnswerRequest(31L, 41L))), learner);
+
+        assertTrue(result.passed());
+    }
+
+    @Test
+    void cancelledEnrolmentCannotSubmit() {
+        Enrolment cancelled = new Enrolment(22L, 7L, 22L);
+        cancelled.setStatus(com.revature.lms.enrolment.domain.EnrolmentStatus.CANCELLED);
+        when(enrolments.findByUserIdAndCourseId(22L, 7L)).thenReturn(Optional.of(cancelled));
+
+        M4Exception exception = assertThrows(M4Exception.class,
+                () -> service.submit(3L, new SubmitAttemptRequest(List.of()), learner));
+
+        assertEquals("NOT_ENROLLED", exception.getCode());
+    }
+
+    @Test
     void cannotSubmitAnAssessmentWithoutQuestions() {
         when(questions.findByAssessmentIdOrderByPositionAsc(3L)).thenReturn(List.of());
 
