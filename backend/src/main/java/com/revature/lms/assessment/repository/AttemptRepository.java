@@ -13,4 +13,6 @@ public interface AttemptRepository extends JpaRepository<Attempt, Long> {
     Optional<Attempt> findTopByAssessmentIdAndUserIdOrderByAttemptNumberDesc(Long assessmentId, Long userId);
 
     List<Attempt> findByAssessmentIdAndUserIdOrderBySubmittedAtDescIdDesc(Long assessmentId, Long userId);
+
+    List<Attempt> findByAssessmentIdOrderBySubmittedAtDescIdDesc(Long assessmentId);
 }

@@ -122,6 +122,9 @@ export function CourseAssessments() {
                   {canManage && (
                     <Link className={quiz.ghost} href={`/assessments/${a.id}`}>Preview with answers</Link>
                   )}
+                  {canManage && a.status !== "DRAFT" && (
+                    <Link className={quiz.primary} href={`/assessments/${a.id}/results`}>Results</Link>
+                  )}
                   {canManage && a.status === "DRAFT" && (
                     <button
                       type="button"

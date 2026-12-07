@@ -16,6 +16,7 @@ export type { Role };
 export { M4ApiError };
 import type {
   ApiErrorBody,
+  AssessmentAttemptResponse,
   AssessmentResponse,
   AttemptResultResponse,
   CreateAssessmentRequest,
@@ -141,6 +142,14 @@ export function getMyAttempts(assessmentId: number): Promise<AttemptResultRespon
   if (isMockMode()) return m4Mock.getMyAttempts(assessmentId);
   return call(() =>
     api.get<AttemptResultResponse[]>(`${BASE}/assessments/${assessmentId}/attempts/me`),
+  );
+}
+
+/** 9b. GET /assessments/{id}/attempts — every learner's attempts (course trainer or admin). */
+export function getAssessmentAttempts(assessmentId: number): Promise<AssessmentAttemptResponse[]> {
+  if (isMockMode()) return m4Mock.getAssessmentAttempts(assessmentId);
+  return call(() =>
+    api.get<AssessmentAttemptResponse[]>(`${BASE}/assessments/${assessmentId}/attempts`),
   );
 }
 

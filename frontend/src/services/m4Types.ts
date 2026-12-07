@@ -114,6 +114,21 @@ export interface AttemptResultResponse {
   questionResults: QuestionResult[];
 }
 
+/** One row of GET /assessments/{id}/attempts (course trainer or admin). */
+export interface AssessmentAttemptResponse {
+  attemptId: number;
+  assessmentId: number;
+  learnerId: number;
+  learnerName: string | null;
+  learnerEmail: string | null;
+  attemptNumber: number;
+  score: number;
+  maxScore: number;
+  scorePercent: number;
+  passed: boolean;
+  submittedAt: string;
+}
+
 /** Shared error shape: timestamp, status, code, message, path, fieldErrors, traceId. */
 export interface ApiErrorBody {
   timestamp?: string;

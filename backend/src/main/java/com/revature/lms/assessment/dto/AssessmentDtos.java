@@ -103,4 +103,20 @@ public final class AssessmentDtos {
             List<QuestionResult> questionResults
     ) {
     }
+
+    /** One row of GET /assessments/{id}/attempts: a learner's attempt, as the course trainer or an admin sees it. */
+    public record AssessmentAttemptResponse(
+            Long attemptId,
+            Long assessmentId,
+            Long learnerId,
+            String learnerName,
+            String learnerEmail,
+            int attemptNumber,
+            int score,
+            int maxScore,
+            double scorePercent,
+            boolean passed,
+            OffsetDateTime submittedAt
+    ) {
+    }
 }

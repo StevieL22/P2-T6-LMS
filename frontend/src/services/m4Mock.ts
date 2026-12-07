@@ -10,6 +10,7 @@
 import { getDemoRole } from "./m4DemoRole";
 import { M4ApiError } from "./m4Errors";
 import type {
+  AssessmentAttemptResponse,
   AssessmentResponse,
   AttemptResultResponse,
   CreateAssessmentRequest,
@@ -369,6 +370,28 @@ export const m4Mock = {
   async getMyAttempts(assessmentId: number): Promise<AttemptResultResponse[]> {
     requireLearner("have attempt history");
     return delay(load().attempts.filter((x) => x.assessmentId === assessmentId));
+  },
+
+  async getAssessmentAttempts(assessmentId: number): Promise<AssessmentAttemptResponse[]> {
+    requireManager();
+    return delay(
+      load()
+        .attempts.filter((x) => x.assessmentId === assessmentId)
+        .map((x) => ({
+          attemptId: x.attemptId,
+          assessmentId: x.assessmentId,
+          learnerId: 0,
+          learnerName: "Sample learner",
+          learnerEmail: null,
+          attemptNumber: x.attemptNumber,
+          score: x.score,
+          maxScore: x.maxScore,
+          scorePercent: x.scorePercent,
+          passed: x.passed,
+          submittedAt: x.submittedAt,
+        }))
+        .reverse(),
+    );
   },
 
   async getAttempt(attemptId: number): Promise<AttemptResultResponse> {
