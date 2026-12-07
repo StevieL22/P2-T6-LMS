@@ -11,7 +11,7 @@ import java.sql.Statement;
 
 /**
  * The same trainer feedback flow on real PostgreSQL: a FRESH database lms_m5_tf_it per run, ALL Flyway
- * migrations (V1 ... V5_2 ... V6_x), Hibernate VALIDATES both entities against V5_2.
+ * migrations (V1 ... V7 ... V8_2), Hibernate VALIDATES both entities against V5_2.
  * Runs only when POSTGRES_PASSWORD is set (never touches lms / lms_dev).
  */
 @EnabledIfEnvironmentVariable(named = "POSTGRES_PASSWORD", matches = ".+")

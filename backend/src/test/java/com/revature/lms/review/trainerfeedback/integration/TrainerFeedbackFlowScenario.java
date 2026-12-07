@@ -77,8 +77,10 @@ abstract class TrainerFeedbackFlowScenario extends ReviewWebTestSupport {
         enrol(2005, cancelled, "CANCELLED");
     }
 
+    /** COMPLETED enrolments get a completed_at (M4's V7 check ck_enrollment_completed_at requires it on PostgreSQL). */
     private void enrol(long id, Long user, String status) {
-        jdbc.update("INSERT INTO monolith.enrollment (enrollment_id, user_id, course_id, status) VALUES (?, ?, ?, ?)", id, user, JAVA, status);
+        jdbc.update("INSERT INTO monolith.enrollment (enrollment_id, user_id, course_id, status, completed_at) "
+                + "VALUES (?, ?, ?, ?, CASE WHEN ? = 'COMPLETED' THEN CURRENT_TIMESTAMP END)", id, user, JAVA, status, status);
     }
 
     private MockHttpServletRequestBuilder as(MockHttpServletRequestBuilder request, Long userId, RoleName role) {

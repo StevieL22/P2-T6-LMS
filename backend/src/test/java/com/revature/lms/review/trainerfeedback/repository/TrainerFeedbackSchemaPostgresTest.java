@@ -17,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
- * Runs ALL real Flyway migrations (V1 ... V5_2 ... V6_x) on PostgreSQL and checks the V5_2 rules that H2
+ * Runs ALL real Flyway migrations (V1 ... V7 ... V8_2) on PostgreSQL and checks the V5_2 rules that H2
  * (create-drop) cannot prove: one OPEN request per course (partial unique index), one answer per learner,
  * ratings 1-5, status values, close date after open date, foreign keys, length limits.
  * Skipped unless POSTGRES_PASSWORD is set. Own database lms_m5_tf_test - never lms / lms_dev.
