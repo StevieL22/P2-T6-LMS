@@ -11,8 +11,8 @@ import java.sql.Statement;
 
 /**
  * The same full flow on real PostgreSQL: a FRESH database lms_m5_reviews_it is created for every run,
- * ALL Flyway migrations run (V1, V2, V5, V5_1, V6, V6_1 ...) and Hibernate VALIDATES every entity
- * against them - this proves the Review entity matches V1 + V5 + V5_1 exactly.
+ * ALL Flyway migrations run (V1, V2, V6_x, V7, V8, V8_1, V8_2) and Hibernate VALIDATES every entity
+ * against them - this proves the Review entity matches V1 + V6_2 + V8 + V8_1 exactly.
  * Runs only when POSTGRES_PASSWORD is set (never touches lms / lms_dev).
  * Optional: POSTGRES_HOST (localhost), POSTGRES_PORT (5432), POSTGRES_USER (postgres).
  */

@@ -56,15 +56,17 @@ implementation, so it can be swapped for the owning module's service later witho
 
 ## 2. Database
 
-Flyway migrations owned by M5: `V5`, `V5_1`, `V5_2` (only M5 tables). Other modules' tables are read, never altered.
+Flyway migrations owned by M5: `V8`, `V8_1`, `V8_2` (only M5 tables; numbered `V5`, `V5_1`, `V5_2` before the
+merge into develop). Other modules' tables are read, never altered.
 
-### `monolith.review` (V1 + V5 + V5_1)
+### `monolith.review` (V1 + V6_2 + V8 + V8_1)
 - V1: `review_id`, `enrollment_id` (UNIQUE), `rating`, `comment`, `created_at`.
-- V5: `status` (PENDING / APPROVED / REJECTED), `is_active` (soft delete), `moderated_by`, `moderated_at`.
-- V5_1: database-generated `review_id`, `course_id` and `user_id` copied from the enrolment, `updated_at`,
+- V6_2 (shared): database-generated `review_id` (identity).
+- V8: `status` (PENDING / APPROVED / REJECTED), `is_active` (soft delete), `moderated_by`, `moderated_at`.
+- V8_1: identity sequence synchronised, `course_id` and `user_id` copied from the enrolment, `updated_at`,
   `rejection_reason`, rating CHECK 1-5, NOT NULL rules, comment length check.
 
-### `monolith.trainer_feedback_request` and `monolith.trainer_feedback_response` (V5_2)
+### `monolith.trainer_feedback_request` and `monolith.trainer_feedback_response` (V8_2)
 - Request: `course_id`, `trainer_id`, `status` (OPEN / CLOSED), optional `message` (500), `opens_at`, optional
   `closes_at`, `closed_at`. At most one OPEN request per course (partial unique index).
 - Response: `request_id`, `learner_id`, `overall_rating` (required), optional `clarity_rating`, `pace_rating`,
@@ -114,8 +116,13 @@ Flyway migrations owned by M5: `V5`, `V5_1`, `V5_2` (only M5 tables). Other modu
   `/api/v1/trainer-feedback/learner/**` (LEARNER), `/api/v1/trainer-feedback/admin/**` (ADMIN, read-only).
 
 ## 7. Integration notes
-- **Flyway order:** `V5_2` sorts before `V6_x`. A fresh database is fine. A database that already applied `V6_x`
-  rejects `V5_2` as out of order: recreate it, or enable `spring.flyway.out-of-order=true` (shared properties).
+- **Flyway after the renumbering (V5/V5_1/V5_2 -> V8/V8_1/V8_2):**
+  - Build with `clean` (`.\mvnw.cmd clean ...`, or Project > Clean in Eclipse). Maven and Eclipse copy renamed
+    resources but do not delete the old ones, so a stale `target/classes/db/migration/V5__*.sql` makes Flyway run the
+    review migrations twice and fail at V8 with `column "status" of relation "review" already exists`.
+  - A local database that still has versions 5 / 5.1 / 5.2 in `flyway_schema_history` must be recreated (Flyway
+    reports them as applied but missing locally). Reload the demo data with `DOCS/m5-demo/m5-demo-seed.sql`.
+  - The V8 files are unchanged since the merge, so databases that already applied V8 keep valid checksums.
 - **JWT secret in tests:** `SecurityContextTest` (M1) and `ContentWorkflowTests` (M3) need `JWT_SECRET_BASE64`
   (environment variable or `backend/.env`); without it they error. M5 tests do not depend on it.
 - **Navigation:** `components/layout/AuthenticatedNav` has no Reviews links yet. Suggested entries:

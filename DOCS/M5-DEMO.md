@@ -13,7 +13,7 @@ Wait for `Started LmsApplication`. Data resets every time you restart it.
 
 **B. Your PostgreSQL database** (Flyway migrations + `validate`):
 ```powershell
-# 1) start the app once so Flyway creates/updates the tables (dev profile; on a database that already ran V6_x see M5-INTEGRATION-NOTES section 7)
+# 1) start the app once so Flyway creates/updates the tables (dev profile; build with `clean` first, see M5-INTEGRATION-NOTES section 7)
 # 2) load the demo data (safe to run again - it removes only its own rows, ids 9001-9399):
 & "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -d lms -f DOCS/m5-demo/m5-demo-seed.sql
 ```
@@ -113,6 +113,28 @@ Screenshots: `frontend/cypress/screenshots/review-demo-flow.cy.ts/01-...png` to 
 `review-trainer-feedback.cy.ts/tf-01-...png` to `tf-06-...png`; videos in `frontend/cypress/videos/`.
 Run the real specs against a **freshly seeded** backend (they build on each other and change data).
 
+## 6b. Postman (API tests)
+Files: `DOCS/postman/M5-Reviews.postman_collection.json` (73 requests, 150 assertions) and
+`DOCS/postman/M5-local.postman_environment.json` (`baseUrl` = http://localhost:8080, demo password).
+
+1. Start a **fresh** H2 demo backend (step 1A). The collection writes data (a review, an answer, a request), so
+   restart the backend before running it again.
+2. Postman -> **Import** both files -> select the environment **M5 local (H2 demo backend)**.
+3. Right-click the collection -> **Run collection** -> keep the order -> **Run**. Everything should be green.
+
+Folders, in run order: **0 Auth** (M1 login for Leo / Tara / Ada, tokens saved in collection variables),
+**1 Reviews - Public**, **2 Reviews - Learner**, **3 Reviews - Admin moderation**, **4 Reviews - Public after
+moderation**, **5 Reviews - Trainer**, **6 Trainer Feedback - Trainer**, **7 Trainer Feedback - Learner**,
+**8 Trainer Feedback - Admin**. Each request checks the status code and key fields; error requests also check the
+`code` and the eight fields of the M5 error JSON. Negative cases include no token -> 401, wrong role -> 403,
+not the owner -> 403, duplicate review / answer / open request -> 409, rating 6 and short comment -> 400.
+
+Command line (no install into the project):
+```powershell
+npx newman run DOCS/postman/M5-Reviews.postman_collection.json -e DOCS/postman/M5-local.postman_environment.json
+# backend on another port:  add  --env-var baseUrl=http://localhost:8081
+```
+
 ## 7. Questions evaluators may ask
 - *Where does the role come from?* From M1's JWT (`role` claim), re-read from the database by M1's
   `LmsJwtAuthenticationConverter` on every request - the frontend role is only for showing the right screen.
@@ -124,5 +146,5 @@ Run the real specs against a **freshly seeded** backend (they build on each othe
 - *How is trainer feedback anonymous?* Trainer/learner DTOs have no learner id/name/e-mail field at all (a reflection
   test fails if someone adds one); results appear only from 3 answers; comments are sorted alphabetically without dates.
   Only the admin endpoints (ADMIN role in the M5 security chain) join the learner names.
-- *Why one open request per course?* A partial unique index (`WHERE status = 'OPEN'`) in V5_2 plus a service check -> 409.
+- *Why one open request per course?* A partial unique index (`WHERE status = 'OPEN'`) in V8_2 plus a service check -> 409.
 - *How is "Needs attention" decided?* Overall average below 3.0 with at least 3 answers (same 3-answer rule as the trainer view).

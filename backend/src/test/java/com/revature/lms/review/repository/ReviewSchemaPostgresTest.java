@@ -17,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
- * Runs the REAL Flyway migrations (V1, V2, V5, V5_1, V6, V6_1 ...) on PostgreSQL and checks the
+ * Runs the REAL Flyway migrations (V1, V2, V6_x, V7, V8, V8_1, V8_2) on PostgreSQL and checks the
  * review table rules that H2 (create-drop) cannot prove.
  * Skipped unless POSTGRES_PASSWORD is set. Uses its own database lms_m5_reviews_test, which it
  * creates and cleans - never lms / lms_dev.
