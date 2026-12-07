@@ -1,0 +1,3948 @@
+{
+  "info": {
+    "name": "M5 Reviews & Trainer Feedback",
+    "description": "M5 - Reviews & Learner Feedback API (Reviews + private Trainer Feedback).\n\nRun against a FRESH H2 demo backend: `powershell -ExecutionPolicy Bypass -File DOCS\\scripts\\m5-demo-h2.ps1`\n(data resets on restart). The requests build on each other, so run the whole collection top to bottom\n(Collection Runner or `npx newman run`). Logins come from DOCS/M5-DEMO.md; tokens are stored in collection variables.\n\nEvery error response uses the M5 error JSON: timestamp, status, error, code, message, path, validationErrors, traceId.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "demoPassword",
+      "value": "ReviewDemo2026!"
+    },
+    {
+      "key": "learnerEmail",
+      "value": "leo.learner@m5.demo"
+    },
+    {
+      "key": "trainerEmail",
+      "value": "tara.trainer@m5.demo"
+    },
+    {
+      "key": "adminEmail",
+      "value": "ada.admin@m5.demo"
+    },
+    {
+      "key": "courseJava",
+      "value": "9101"
+    },
+    {
+      "key": "courseSpring",
+      "value": "9102"
+    },
+    {
+      "key": "courseReact",
+      "value": "9103"
+    },
+    {
+      "key": "enrolmentJavaCompleted",
+      "value": "9201"
+    },
+    {
+      "key": "enrolmentSpringActive",
+      "value": "9202"
+    },
+    {
+      "key": "enrolmentReactCompleted",
+      "value": "9203"
+    },
+    {
+      "key": "enrolmentOfAnotherLearner",
+      "value": "9204"
+    },
+    {
+      "key": "openRequestJava",
+      "value": "9302"
+    },
+    {
+      "key": "closedRequestJava",
+      "value": "9301"
+    },
+    {
+      "key": "requestOfAnotherTrainer",
+      "value": "9303"
+    },
+    {
+      "key": "flaggedTrainerId",
+      "value": "9003"
+    },
+    {
+      "key": "learnerToken",
+      "value": ""
+    },
+    {
+      "key": "trainerToken",
+      "value": ""
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "learnerId",
+      "value": ""
+    },
+    {
+      "key": "trainerId",
+      "value": ""
+    },
+    {
+      "key": "adminId",
+      "value": ""
+    },
+    {
+      "key": "reviewId",
+      "value": ""
+    },
+    {
+      "key": "reactReviewId",
+      "value": ""
+    },
+    {
+      "key": "spamReviewId",
+      "value": ""
+    },
+    {
+      "key": "newRequestId",
+      "value": ""
+    },
+    {
+      "key": "futureCloseDate",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "0 Auth",
+      "description": "M1 login (POST /api/v1/auth/login) for the three demo roles. Each token is saved in a collection variable.",
+      "item": [
+        {
+          "name": "Login learner (Leo)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{learnerEmail}}\",\n  \"password\": \"{{demoPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"role LEARNER and a bearer token\", () => {",
+                  "    pm.expect(b.role).to.eql(\"LEARNER\");",
+                  "    pm.expect(b.accessToken).to.be.a(\"string\").and.not.empty;",
+                  "});",
+                  "pm.collectionVariables.set(\"learnerToken\", b.accessToken);",
+                  "pm.collectionVariables.set(\"learnerId\", b.userId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login trainer (Tara)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{trainerEmail}}\",\n  \"password\": \"{{demoPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"role TRAINER and a bearer token\", () => {",
+                  "    pm.expect(b.role).to.eql(\"TRAINER\");",
+                  "    pm.expect(b.accessToken).to.be.a(\"string\").and.not.empty;",
+                  "});",
+                  "pm.collectionVariables.set(\"trainerToken\", b.accessToken);",
+                  "pm.collectionVariables.set(\"trainerId\", b.userId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login admin (Ada)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{demoPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"role ADMIN and a bearer token\", () => {",
+                  "    pm.expect(b.role).to.eql(\"ADMIN\");",
+                  "    pm.expect(b.accessToken).to.be.a(\"string\").and.not.empty;",
+                  "});",
+                  "pm.collectionVariables.set(\"adminToken\", b.accessToken);",
+                  "pm.collectionVariables.set(\"adminId\", b.userId);"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1 Reviews - Public",
+      "description": "Approved reviews and rating summary of a course. No token needed.",
+      "item": [
+        {
+          "name": "Rating summary (Java, before)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/courses/{{courseJava}}/rating-summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "courses",
+                "{{courseJava}}",
+                "rating-summary"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"one approved review, average 5.0, 1-5 star breakdown\", () => {",
+                  "    pm.expect(b.courseId).to.eql(Number(pm.collectionVariables.get(\"courseJava\")));",
+                  "    pm.expect(b.reviewCount).to.eql(1);",
+                  "    pm.expect(b.averageRating).to.eql(5);",
+                  "    pm.expect(b.ratingCounts).to.have.all.keys(\"1\", \"2\", \"3\", \"4\", \"5\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Course reviews (Java, highest first)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/courses/{{courseJava}}/reviews?sort=highest&page=0&size=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "courses",
+                "{{courseJava}}",
+                "reviews"
+              ],
+              "query": [
+                {
+                  "key": "sort",
+                  "value": "highest"
+                },
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"page of APPROVED reviews without learner ids\", () => {",
+                  "    pm.expect(b).to.include.keys(\"content\", \"page\", \"size\", \"totalElements\", \"totalPages\");",
+                  "    pm.expect(b.content.length).to.eql(1);",
+                  "    pm.expect(b.content[0]).to.have.all.keys(\"reviewId\", \"rating\", \"comment\", \"reviewerName\", \"createdAt\", \"updatedAt\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unknown sort -> 400",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/courses/{{courseJava}}/reviews?sort=best",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "courses",
+                "{{courseJava}}",
+                "reviews"
+              ],
+              "query": [
+                {
+                  "key": "sort",
+                  "value": "best"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"error code INVALID_SORT\", () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.code).to.eql(\"INVALID_SORT\");",
+                  "    pm.expect(b).to.have.all.keys(\"timestamp\", \"status\", \"error\", \"code\", \"message\", \"path\", \"validationErrors\", \"traceId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Page size 51 -> 400",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/courses/{{courseJava}}/reviews?size=51",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "courses",
+                "{{courseJava}}",
+                "reviews"
+              ],
+              "query": [
+                {
+                  "key": "size",
+                  "value": "51"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"error code INVALID_PAGE\", () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.code).to.eql(\"INVALID_PAGE\");",
+                  "    pm.expect(b).to.have.all.keys(\"timestamp\", \"status\", \"error\", \"code\", \"message\", \"path\", \"validationErrors\", \"traceId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unknown course -> 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/courses/999999/rating-summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "courses",
+                "999999",
+                "rating-summary"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"error code COURSE_NOT_FOUND\", () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.code).to.eql(\"COURSE_NOT_FOUND\");",
+                  "    pm.expect(b).to.have.all.keys(\"timestamp\", \"status\", \"error\", \"code\", \"message\", \"path\", \"validationErrors\", \"traceId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2 Reviews - Learner",
+      "description": "Write, edit, delete and list own reviews (LEARNER). Negative cases: 401, 403, 400, 404, 409.",
+      "item": [
+        {
+          "name": "Courses I can review",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reviews/eligible",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reviews",
+                "eligible"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "const java = b.find(e => e.enrolmentId === Number(pm.collectionVariables.get(\"enrolmentJavaCompleted\")));",
+                  "const spring = b.find(e => e.enrolmentId === Number(pm.collectionVariables.get(\"enrolmentSpringActive\")));",
+                  "pm.test(\"completed Java can be reviewed, active Spring cannot\", () => {",
+                  "    pm.expect(java.canReview).to.eql(true);",
+                  "    pm.expect(java.enrolmentStatus).to.eql(\"COMPLETED\");",
+                  "    pm.expect(spring.canReview).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Write review without token -> 401",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/enrolments/{{enrolmentJavaCompleted}}/reviews",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "enrolments",
+                "{{enrolmentJavaCompleted}}",
+                "reviews"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 5,\n  \"comment\": \"Clear explanations and the labs were really useful.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"error code UNAUTHENTICATED\", () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.code).to.eql(\"UNAUTHENTICATED\");",
+                  "    pm.expect(b).to.have.all.keys(\"timestamp\", \"status\", \"error\", \"code\", \"message\", \"path\", \"validationErrors\", \"traceId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Write review as trainer -> 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/enrolments/{{enrolmentJavaCompleted}}/reviews",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "enrolments",
+                "{{enrolmentJavaCompleted}}",
+                "reviews"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{trainerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 5,\n  \"comment\": \"Clear explanations and the labs were really useful.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"error code ACCESS_DENIED\", () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.code).to.eql(\"ACCESS_DENIED\");",
+                  "    pm.expect(b).to.have.all.keys(\"timestamp\", \"status\", \"error\", \"code\", \"message\", \"path\", \"validationErrors\", \"traceId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rating 6 -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/enrolments/{{enrolmentJavaCompleted}}/reviews",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "enrolments",
+                "{{enrolmentJavaCompleted}}",
+                "reviews"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 6,\n  \"comment\": \"Clear explanations and the labs were really useful.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"error code VALIDATION_FAILED\", () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.code).to.eql(\"VALIDATION_FAILED\");",
+                  "    pm.expect(b).to.have.all.keys(\"timestamp\", \"status\", \"error\", \"code\", \"message\", \"path\", \"validationErrors\", \"traceId\");",
+                  "});",
+                  "pm.test(\"field error on rating\", () => pm.expect(pm.response.json().validationErrors).to.have.property(\"rating\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Comment too short -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/enrolments/{{enrolmentJavaCompleted}}/reviews",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "enrolments",
+                "{{enrolmentJavaCompleted}}",
+                "reviews"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 4,\n  \"comment\": \"Good\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"error code VALIDATION_FAILED\", () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.code).to.eql(\"VALIDATION_FAILED\");",
+                  "    pm.expect(b).to.have.all.keys(\"timestamp\", \"status\", \"error\", \"code\", \"message\", \"path\", \"validationErrors\", \"traceId\");",
+                  "});",
+                  "pm.test(\"field error on comment\", () => pm.expect(pm.response.json().validationErrors).to.have.property(\"comment\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Course not completed -> 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/enrolments/{{enrolmentSpringActive}}/reviews",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "enrolments",
+                "{{enrolmentSpringActive}}",
+                "reviews"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 4,\n  \"comment\": \"Halfway through and enjoying it so far.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"error code ENROLMENT_NOT_COMPLETED\", () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.code).to.eql(\"ENROLMENT_NOT_COMPLETED\");",
+                  "    pm.expect(b).to.have.all.keys(\"timestamp\", \"status\", \"error\", \"code\", \"message\", \"path\", \"validationErrors\", \"traceId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Someone else's enrolment -> 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/enrolments/{{enrolmentOfAnotherLearner}}/reviews",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "enrolments",
+                "{{enrolmentOfAnotherLearner}}",
+                "reviews"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 1,\n  \"comment\": \"Trying to review a course for someone else.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"error code NOT_ENROLMENT_OWNER\", () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.code).to.eql(\"NOT_ENROLMENT_OWNER\");",
+                  "    pm.expect(b).to.have.all.keys(\"timestamp\", \"status\", \"error\", \"code\", \"message\", \"path\", \"validationErrors\", \"traceId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unknown enrolment -> 404",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/enrolments/999999/reviews",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "enrolments",
+                "999999",
+                "reviews"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 4,\n  \"comment\": \"This enrolment does not exist at all.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"error code ENROLMENT_NOT_FOUND\", () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.code).to.eql(\"ENROLMENT_NOT_FOUND\");",
+                  "    pm.expect(b).to.have.all.keys(\"timestamp\", \"status\", \"error\", \"code\", \"message\", \"path\", \"validationErrors\", \"traceId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Write review (Java) -> 201 PENDING",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/enrolments/{{enrolmentJavaCompleted}}/reviews",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "enrolments",
+                "{{enrolmentJavaCompleted}}",
+                "reviews"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 5,\n  \"comment\": \"Great course, the exercises helped a lot.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"PENDING review copied from the enrolment\", () => {",
+                  "    pm.expect(b.status).to.eql(\"PENDING\");",
+                  "    pm.expect(b.rating).to.eql(5);",
+                  "    pm.expect(b.courseId).to.eql(Number(pm.collectionVariables.get(\"courseJava\")));",
+                  "    pm.expect(b.learnerId).to.eql(Number(pm.collectionVariables.get(\"learnerId\")));",
+                  "});",
+                  "pm.collectionVariables.set(\"reviewId\", b.reviewId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Write the same review again -> 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/enrolments/{{enrolmentJavaCompleted}}/reviews",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "enrolments",
+                "{{enrolmentJavaCompleted}}",
+                "reviews"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 3,\n  \"comment\": \"Trying to review the same course twice.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"error code DUPLICATE_REVIEW\", () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.code).to.eql(\"DUPLICATE_REVIEW\");",
+                  "    pm.expect(b).to.have.all.keys(\"timestamp\", \"status\", \"error\", \"code\", \"message\", \"path\", \"validationErrors\", \"traceId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Edit my review -> 200 PENDING",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reviews/{{reviewId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reviews",
+                "{{reviewId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 4,\n  \"comment\": \"Great course, the exercises helped a lot. Some videos are long.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"new rating, back to PENDING\", () => {",
+                  "    pm.expect(b.rating).to.eql(4);",
+                  "    pm.expect(b.status).to.eql(\"PENDING\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Edit as admin -> 403",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reviews/{{reviewId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reviews",
+                "{{reviewId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 1,\n  \"comment\": \"Admins must not change a learner's words.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"error code ACCESS_DENIED\", () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.code).to.eql(\"ACCESS_DENIED\");",
+                  "    pm.expect(b).to.have.all.keys(\"timestamp\", \"status\", \"error\", \"code\", \"message\", \"path\", \"validationErrors\", \"traceId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Write review (React) -> 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/enrolments/{{enrolmentReactCompleted}}/reviews",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "enrolments",
+                "{{enrolmentReactCompleted}}",
+                "reviews"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 3,\n  \"comment\": \"Posted by mistake, will delete it.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set(\"reactReviewId\", pm.response.json().reviewId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete my React review -> 204",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reviews/{{reactReviewId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reviews",
+                "{{reactReviewId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete it again -> 404 (soft deleted)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reviews/{{reactReviewId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reviews",
+                "{{reactReviewId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"error code REVIEW_NOT_FOUND\", () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.code).to.eql(\"REVIEW_NOT_FOUND\");",
+                  "    pm.expect(b).to.have.all.keys(\"timestamp\", \"status\", \"error\", \"code\", \"message\", \"path\", \"validationErrors\", \"traceId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete as trainer -> 403",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reviews/{{reviewId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reviews",
+                "{{reviewId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{trainerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"error code ACCESS_DENIED\", () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.code).to.eql(\"ACCESS_DENIED\");",
+                  "    pm.expect(b).to.have.all.keys(\"timestamp\", \"status\", \"error\", \"code\", \"message\", \"path\", \"validationErrors\", \"traceId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "My reviews",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reviews/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reviews",
+                "me"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"only the active Java review, with its course name\", () => {",
+                  "    pm.expect(b.map(r => r.reviewId)).to.include(Number(pm.collectionVariables.get(\"reviewId\")));",
+                  "    pm.expect(b.map(r => r.reviewId)).to.not.include(Number(pm.collectionVariables.get(\"reactReviewId\")));",
+                  "    pm.expect(b[0].courseName).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3 Reviews - Admin moderation",
+      "description": "Moderation queue, stats, approve and reject with a reason (ADMIN).",
+      "item": [
+        {
+          "name": "Queue as learner -> 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reviews/moderation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reviews",
+                "moderation"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"error code ACCESS_DENIED\", () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.code).to.eql(\"ACCESS_DENIED\");",
+                  "    pm.expect(b).to.have.all.keys(\"timestamp\", \"status\", \"error\", \"code\", \"message\", \"path\", \"validationErrors\", \"traceId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Queue without token -> 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reviews/moderation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reviews",
+                "moderation"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"error code UNAUTHENTICATED\", () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.code).to.eql(\"UNAUTHENTICATED\");",
+                  "    pm.expect(b).to.have.all.keys(\"timestamp\", \"status\", \"error\", \"code\", \"message\", \"path\", \"validationErrors\", \"traceId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Moderation stats",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reviews/moderation/stats",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reviews",
+                "moderation",
+                "stats"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"counts per status add up\", () => {",
+                  "    pm.expect(b).to.have.all.keys(\"pending\", \"approved\", \"rejected\", \"total\");",
+                  "    pm.expect(b.pending).to.be.at.least(1);",
+                  "    pm.expect(b.total).to.eql(b.pending + b.approved + b.rejected);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pending queue",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reviews/moderation?status=PENDING&page=0&size=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reviews",
+                "moderation"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "PENDING"
+                },
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "20"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"only PENDING reviews, the learner's one included\", () => {",
+                  "    pm.expect(b.content.every(r => r.status === \"PENDING\")).to.eql(true);",
+                  "    pm.expect(b.content.map(r => r.reviewId)).to.include(Number(pm.collectionVariables.get(\"reviewId\")));",
+                  "});",
+                  "const spam = b.content.find(r => r.comment.includes(\"cheap-courses\"));",
+                  "pm.test(\"seeded spam review is waiting\", () => pm.expect(spam).to.not.be.undefined);",
+                  "if (spam) pm.collectionVariables.set(\"spamReviewId\", spam.reviewId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unknown status filter -> 400",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reviews/moderation?status=HIDDEN",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reviews",
+                "moderation"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "HIDDEN"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"error code INVALID_STATUS\", () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.code).to.eql(\"INVALID_STATUS\");",
+                  "    pm.expect(b).to.have.all.keys(\"timestamp\", \"status\", \"error\", \"code\", \"message\", \"path\", \"validationErrors\", \"traceId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Approve the learner's review",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reviews/{{reviewId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reviews",
+                "{{reviewId}}",
+                "approve"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"APPROVED with a moderation time\", () => {",
+                  "    pm.expect(b.status).to.eql(\"APPROVED\");",
+                  "    pm.expect(b.moderatedAt).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Approve twice -> 409",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reviews/{{reviewId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reviews",
+                "{{reviewId}}",
+                "approve"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"error code INVALID_STATUS_TRANSITION\", () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.code).to.eql(\"INVALID_STATUS_TRANSITION\");",
+                  "    pm.expect(b).to.have.all.keys(\"timestamp\", \"status\", \"error\", \"code\", \"message\", \"path\", \"validationErrors\", \"traceId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Approve as trainer -> 403",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reviews/{{spamReviewId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reviews",
+                "{{spamReviewId}}",
+                "approve"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{trainerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"error code ACCESS_DENIED\", () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.code).to.eql(\"ACCESS_DENIED\");",
+                  "    pm.expect(b).to.have.all.keys(\"timestamp\", \"status\", \"error\", \"code\", \"message\", \"path\", \"validationErrors\", \"traceId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject without a reason -> 400",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reviews/{{spamReviewId}}/reject",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reviews",
+                "{{spamReviewId}}",
+                "reject"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"error code VALIDATION_FAILED\", () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.code).to.eql(\"VALIDATION_FAILED\");",
+                  "    pm.expect(b).to.have.all.keys(\"timestamp\", \"status\", \"error\", \"code\", \"message\", \"path\", \"validationErrors\", \"traceId\");",
+                  "});",
+                  "pm.test(\"field error on reason\", () => pm.expect(pm.response.json().validationErrors).to.have.property(\"reason\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject the spam review with a reason",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reviews/{{spamReviewId}}/reject",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reviews",
+                "{{spamReviewId}}",
+                "reject"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Advertising is not allowed in reviews.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"REJECTED and the reason is kept\", () => {",
+                  "    pm.expect(b.status).to.eql(\"REJECTED\");",
+                  "    pm.expect(b.rejectionReason).to.eql(\"Advertising is not allowed in reviews.\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Approve unknown review -> 404",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reviews/999999/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reviews",
+                "999999",
+                "approve"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"error code REVIEW_NOT_FOUND\", () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.code).to.eql(\"REVIEW_NOT_FOUND\");",
+                  "    pm.expect(b).to.have.all.keys(\"timestamp\", \"status\", \"error\", \"code\", \"message\", \"path\", \"validationErrors\", \"traceId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rejected queue",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reviews/moderation?status=REJECTED",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reviews",
+                "moderation"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "REJECTED"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"contains the rejected spam review\", () => pm.expect(pm.response.json().content.map(r => r.reviewId))",
+                  "    .to.include(Number(pm.collectionVariables.get(\"spamReviewId\"))));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4 Reviews - Public after moderation",
+      "description": "The approved review is now public and the summary changed.",
+      "item": [
+        {
+          "name": "Rating summary (Java, after)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/courses/{{courseJava}}/rating-summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "courses",
+                "{{courseJava}}",
+                "rating-summary"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"two approved reviews (5 and 4) -> average 4.5\", () => {",
+                  "    pm.expect(b.reviewCount).to.eql(2);",
+                  "    pm.expect(b.averageRating).to.eql(4.5);",
+                  "    pm.expect(b.ratingCounts[\"5\"]).to.eql(1);",
+                  "    pm.expect(b.ratingCounts[\"4\"]).to.eql(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Course reviews (Java, newest first)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/courses/{{courseJava}}/reviews",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "courses",
+                "{{courseJava}}",
+                "reviews"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"the learner's approved review is listed first\", () => {",
+                  "    pm.expect(b.totalElements).to.eql(2);",
+                  "    pm.expect(b.content[0].reviewId).to.eql(Number(pm.collectionVariables.get(\"reviewId\")));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5 Reviews - Trainer",
+      "description": "Feedback on the trainer's own courses only (TRAINER; ADMIN sees all).",
+      "item": [
+        {
+          "name": "My courses' summaries",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reviews/trainer/courses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reviews",
+                "trainer",
+                "courses"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{trainerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const ids = pm.response.json().map(s => s.courseId);",
+                  "pm.test(\"own courses only (Java + Spring, not React)\", () => {",
+                  "    pm.expect(ids).to.include(Number(pm.collectionVariables.get(\"courseJava\")));",
+                  "    pm.expect(ids).to.include(Number(pm.collectionVariables.get(\"courseSpring\")));",
+                  "    pm.expect(ids).to.not.include(Number(pm.collectionVariables.get(\"courseReact\")));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "One own course (Java)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reviews/trainer/courses/{{courseJava}}?sort=lowest",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reviews",
+                "trainer",
+                "courses",
+                "{{courseJava}}"
+              ],
+              "query": [
+                {
+                  "key": "sort",
+                  "value": "lowest"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{trainerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"summary + approved reviews\", () => {",
+                  "    pm.expect(b.summary.reviewCount).to.eql(2);",
+                  "    pm.expect(b.reviews.content[0].rating).to.eql(4);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Another trainer's course -> 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reviews/trainer/courses/{{courseReact}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reviews",
+                "trainer",
+                "courses",
+                "{{courseReact}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{trainerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"error code NOT_COURSE_TRAINER\", () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.code).to.eql(\"NOT_COURSE_TRAINER\");",
+                  "    pm.expect(b).to.have.all.keys(\"timestamp\", \"status\", \"error\", \"code\", \"message\", \"path\", \"validationErrors\", \"traceId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Trainer view as learner -> 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reviews/trainer/courses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reviews",
+                "trainer",
+                "courses"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"error code ACCESS_DENIED\", () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.code).to.eql(\"ACCESS_DENIED\");",
+                  "    pm.expect(b).to.have.all.keys(\"timestamp\", \"status\", \"error\", \"code\", \"message\", \"path\", \"validationErrors\", \"traceId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin sees any course",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reviews/trainer/courses/{{courseReact}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reviews",
+                "trainer",
+                "courses",
+                "{{courseReact}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6 Trainer Feedback - Trainer",
+      "description": "A trainer asks the learners of an own course for anonymous teaching feedback.",
+      "item": [
+        {
+          "name": "My courses with open request",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trainer-feedback/trainer/courses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trainer-feedback",
+                "trainer",
+                "courses"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{trainerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "const java = b.find(c => c.courseId === Number(pm.collectionVariables.get(\"courseJava\")));",
+                  "const spring = b.find(c => c.courseId === Number(pm.collectionVariables.get(\"courseSpring\")));",
+                  "pm.test(\"Java has the open request, Spring has none\", () => {",
+                  "    pm.expect(java.openRequestId).to.eql(Number(pm.collectionVariables.get(\"openRequestJava\")));",
+                  "    pm.expect(spring.openRequestId).to.eql(null);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Second open request on Java -> 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trainer-feedback/trainer/requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trainer-feedback",
+                "trainer",
+                "requests"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{trainerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseId\": 9101,\n  \"message\": \"Another request while one is open\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"error code FEEDBACK_REQUEST_ALREADY_OPEN\", () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.code).to.eql(\"FEEDBACK_REQUEST_ALREADY_OPEN\");",
+                  "    pm.expect(b).to.have.all.keys(\"timestamp\", \"status\", \"error\", \"code\", \"message\", \"path\", \"validationErrors\", \"traceId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Request on another trainer's course -> 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trainer-feedback/trainer/requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trainer-feedback",
+                "trainer",
+                "requests"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{trainerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseId\": 9103\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"error code NOT_COURSE_TRAINER\", () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.code).to.eql(\"NOT_COURSE_TRAINER\");",
+                  "    pm.expect(b).to.have.all.keys(\"timestamp\", \"status\", \"error\", \"code\", \"message\", \"path\", \"validationErrors\", \"traceId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Close date in the past -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trainer-feedback/trainer/requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trainer-feedback",
+                "trainer",
+                "requests"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{trainerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseId\": 9102,\n  \"closesAt\": \"2020-01-01T17:00:00Z\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"error code INVALID_CLOSE_DATE\", () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.code).to.eql(\"INVALID_CLOSE_DATE\");",
+                  "    pm.expect(b).to.have.all.keys(\"timestamp\", \"status\", \"error\", \"code\", \"message\", \"path\", \"validationErrors\", \"traceId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Missing courseId -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trainer-feedback/trainer/requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trainer-feedback",
+                "trainer",
+                "requests"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{trainerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"No course\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"error code VALIDATION_FAILED\", () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.code).to.eql(\"VALIDATION_FAILED\");",
+                  "    pm.expect(b).to.have.all.keys(\"timestamp\", \"status\", \"error\", \"code\", \"message\", \"path\", \"validationErrors\", \"traceId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Request feedback on Spring -> 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trainer-feedback/trainer/requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trainer-feedback",
+                "trainer",
+                "requests"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{trainerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseId\": 9102,\n  \"message\": \"Please rate my teaching in week 1\",\n  \"closesAt\": \"{{futureCloseDate}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const d = new Date(Date.now() + 14 * 24 * 3600 * 1000);",
+                  "pm.collectionVariables.set(\"futureCloseDate\", d.toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"OPEN, no answers yet, no results\", () => {",
+                  "    pm.expect(b.status).to.eql(\"OPEN\");",
+                  "    pm.expect(b.responseCount).to.eql(0);",
+                  "    pm.expect(b.minimumResponses).to.eql(3);",
+                  "    pm.expect(b.resultsAvailable).to.eql(false);",
+                  "});",
+                  "pm.collectionVariables.set(\"newRequestId\", b.requestId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "My requests with results",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trainer-feedback/trainer/requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trainer-feedback",
+                "trainer",
+                "requests"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{trainerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "const closed = b.find(r => r.requestId === Number(pm.collectionVariables.get(\"closedRequestJava\")));",
+                  "pm.test(\"4 answers -> anonymous averages (overall 4.3) and comments\", () => {",
+                  "    pm.expect(closed.responseCount).to.eql(4);",
+                  "    pm.expect(closed.resultsAvailable).to.eql(true);",
+                  "    pm.expect(closed.averages.overall).to.eql(4.3);",
+                  "    pm.expect(closed.comments.length).to.eql(3);",
+                  "});",
+                  "pm.test(\"no learner identity anywhere\", () => {",
+                  "    pm.expect(pm.response.text()).to.not.match(/learnerId|learnerName|learnerEmail|@m5\\.demo/);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Results of the open Java request (0 answers)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trainer-feedback/trainer/requests/{{openRequestJava}}/results",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trainer-feedback",
+                "trainer",
+                "requests",
+                "{{openRequestJava}}",
+                "results"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{trainerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"below 3 answers only the count is shown\", () => {",
+                  "    pm.expect(b.resultsAvailable).to.eql(false);",
+                  "    pm.expect(b.averages).to.eql(null);",
+                  "    pm.expect(b.comments).to.eql([]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Another trainer's request -> 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trainer-feedback/trainer/requests/{{requestOfAnotherTrainer}}/results",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trainer-feedback",
+                "trainer",
+                "requests",
+                "{{requestOfAnotherTrainer}}",
+                "results"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{trainerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"error code NOT_REQUEST_OWNER\", () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.code).to.eql(\"NOT_REQUEST_OWNER\");",
+                  "    pm.expect(b).to.have.all.keys(\"timestamp\", \"status\", \"error\", \"code\", \"message\", \"path\", \"validationErrors\", \"traceId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unknown request -> 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trainer-feedback/trainer/requests/999999/results",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trainer-feedback",
+                "trainer",
+                "requests",
+                "999999",
+                "results"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{trainerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"error code FEEDBACK_REQUEST_NOT_FOUND\", () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.code).to.eql(\"FEEDBACK_REQUEST_NOT_FOUND\");",
+                  "    pm.expect(b).to.have.all.keys(\"timestamp\", \"status\", \"error\", \"code\", \"message\", \"path\", \"validationErrors\", \"traceId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Close the Spring request early",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trainer-feedback/trainer/requests/{{newRequestId}}/close",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trainer-feedback",
+                "trainer",
+                "requests",
+                "{{newRequestId}}",
+                "close"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{trainerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"CLOSED with a close time\", () => {",
+                  "    pm.expect(pm.response.json().status).to.eql(\"CLOSED\");",
+                  "    pm.expect(pm.response.json().closedAt).to.be.a(\"string\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Close it again -> 409",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trainer-feedback/trainer/requests/{{newRequestId}}/close",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trainer-feedback",
+                "trainer",
+                "requests",
+                "{{newRequestId}}",
+                "close"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{trainerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"error code FEEDBACK_REQUEST_CLOSED\", () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.code).to.eql(\"FEEDBACK_REQUEST_CLOSED\");",
+                  "    pm.expect(b).to.have.all.keys(\"timestamp\", \"status\", \"error\", \"code\", \"message\", \"path\", \"validationErrors\", \"traceId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "7 Trainer Feedback - Learner",
+      "description": "A learner answers each open request of their courses once. Learners never read results.",
+      "item": [
+        {
+          "name": "Open requests without token -> 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trainer-feedback/learner/requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trainer-feedback",
+                "learner",
+                "requests"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"error code UNAUTHENTICATED\", () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.code).to.eql(\"UNAUTHENTICATED\");",
+                  "    pm.expect(b).to.have.all.keys(\"timestamp\", \"status\", \"error\", \"code\", \"message\", \"path\", \"validationErrors\", \"traceId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "My open feedback requests",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trainer-feedback/learner/requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trainer-feedback",
+                "learner",
+                "requests"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json().find(x => x.requestId === Number(pm.collectionVariables.get(\"openRequestJava\")));",
+                  "pm.test(\"the open Java request, not answered yet\", () => {",
+                  "    pm.expect(r).to.not.be.undefined;",
+                  "    pm.expect(r.answered).to.eql(false);",
+                  "    pm.expect(r.trainerName).to.be.a(\"string\");",
+                  "});",
+                  "pm.test(\"the closed Spring request is not offered\", () => pm.expect(pm.response.json().map(x => x.requestId))",
+                  "    .to.not.include(Number(pm.collectionVariables.get(\"newRequestId\"))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Overall rating 6 -> 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trainer-feedback/learner/requests/{{openRequestJava}}/responses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trainer-feedback",
+                "learner",
+                "requests",
+                "{{openRequestJava}}",
+                "responses"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"overall\": 6\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"error code VALIDATION_FAILED\", () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.code).to.eql(\"VALIDATION_FAILED\");",
+                  "    pm.expect(b).to.have.all.keys(\"timestamp\", \"status\", \"error\", \"code\", \"message\", \"path\", \"validationErrors\", \"traceId\");",
+                  "});",
+                  "pm.test(\"field error on overall\", () => pm.expect(pm.response.json().validationErrors).to.have.property(\"overall\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Answer the Java request -> 201",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trainer-feedback/learner/requests/{{openRequestJava}}/responses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trainer-feedback",
+                "learner",
+                "requests",
+                "{{openRequestJava}}",
+                "responses"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"overall\": 5,\n  \"clarity\": 4,\n  \"pace\": 3,\n  \"helpfulness\": 5,\n  \"engagement\": 4,\n  \"comment\": \"Great examples, a bit fast at the end\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"anonymous thank-you\", () => pm.expect(pm.response.json().message)",
+                  "    .to.eql(\"Thanks, your feedback is anonymous to your trainer.\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Answer twice -> 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trainer-feedback/learner/requests/{{openRequestJava}}/responses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trainer-feedback",
+                "learner",
+                "requests",
+                "{{openRequestJava}}",
+                "responses"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"overall\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"error code DUPLICATE_FEEDBACK\", () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.code).to.eql(\"DUPLICATE_FEEDBACK\");",
+                  "    pm.expect(b).to.have.all.keys(\"timestamp\", \"status\", \"error\", \"code\", \"message\", \"path\", \"validationErrors\", \"traceId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Answer a closed request -> 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trainer-feedback/learner/requests/{{newRequestId}}/responses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trainer-feedback",
+                "learner",
+                "requests",
+                "{{newRequestId}}",
+                "responses"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"overall\": 4\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"error code FEEDBACK_REQUEST_CLOSED\", () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.code).to.eql(\"FEEDBACK_REQUEST_CLOSED\");",
+                  "    pm.expect(b).to.have.all.keys(\"timestamp\", \"status\", \"error\", \"code\", \"message\", \"path\", \"validationErrors\", \"traceId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Answer as trainer -> 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trainer-feedback/learner/requests/{{openRequestJava}}/responses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trainer-feedback",
+                "learner",
+                "requests",
+                "{{openRequestJava}}",
+                "responses"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{trainerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"overall\": 5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"error code ACCESS_DENIED\", () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.code).to.eql(\"ACCESS_DENIED\");",
+                  "    pm.expect(b).to.have.all.keys(\"timestamp\", \"status\", \"error\", \"code\", \"message\", \"path\", \"validationErrors\", \"traceId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Learner reads trainer results -> 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trainer-feedback/trainer/requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trainer-feedback",
+                "trainer",
+                "requests"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"error code ACCESS_DENIED\", () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.code).to.eql(\"ACCESS_DENIED\");",
+                  "    pm.expect(b).to.have.all.keys(\"timestamp\", \"status\", \"error\", \"code\", \"message\", \"path\", \"validationErrors\", \"traceId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Learner opens admin insights -> 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trainer-feedback/admin/insights",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trainer-feedback",
+                "admin",
+                "insights"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{learnerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"error code ACCESS_DENIED\", () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.code).to.eql(\"ACCESS_DENIED\");",
+                  "    pm.expect(b).to.have.all.keys(\"timestamp\", \"status\", \"error\", \"code\", \"message\", \"path\", \"validationErrors\", \"traceId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Trainer: still hidden with 1 answer",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trainer-feedback/trainer/requests/{{openRequestJava}}/results",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trainer-feedback",
+                "trainer",
+                "requests",
+                "{{openRequestJava}}",
+                "results"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{trainerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"1 answer counted, nothing else shown\", () => {",
+                  "    pm.expect(b.responseCount).to.eql(1);",
+                  "    pm.expect(b.resultsAvailable).to.eql(false);",
+                  "    pm.expect(b.averages).to.eql(null);",
+                  "    pm.expect(b.comments).to.eql([]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "8 Trainer Feedback - Admin",
+      "description": "Read-only trainer insights; the admin can see who wrote each answer.",
+      "item": [
+        {
+          "name": "Insights as trainer -> 403",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trainer-feedback/admin/insights",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trainer-feedback",
+                "admin",
+                "insights"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{trainerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"error code ACCESS_DENIED\", () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.code).to.eql(\"ACCESS_DENIED\");",
+                  "    pm.expect(b).to.have.all.keys(\"timestamp\", \"status\", \"error\", \"code\", \"message\", \"path\", \"validationErrors\", \"traceId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Trainer insights",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trainer-feedback/admin/insights",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trainer-feedback",
+                "admin",
+                "insights"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"flagged trainer first (overall below 3.0 with 3+ answers)\", () => {",
+                  "    pm.expect(b[0].trainerId).to.eql(Number(pm.collectionVariables.get(\"flaggedTrainerId\")));",
+                  "    pm.expect(b[0].needsAttention).to.eql(true);",
+                  "    pm.expect(b[0].averages.overall).to.be.below(3);",
+                  "});",
+                  "pm.test(\"the other trainer is not flagged\", () => {",
+                  "    const tara = b.find(t => t.trainerId === Number(pm.collectionVariables.get(\"trainerId\")));",
+                  "    pm.expect(tara.needsAttention).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Insights, flagged only",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trainer-feedback/admin/insights?flaggedOnly=true",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trainer-feedback",
+                "admin",
+                "insights"
+              ],
+              "query": [
+                {
+                  "key": "flaggedOnly",
+                  "value": "true"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"only flagged trainers\", () => pm.expect(pm.response.json().every(t => t.needsAttention)).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Insights, filtered by course and dates",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trainer-feedback/admin/insights?courseId={{courseJava}}&from=2026-11-01&to=2026-12-31",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trainer-feedback",
+                "admin",
+                "insights"
+              ],
+              "query": [
+                {
+                  "key": "courseId",
+                  "value": "{{courseJava}}"
+                },
+                {
+                  "key": "from",
+                  "value": "2026-11-01"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12-31"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "from after to -> 400",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trainer-feedback/admin/insights?from=2026-12-10&to=2026-12-01",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trainer-feedback",
+                "admin",
+                "insights"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-12-10"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-12-01"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"error code INVALID_DATE_RANGE\", () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.code).to.eql(\"INVALID_DATE_RANGE\");",
+                  "    pm.expect(b).to.have.all.keys(\"timestamp\", \"status\", \"error\", \"code\", \"message\", \"path\", \"validationErrors\", \"traceId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Trainer detail with learner names",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trainer-feedback/admin/trainers/{{flaggedTrainerId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trainer-feedback",
+                "admin",
+                "trainers",
+                "{{flaggedTrainerId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"every answer shows who wrote it\", () => {",
+                  "    const answers = b.requests.flatMap(r => r.responses);",
+                  "    pm.expect(answers.length).to.eql(3);",
+                  "    answers.forEach(a => pm.expect(a.learnerName).to.be.a(\"string\") && pm.expect(a.learnerEmail).to.include(\"@\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unknown trainer -> 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/trainer-feedback/admin/trainers/999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "trainer-feedback",
+                "admin",
+                "trainers",
+                "999999"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"error code TRAINER_NOT_FOUND\", () => {",
+                  "    const b = pm.response.json();",
+                  "    pm.expect(b.code).to.eql(\"TRAINER_NOT_FOUND\");",
+                  "    pm.expect(b).to.have.all.keys(\"timestamp\", \"status\", \"error\", \"code\", \"message\", \"path\", \"validationErrors\", \"traceId\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
