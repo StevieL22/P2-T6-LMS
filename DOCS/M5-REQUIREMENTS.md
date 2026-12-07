@@ -229,14 +229,14 @@ Acceptance criteria:
 | NFR-M5-02 | Security: authorisation | Valid token but wrong role -> **403** `ACCESS_DENIED`; valid role but not the owner -> **403** with a specific code (`NOT_ENROLMENT_OWNER`, `ENROLMENT_NOT_COMPLETED`, `NOT_REVIEW_OWNER`, `NOT_COURSE_TRAINER`, `NOT_REQUEST_OWNER`, `NOT_ENROLLED_IN_COURSE`) | URL role rules in the chain + the same checks again in every service |
 | NFR-M5-03 | Security: role source | The role is taken from the token subject and re-read from the database on every request; the frontend role only decides which screen is shown | M1's converter; tests use real signed JWTs |
 | NFR-M5-04 | Privacy | Public reviews expose no learner/enrolment IDs ("First L." only). Trainer-feedback answers are anonymous to the trainer (no identity fields, 3-answer threshold, comments unsorted by time). Only ADMIN sees who wrote an answer. Nothing of Trainer Feedback is public | DTO design; `TrainerFeedbackPrivacyTest` (reflection) |
-| NFR-M5-05 | Validation | Bean Validation on every body (`@Valid`), repeated in services, enforced again by database constraints (rating 1-5, comment <= 1000, reason <= 500, REJECTED needs a reason, one review per enrolment, one open request per course, one answer per learner) | DTOs, `ReviewRules`, V5_1 / V5_2 constraints |
+| NFR-M5-05 | Validation | Bean Validation on every body (`@Valid`), repeated in services, enforced again by database constraints (rating 1-5, comment <= 1000, reason <= 500, REJECTED needs a reason, one review per enrolment, one open request per course, one answer per learner) | DTOs, `ReviewRules`, V8_1 / V8_2 constraints |
 | NFR-M5-06 | Error format | Every M5 error has one JSON shape: `timestamp, status, error, code, message, path, validationErrors, traceId`; `traceId` is also sent as `X-Trace-Id`; unexpected errors return 500 without internal details | `ReviewExceptionHandler` (scoped to `com.revature.lms.review`), `ReviewSecurityErrorWriter` |
 | NFR-M5-07 | Data integrity | Writes are `@Transactional`; deletes are soft; events are handled after commit | services, `is_active` |
 | NFR-M5-08 | API documentation | Every endpoint in Swagger with `bearerAuth` and 400/401/403/404/409 documented | `ReviewOpenApiTest`, `TrainerFeedbackOpenApiTest` |
 | NFR-M5-09 | Test coverage | Backend M5 >= 80% lines, services >= 85%; frontend review files >= 70%. Last measured (2026-12-06): M5 backend lines 99.4%, services 100%; frontend review files 98.4% statements | JaCoCo (`backend/target/site/jacoco`), `npm run test:coverage` |
 | NFR-M5-10 | Testing levels | Unit (Mockito), repository (H2 + PostgreSQL), MockMvc API/security, `@SpringBootTest` flows, Jest, Cypress E2E, Postman | see section 4 |
-| NFR-M5-11 | Merge safety | M5 code only in `com.revature.lms.review`, migrations `V5_x`, frontend `src/app/reviews`, `src/components/reviews`, review-prefixed services/tests. Other modules' tables (course, enrollment, user) are read through gateway interfaces with JDBC adapters, never through new entities. No global beans (JwtDecoder, CORS, OpenAPI, PasswordEncoder) | package layout, `CourseGateway`, `EnrollmentGateway`, `FeedbackEnrollmentGateway`, `ReviewerDirectory`, `FeedbackPeopleDirectory` |
-| NFR-M5-12 | Performance | List pages are paginated (max 50); indexes on `(course_id, status, is_active)`, `(user_id, is_active)`, trainer/learner lookups; course and trainer names fetched in one query per page | V5_1 / V5_2 indexes, `findNames` |
+| NFR-M5-11 | Merge safety | M5 code only in `com.revature.lms.review`, migrations `V8`, `V8_1`, `V8_2`, frontend `src/app/reviews`, `src/components/reviews`, review-prefixed services/tests. Other modules' tables (course, enrollment, user) are read through gateway interfaces with JDBC adapters, never through new entities. No global beans (JwtDecoder, CORS, OpenAPI, PasswordEncoder) | package layout, `CourseGateway`, `EnrollmentGateway`, `FeedbackEnrollmentGateway`, `ReviewerDirectory`, `FeedbackPeopleDirectory` |
+| NFR-M5-12 | Performance | List pages are paginated (max 50); indexes on `(course_id, status, is_active)`, `(user_id, is_active)`, trainer/learner lookups; course and trainer names fetched in one query per page | V8_1 / V8_2 indexes, `findNames` |
 | NFR-M5-13 | Usability | Loading, empty and error states on every page; friendly messages for 403/404/409; mock mode with a "Demo data" banner when `NEXT_PUBLIC_USE_MOCKS=true` | `ReviewStates`, `ReviewSession` |
 
 ---
@@ -292,8 +292,9 @@ The Cypress step numbers refer to the order of the `it(...)` blocks in each spec
   volume (a few requests per course); a large installation would need SQL aggregation.
 - **No automatic closing job**: a request past its `closes_at` is treated as closed when read; its stored status
   changes to CLOSED the next time it is touched (e.g. a new request on the same course).
-- **Migration order**: `V5_2` sorts before `V6_x`. Fresh databases are fine; a database that already ran `V6_x` must be
-  recreated or migrated with Flyway `outOfOrder=true`.
+- **Migration numbering**: the M5 migrations were renumbered from `V5`, `V5_1`, `V5_2` to `V8`, `V8_1`, `V8_2` when
+  merged into develop. Build with `clean` so old copies in `target/classes` are not run, and recreate a local database
+  that still lists versions 5 / 5.1 / 5.2 in `flyway_schema_history` (see M5-INTEGRATION-NOTES section 7).
 - **The Postman collection changes data** (writes reviews, answers a request). Run it once against a freshly started
   H2 demo backend; restart the backend to run it again.
 - Reviews have no admin "edit" (admins approve, reject or delete only), and trainers cannot reply to reviews.

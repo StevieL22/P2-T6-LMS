@@ -63,8 +63,8 @@ flowchart LR
 
 ## 2. ER diagram
 
-M5 owns `review` (created in V1 by the team, extended by `V5` and `V5_1`), `trainer_feedback_request` and
-`trainer_feedback_response` (`V5_2`). `user` (M1), `course` (M2) and `enrollment` (M4) belong to other modules: M5
+M5 owns `review` (created in V1 by the team, extended by `V8` and `V8_1`), `trainer_feedback_request` and
+`trainer_feedback_response` (`V8_2`). `user` (M1), `course` (M2) and `enrollment` (M4) belong to other modules: M5
 references them with foreign keys and reads them, never writes them.
 
 ```mermaid
@@ -105,7 +105,7 @@ erDiagram
         timestamptz completed_at
     }
     REVIEW {
-        bigint review_id PK "identity (V5_1)"
+        bigint review_id PK "identity (V6_2)"
         bigint enrollment_id FK,UK "NOT NULL, one review per enrolment"
         bigint course_id FK "copied from enrolment"
         bigint user_id FK "copied from enrolment"
@@ -150,9 +150,9 @@ Constraints and indexes added by M5:
 | Table | Constraint / index | Purpose |
 |---|---|---|
 | review | `uq_enrollment_id` (V1), `fk_enrollment_id` (V1) | one review per enrolment |
-| review | `review_status_check`, `idx_review_status_active` (V5) | valid status, moderation queue |
-| review | `ck_review_rating`, `ck_review_comment_length`, `ck_review_rejection_reason`, `fk_review_course`, `fk_review_user` (V5_1) | data rules in the database |
-| review | `idx_review_course_status (course_id, status, is_active)`, `idx_review_user (user_id, is_active)` (V5_1) | course page, rating summary, "my reviews" |
+| review | `review_status_check`, `idx_review_status_active` (V8) | valid status, moderation queue |
+| review | `ck_review_rating`, `ck_review_comment_length`, `ck_review_rejection_reason`, `fk_review_course`, `fk_review_user` (V8_1) | data rules in the database |
+| review | `idx_review_course_status (course_id, status, is_active)`, `idx_review_user (user_id, is_active)` (V8_1) | course page, rating summary, "my reviews" |
 | trainer_feedback_request | `uq_tf_request_one_open_per_course` (partial unique index `WHERE status = 'OPEN'`) | one open request per course |
 | trainer_feedback_request | `ck_tf_request_status`, `ck_tf_request_closes_after_opens`, `idx_tf_request_trainer` | valid status/dates, trainer and admin lists |
 | trainer_feedback_response | `uq_tf_response_request_learner`, `ck_tf_response_ratings`, `idx_tf_response_learner` | answer once, ratings 1-5, "answered?" lookup |

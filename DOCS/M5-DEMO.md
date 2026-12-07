@@ -13,7 +13,7 @@ Wait for `Started LmsApplication`. Data resets every time you restart it.
 
 **B. Your PostgreSQL database** (Flyway migrations + `validate`):
 ```powershell
-# 1) start the app once so Flyway creates/updates the tables (dev profile; on a database that already ran V6_x see M5-INTEGRATION-NOTES section 7)
+# 1) start the app once so Flyway creates/updates the tables (dev profile; build with `clean` first, see M5-INTEGRATION-NOTES section 7)
 # 2) load the demo data (safe to run again - it removes only its own rows, ids 9001-9399):
 & "C:\Program Files\PostgreSQL\18\bin\psql.exe" -U postgres -d lms -f DOCS/m5-demo/m5-demo-seed.sql
 ```
@@ -146,5 +146,5 @@ npx newman run DOCS/postman/M5-Reviews.postman_collection.json -e DOCS/postman/M
 - *How is trainer feedback anonymous?* Trainer/learner DTOs have no learner id/name/e-mail field at all (a reflection
   test fails if someone adds one); results appear only from 3 answers; comments are sorted alphabetically without dates.
   Only the admin endpoints (ADMIN role in the M5 security chain) join the learner names.
-- *Why one open request per course?* A partial unique index (`WHERE status = 'OPEN'`) in V5_2 plus a service check -> 409.
+- *Why one open request per course?* A partial unique index (`WHERE status = 'OPEN'`) in V8_2 plus a service check -> 409.
 - *How is "Needs attention" decided?* Overall average below 3.0 with at least 3 answers (same 3-answer rule as the trainer view).
