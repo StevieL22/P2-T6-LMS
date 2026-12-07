@@ -20,6 +20,10 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
 
     List<Course> findByStatus(CourseStatus status);
 
+    boolean existsById(
+            Long id
+    );
+
     boolean existsByTrainerIdAndCourseNameIgnoreCase(
             Long trainerId,
             String courseName

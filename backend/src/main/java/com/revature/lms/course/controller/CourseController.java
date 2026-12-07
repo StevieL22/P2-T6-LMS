@@ -70,6 +70,12 @@ public class CourseController {
         );
     }
 
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteCourse(@PathVariable Long id) {
+        service.deleteCourse(id);
+        return ResponseEntity.noContent().build();
+    }
+
     private LmsUserPrincipal actor(Authentication authentication) {
         if (authentication == null || !(authentication.getPrincipal() instanceof LmsUserPrincipal principal)) {
             throw new AccessDeniedException("An LMS user identity is required.");

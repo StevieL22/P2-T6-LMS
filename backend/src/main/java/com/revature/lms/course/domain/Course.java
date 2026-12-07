@@ -2,6 +2,9 @@ package com.revature.lms.course.domain;
 
 import jakarta.persistence.*;
 
+import java.util.HashSet;
+import java.util.Set;
+
 @Entity
 @Table(name = "course", schema = "monolith")
 public class Course {
@@ -24,13 +27,29 @@ public class Course {
     @Column(name = "is_active")
     private Boolean active;
 
-    public Course(Long courseId, Long trainerId, String courseName, String description, Category category, CourseStatus status) {
-        this.courseId = courseId;
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+            name = "course_prerequisite",
+            schema = "monolith",
+            joinColumns = @JoinColumn(name = "course_id"),
+            inverseJoinColumns = @JoinColumn(name = "prerequisite_course_id")
+    )
+    private Set<Course> prerequisites = new HashSet<>();
+
+    public Course(Long trainerId, String courseName, String description, Category category, CourseStatus status, Set<Course> prerequisites) {
         this.trainerId = trainerId;
         this.courseName = courseName;
         this.description = description;
         this.category = category;
         this.status = status;
+        this.prerequisites = prerequisites;
+    }
+    public void addPrerequisite(Course course) {
+        this.prerequisites.add(course);
+    }
+
+    public void removePrerequisite(Course course) {
+        this.prerequisites.remove(course);
     }
 
     public Course(){
@@ -63,6 +82,10 @@ public class Course {
     public Boolean getActive() {
         return active;
     }
+
+    public Set<Course> getPrerequisites() {
+        return prerequisites;
+    }
     //----------------------------------------------------------------------------------------------------------------------
 
     public void setTrainerId(Long trainerId) {
@@ -87,5 +110,9 @@ public class Course {
 
     public void setActive(Boolean active) {
         this.active = active;
+    }
+
+    public void setPrerequisites(Set<Course> prerequisites) {
+        this.prerequisites = prerequisites;
     }
 }

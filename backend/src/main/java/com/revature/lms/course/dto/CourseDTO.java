@@ -6,6 +6,7 @@ import com.revature.lms.course.domain.CourseStatus;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 
 public class CourseDTO {
 //defines info being received/sent to the frontend
@@ -17,6 +18,7 @@ public class CourseDTO {
     private Long categoryId;
     private String categoryName;
     private Long trainerId;
+    private Set<Long> prerequisites;
 
 
 
@@ -24,7 +26,7 @@ public class CourseDTO {
     public CourseDTO() {
     }
 
-    public CourseDTO(Long courseId, String courseName, String description, CourseStatus status, Long trainerId, Long categoryId, String categoryName) {
+    public CourseDTO(Long courseId, String courseName, String description, CourseStatus status, Long trainerId, Long categoryId, String categoryName, Set<Long> prerequisites) {
         this.courseId = courseId;
         this.courseName = courseName;
         this.description = description;
@@ -32,6 +34,7 @@ public class CourseDTO {
         this.trainerId = trainerId;
         this.categoryId = categoryId;
         this.categoryName = categoryName;
+        this.prerequisites = prerequisites;
     }
 
     public Long getCourseId() {
@@ -88,5 +91,9 @@ public class CourseDTO {
 
     public void setCategoryName(String categoryName) {
         this.categoryName = categoryName;
+    }
+
+    public Set<Long> getPrerequisites() {
+        return prerequisites;
     }
 }

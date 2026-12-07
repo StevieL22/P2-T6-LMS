@@ -47,7 +47,7 @@ class CourseControllerTest {
     @Test
     void getAllCoursesReturnsCourseList() throws Exception {
         CourseDTO dto = new CourseDTO(1L, "Java", "Basics", CourseStatus.AVAILABLE,
-                21L, 7L, "Programming");
+                21L, 7L, "Programming", "");
         when(courseService.getAllCourses()).thenReturn(List.of(dto));
 
         mockMvc.perform(get("/api/courses"))

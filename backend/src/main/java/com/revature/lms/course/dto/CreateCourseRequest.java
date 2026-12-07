@@ -1,6 +1,9 @@
 package com.revature.lms.course.dto;
 import com.revature.lms.course.domain.CourseStatus;
 
+import java.util.HashSet;
+import java.util.Set;
+
 public class CreateCourseRequest {
     //defines info being received/sent to the frontend
     private String name;
@@ -8,17 +11,20 @@ public class CreateCourseRequest {
     private CourseStatus status;
     private Long category;
     private Long trainerId;
+    private Set<Long> prerequisites = new HashSet<>();
 
     public CreateCourseRequest(){
 
     }
 
-    public CreateCourseRequest(String name, String description, CourseStatus status, Long category, Long trainerId) {
+    public CreateCourseRequest(String name, String description, CourseStatus status, Long category, Long trainerId, Set<Long> prerequisites) {
         this.name = name;
         this.description = description;
         this.status = status;
         this.category = category;
         this.trainerId = trainerId;
+        this.prerequisites = prerequisites != null
+        ? prerequisites : new HashSet<>();
     }
 
 
@@ -61,5 +67,13 @@ public class CreateCourseRequest {
 
     public void setTrainerId(Long trainerId) {
         this.trainerId = trainerId;
+    }
+    public Set<Long> getPrerequisites() {
+        return prerequisites;
+    }
+
+    public void setPrerequisites(Set<Long> prerequisites) {
+        this.prerequisites = prerequisites != null
+                ? prerequisites : new HashSet<>();
     }
 }
