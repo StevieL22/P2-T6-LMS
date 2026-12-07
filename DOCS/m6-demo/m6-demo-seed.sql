@@ -67,22 +67,30 @@ INSERT INTO monolith.assessment (assessment_id, course_id, title, passing_score,
     (9504, 9103, 'React Basics Quiz',     60, 3);
 
 -- Three learners end at risk
-INSERT INTO monolith.attempt (attempt_id, assessment_id, user_id, score, status, submitted_at) VALUES
-    (9601, 9501, 9004, 85, 'GRADED', TIMESTAMP '2026-10-20 10:00:00'),
-    (9602, 9502, 9004, 72, 'GRADED', TIMESTAMP '2026-11-10 10:00:00'),
-    (9603, 9504, 9004, 80, 'GRADED', TIMESTAMP '2026-11-20 10:00:00'),
-    (9604, 9503, 9004, 55, 'GRADED', TIMESTAMP '2026-12-03 10:00:00'),
-    (9605, 9501, 9005, 92, 'GRADED', TIMESTAMP '2026-10-15 10:00:00'),
-    (9606, 9502, 9005, 88, 'GRADED', TIMESTAMP '2026-10-25 10:00:00'),
-    (9607, 9504, 9005, 90, 'GRADED', TIMESTAMP '2026-11-05 10:00:00'),
-    (9608, 9501, 9006, 78, 'GRADED', TIMESTAMP '2026-10-18 10:00:00'),
-    (9609, 9503, 9006, 82, 'GRADED', TIMESTAMP '2026-11-08 10:00:00'),
-    (9610, 9501, 9007, 30, 'GRADED', TIMESTAMP '2026-11-25 10:00:00'),
-    (9611, 9501, 9007, 45, 'GRADED', TIMESTAMP '2026-12-02 10:00:00'),
-    (9612, 9501, 9008, 74, 'GRADED', TIMESTAMP '2026-10-22 10:00:00'),
-    (9613, 9504, 9008, 50, 'GRADED', TIMESTAMP '2026-11-18 10:00:00'),
-    (9614, 9504, 9008, 52, 'GRADED', TIMESTAMP '2026-11-26 10:00:00'),
-    (9615, 9504, 9008, 58, 'GRADED', TIMESTAMP '2026-12-04 10:00:00');
+-- Scores out of 100
+INSERT INTO monolith.attempt (attempt_id, assessment_id, user_id, enrollment_id, attempt_number, score, max_score,
+                              score_percent, passed, status, submitted_at)
+SELECT v.id, v.quiz, v.learner, e.enrollment_id, ROW_NUMBER() OVER (PARTITION BY v.quiz, v.learner ORDER BY v.at),
+       v.score, 100, v.score, v.score >= s.passing_score, 'SUBMITTED', v.at
+FROM (VALUES
+    (9601, 9501, 9004, 85, TIMESTAMP '2026-10-20 10:00:00'),
+    (9602, 9502, 9004, 72, TIMESTAMP '2026-11-10 10:00:00'),
+    (9603, 9504, 9004, 80, TIMESTAMP '2026-11-20 10:00:00'),
+    (9604, 9503, 9004, 55, TIMESTAMP '2026-12-03 10:00:00'),
+    (9605, 9501, 9005, 92, TIMESTAMP '2026-10-15 10:00:00'),
+    (9606, 9502, 9005, 88, TIMESTAMP '2026-10-25 10:00:00'),
+    (9607, 9504, 9005, 90, TIMESTAMP '2026-11-05 10:00:00'),
+    (9608, 9501, 9006, 78, TIMESTAMP '2026-10-18 10:00:00'),
+    (9609, 9503, 9006, 82, TIMESTAMP '2026-11-08 10:00:00'),
+    (9610, 9501, 9007, 30, TIMESTAMP '2026-11-25 10:00:00'),
+    (9611, 9501, 9007, 45, TIMESTAMP '2026-12-02 10:00:00'),
+    (9612, 9501, 9008, 74, TIMESTAMP '2026-10-22 10:00:00'),
+    (9613, 9504, 9008, 50, TIMESTAMP '2026-11-18 10:00:00'),
+    (9614, 9504, 9008, 52, TIMESTAMP '2026-11-26 10:00:00'),
+    (9615, 9504, 9008, 58, TIMESTAMP '2026-12-04 10:00:00')
+) AS v(id, quiz, learner, score, at)
+JOIN monolith.assessment s ON s.assessment_id = v.quiz
+LEFT JOIN monolith.enrollment e ON e.user_id = v.learner AND e.course_id = s.course_id;
 
 -- Starter bells for every admin
 INSERT INTO monolith.notification (notification_id, recipient_id, notification_type, priority, title, message,
@@ -104,7 +112,7 @@ WHERE u.is_active;
 INSERT INTO monolith.notification (notification_id, recipient_id, notification_type, priority, title, message,
                                    is_read, read_at, created_at)
 SELECT DISTINCT ON (c.trainer_id) 97000000 + c.trainer_id * 10 + 5, c.trainer_id, 'SYSTEM', 'HIGH', 'Learner needs help',
-       l.first_name || ' ' || l.last_name || ' scored ' || a.score || '% on ' || s.title || ' with '
+       l.first_name || ' ' || l.last_name || ' scored ' || ROUND(a.score_percent) || '% on ' || s.title || ' with '
            || CASE s.max_attempts - x.used WHEN 0 THEN 'no attempts left.' WHEN 1 THEN '1 attempt left.'
               ELSE (s.max_attempts - x.used) || ' attempts left.' END,
        FALSE, NULL, CURRENT_TIMESTAMP - INTERVAL '1 hour'
@@ -114,10 +122,10 @@ JOIN monolith.course c ON c.course_id = s.course_id
 JOIN monolith."user" l ON l.user_id = a.user_id
 CROSS JOIN LATERAL (SELECT COUNT(*) AS used FROM monolith.attempt y
                     WHERE y.user_id = a.user_id AND y.assessment_id = a.assessment_id) x
-WHERE a.attempt_id BETWEEN 9601 AND 9699 AND a.score < s.passing_score
+WHERE a.attempt_id BETWEEN 9601 AND 9699 AND a.passed = false
 AND a.attempt_id = (SELECT MAX(z.attempt_id) FROM monolith.attempt z
                     WHERE z.user_id = a.user_id AND z.assessment_id = a.assessment_id)
-ORDER BY c.trainer_id, a.score;
+ORDER BY c.trainer_id, a.score_percent;
 
 -- Busiest course per trainer
 INSERT INTO monolith.notification (notification_id, recipient_id, notification_type, priority, title, message,

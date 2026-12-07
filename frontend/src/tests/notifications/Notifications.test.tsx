@@ -94,7 +94,9 @@ describe("priority", () => {
         expect(notificationLink({ ...base, notificationType: "REVIEW_MODERATED" })?.href).toBe("/reviews");
         expect(notificationLink({ ...base, title: "Your trainer asked for feedback" })?.href).toBe("/reviews#feedback-requests");
         expect(notificationLink({ ...base, notificationType: "COURSE_PUBLISHED" })?.href).toBe("/courses");
-        expect(notificationLink({ ...base, notificationType: "ATTEMPT_GRADED" })?.href).toBe("/learner/learning");
+        expect(notificationLink({ ...base, notificationType: "ATTEMPT_GRADED" })?.href).toBe("/enrolments");
+        expect(notificationLink({ ...base, notificationType: "COURSE_COMPLETED" })?.href).toBe("/enrolments");
+        expect(notificationLink({ ...base, notificationType: "ENROLMENT_CREATED" })).toBeNull();
         expect(notificationLink(base)).toBeNull();
     });
 

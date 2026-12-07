@@ -210,6 +210,11 @@ describe("admin tools", () => {
         expect(within(second).getByRole("button", { name: "Notify" })).toBeEnabled();
     });
 
+    test("unlimited attempts match M4 wording", () => {
+        render(<AtRiskLearners learners={[{ ...MOCK_AT_RISK[1], maxAttempts: -1, attemptsLeft: -1 }]} />);
+        expect(screen.getByText("Unlimited")).toBeInTheDocument();
+    });
+
     test("at risk table handles nobody failing", () => {
         render(<AtRiskLearners learners={[]} />);
 

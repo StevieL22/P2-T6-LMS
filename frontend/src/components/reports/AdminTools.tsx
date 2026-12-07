@@ -17,7 +17,8 @@ export const smallButtonClass =
 
 // Plural aware attempts text
 function attemptsText(left: number): string {
-    if (left <= 0) return "No attempts left. Please contact your trainer.";
+    if (left < 0) return "You may try again.";
+    if (left === 0) return "No attempts left. Please contact your trainer.";
     return `${left} attempt${left === 1 ? "" : "s"} left.`;
 }
 
@@ -214,12 +215,12 @@ function ScoreGauge({ score, pass }: { score: number; pass: number }) {
     );
 }
 
+// Minus one means unlimited
 function AttemptsPill({ left }: { left: number }) {
-    const urgent = left <= 1;
+    const style = left < 0 ? "bg-surface-subtle text-muted" : left <= 1 ? "bg-danger-soft text-danger" : "bg-warning-soft text-warning";
     return (
-        <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums ${
-            urgent ? "bg-danger-soft text-danger" : "bg-warning-soft text-warning"}`}>
-            {left === 0 ? "None left" : `${left} left`}
+        <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums ${style}`}>
+            {left < 0 ? "Unlimited" : left === 0 ? "None left" : `${left} left`}
         </span>
     );
 }

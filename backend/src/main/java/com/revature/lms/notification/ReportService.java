@@ -32,12 +32,8 @@ public class ReportService {
     public ReportSummaryResponse getSummary() {
         long totalEnrolments = count("SELECT COUNT(*) FROM monolith.enrollment");
         long completedEnrolments = count("SELECT COUNT(*) FROM monolith.enrollment WHERE status = 'COMPLETED'");
-        long attempts = count("SELECT COUNT(*) FROM monolith.attempt WHERE score IS NOT NULL");
-        long passedAttempts = count("""
-                SELECT COUNT(*) FROM monolith.attempt a
-                JOIN monolith.assessment s ON s.assessment_id = a.assessment_id
-                WHERE a.score >= s.passing_score
-                """);
+        long attempts = count("SELECT COUNT(*) FROM monolith.attempt WHERE score_percent IS NOT NULL");
+        long passedAttempts = count("SELECT COUNT(*) FROM monolith.attempt WHERE passed = true");
 
         return new ReportSummaryResponse(
                 count("SELECT COUNT(*) FROM monolith.\"user\" WHERE is_active = true"),
@@ -81,10 +77,10 @@ public class ReportService {
     public List<AtRiskLearner> getAtRiskLearners() {
         return jdbcTemplate.queryForList("""
                 SELECT u.user_id, u.first_name, u.last_name, s.assessment_id, s.title,
-                       a.score, s.passing_score, s.max_attempts,
+                       ROUND(a.score_percent) AS score, s.passing_score, s.max_attempts,
                        (SELECT COUNT(*) FROM monolith.attempt x
                         WHERE x.user_id = a.user_id AND x.assessment_id = a.assessment_id
-                        AND x.score IS NOT NULL) AS attempts_used,
+                        AND x.score_percent IS NOT NULL) AS attempts_used,
                        (SELECT MAX(n.created_at) FROM monolith.notification n
                         WHERE n.recipient_id = a.user_id AND n.title = ?
                         AND n.message LIKE ('%on ' || s.title || '.%')
@@ -92,18 +88,20 @@ public class ReportService {
                 FROM monolith.attempt a
                 JOIN monolith.assessment s ON s.assessment_id = a.assessment_id
                 JOIN monolith."user" u ON u.user_id = a.user_id
-                WHERE a.score IS NOT NULL AND a.score < s.passing_score AND u.is_active = true
+                WHERE a.score_percent IS NOT NULL AND a.passed = false AND u.is_active = true
                 AND a.attempt_id = (SELECT MAX(y.attempt_id) FROM monolith.attempt y
                                     WHERE y.user_id = a.user_id AND y.assessment_id = a.assessment_id
-                                    AND y.score IS NOT NULL)
-                ORDER BY a.score, u.last_name
+                                    AND y.score_percent IS NOT NULL)
+                ORDER BY a.score_percent, u.last_name
                 LIMIT 20
                 """, NOTIFY_TITLE).stream().map(row -> {
             long used = number(row, "attempts_used");
-            long max = number(row, "max_attempts");
+            // Unlimited shows as minus one
+            long max = row.get("max_attempts") == null ? -1 : number(row, "max_attempts");
+            long left = max < 0 ? -1 : Math.max(0, max - used);
             return new AtRiskLearner(number(row, "user_id"), (String) row.get("first_name"),
                     (String) row.get("last_name"), number(row, "assessment_id"), (String) row.get("title"),
-                    number(row, "score"), number(row, "passing_score"), used, max, Math.max(0, max - used), instant(row.get("notified_at")));
+                    number(row, "score"), number(row, "passing_score"), used, max, left, instant(row.get("notified_at")));
         }).toList();
     }
     // Enrolment and scores per course
@@ -114,10 +112,10 @@ public class ReportService {
                        (SELECT COUNT(*) FROM monolith.enrollment e
                         WHERE e.course_id = c.course_id AND e.status = 'COMPLETED') AS completed,
                        (SELECT COUNT(*) FROM monolith.attempt a JOIN monolith.assessment s ON s.assessment_id = a.assessment_id
-                        WHERE s.course_id = c.course_id AND a.score IS NOT NULL) AS attempts,
+                        WHERE s.course_id = c.course_id AND a.score_percent IS NOT NULL) AS attempts,
                        (SELECT COUNT(*) FROM monolith.attempt a JOIN monolith.assessment s ON s.assessment_id = a.assessment_id
-                        WHERE s.course_id = c.course_id AND a.score >= s.passing_score) AS passed,
-                       (SELECT COALESCE(SUM(a.score), 0) FROM monolith.attempt a JOIN monolith.assessment s
+                        WHERE s.course_id = c.course_id AND a.passed = true) AS passed,
+                       (SELECT ROUND(COALESCE(SUM(a.score_percent), 0)) FROM monolith.attempt a JOIN monolith.assessment s
                         ON s.assessment_id = a.assessment_id WHERE s.course_id = c.course_id) AS score_sum
                 FROM monolith.course c
                 LEFT JOIN monolith."user" t ON t.user_id = c.trainer_id
@@ -140,10 +138,9 @@ public class ReportService {
                        (SELECT COUNT(*) FROM monolith.enrollment e WHERE e.user_id = u.user_id) AS enrolments,
                        (SELECT COUNT(*) FROM monolith.enrollment e
                         WHERE e.user_id = u.user_id AND e.status = 'COMPLETED') AS completed,
-                       (SELECT COUNT(*) FROM monolith.attempt a WHERE a.user_id = u.user_id AND a.score IS NOT NULL) AS attempts,
-                       (SELECT COUNT(*) FROM monolith.attempt a JOIN monolith.assessment s ON s.assessment_id = a.assessment_id
-                        WHERE a.user_id = u.user_id AND a.score >= s.passing_score) AS passed,
-                       (SELECT COALESCE(SUM(a.score), 0) FROM monolith.attempt a WHERE a.user_id = u.user_id) AS score_sum
+                       (SELECT COUNT(*) FROM monolith.attempt a WHERE a.user_id = u.user_id AND a.score_percent IS NOT NULL) AS attempts,
+                       (SELECT COUNT(*) FROM monolith.attempt a WHERE a.user_id = u.user_id AND a.passed = true) AS passed,
+                       (SELECT ROUND(COALESCE(SUM(a.score_percent), 0)) FROM monolith.attempt a WHERE a.user_id = u.user_id) AS score_sum
                 FROM monolith."user" u
                 WHERE u.is_active = true AND EXISTS (
                     SELECT 1 FROM monolith.user_role ur JOIN monolith.app_role r ON r.role_id = ur.role_id

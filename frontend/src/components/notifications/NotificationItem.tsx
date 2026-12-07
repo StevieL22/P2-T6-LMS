@@ -1,6 +1,5 @@
 import Link from "next/link";
 
-import { myLearningPath } from "@/features/content/paths";
 import type { Notification, NotificationType, Priority } from "@/types/notification";
 
 // Short label above each notification
@@ -28,8 +27,11 @@ export function notificationLink(notification: Notification): { href: string; la
     if (notification.notificationType === "REVIEW_MODERATED") return { href: "/reviews", label: "Open my reviews" };
     if (notification.title === FEEDBACK_TITLE) return { href: "/reviews#feedback-requests", label: "Give feedback" };
     if (notification.notificationType === "COURSE_PUBLISHED") return { href: "/courses", label: "Browse courses" };
-    if (notification.notificationType === "SYSTEM") return null;
-    return { href: myLearningPath, label: "Open my learning" };
+    // M4 results live under enrolments
+    if (notification.notificationType === "ATTEMPT_GRADED" || notification.notificationType === "COURSE_COMPLETED") {
+        return { href: "/enrolments", label: "Open my enrolments" };
+    }
+    return null;
 }
 
 /** Turns dates into relative text */
