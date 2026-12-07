@@ -98,19 +98,24 @@ class CourseServiceTest {
     }
 
     @Test
-    void getCourseReturnsCourseWhenFound() {
-        Course expected = new Course(5L, 21L, "Java", "Description", category,
+    void getCourseReturnsDtoWhenFound() {
+        Course course = new Course(5L, 21L, "Java", "Description", category,
                 CourseStatus.AVAILABLE);
-        when(courseRepository.findById(5L)).thenReturn(Optional.of(expected));
+        when(courseRepository.findById(5L)).thenReturn(Optional.of(course));
 
-        assertSame(expected, courseService.getCourse(5L));
+        CourseDTO result = courseService.getCourse(5L);
+
+        assertEquals(5L, result.getCourseId());
+        assertEquals("Java", result.getCourseName());
+        assertEquals(7L, result.getCategory());
+        assertEquals("Java", result.getCategoryName());
     }
 
     @Test
-    void getCourseReturnsNullWhenMissing() {
+    void getCourseThrowsWhenMissing() {
         when(courseRepository.findById(404L)).thenReturn(Optional.empty());
 
-        assertNull(courseService.getCourse(404L));
+        assertThrows(ResourceNotFoundException.class, () -> courseService.getCourse(404L));
     }
 
     @Test

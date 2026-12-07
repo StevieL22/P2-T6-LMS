@@ -74,22 +74,22 @@ export function QuizForm({ assessment, submitting, onSubmit }: {
     <form onSubmit={handleSubmit} className="grid gap-6 md:grid-cols-[13rem_1fr]">
       {/* Navigator rail: progress, timer and a jump-to button per question. */}
       <aside className="md:sticky md:top-4 md:self-start">
-        <div className="rounded-2xl bg-teal-950 p-4 text-teal-50">
+        <div className="rounded-xl bg-primary p-4 text-white">
           {secondsLeft !== null && (
             <div className="mb-4 text-center">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-teal-300">Time left</p>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-primary-soft">Time left</p>
               <span
                 role="timer"
                 aria-label="Time left"
-                className={`font-mono text-3xl font-bold ${secondsLeft <= 60 ? "text-rose-400" : "text-amber-300"}`}
+                className={`font-mono text-3xl font-bold ${secondsLeft <= 60 ? "text-danger-soft" : "text-white"}`}
               >
                 {formatClock(secondsLeft)}
               </span>
             </div>
           )}
           <p className="text-sm font-semibold">{answeredCount} of {questions.length} answered</p>
-          <div className="mt-2 h-2 overflow-hidden rounded-full bg-teal-800" aria-hidden>
-            <div className="h-full rounded-full bg-amber-400 transition-all" style={{ width: `${progress}%` }} />
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-primary-hover" aria-hidden>
+            <div className="h-full rounded-full bg-white transition-all" style={{ width: `${progress}%` }} />
           </div>
           <ol className="mt-4 grid grid-cols-5 gap-1.5" aria-label="Jump to question">
             {questions.map((q, i) => {
@@ -99,7 +99,7 @@ export function QuizForm({ assessment, submitting, onSubmit }: {
                   <a
                     href={`#q-${q.id}`}
                     aria-label={`Question ${i + 1}${done ? ", answered" : ", not answered"}`}
-                    className={`flex h-8 items-center justify-center rounded-md font-mono text-xs font-bold ${done ? "bg-amber-400 text-teal-950" : "bg-teal-800 text-teal-200 hover:bg-teal-700"}`}
+                    className={`flex h-8 items-center justify-center rounded-md font-mono text-xs font-bold ${done ? "bg-white text-primary" : "bg-primary-hover text-primary-soft hover:bg-primary"}`}
                   >
                     {i + 1}
                   </a>
@@ -115,10 +115,10 @@ export function QuizForm({ assessment, submitting, onSubmit }: {
           <fieldset key={q.id} id={`q-${q.id}`} className={`${quiz.panel} scroll-mt-4`}>
             <legend className="sr-only">{i + 1}. {q.text}</legend>
             <div className="mb-4 flex items-start gap-3" aria-hidden>
-              <span className="font-mono text-3xl font-bold leading-none text-amber-400">{String(i + 1).padStart(2, "0")}</span>
+              <span className="font-mono text-3xl font-bold leading-none text-primary">{String(i + 1).padStart(2, "0")}</span>
               <div className="flex-1">
-                <p className="font-serif text-lg font-bold text-teal-950">{q.text}</p>
-                <p className="text-xs font-semibold uppercase tracking-wider text-teal-700">
+                <p className="font-serif text-lg font-bold text-text">{q.text}</p>
+                <p className="text-xs font-semibold uppercase tracking-wider text-primary">
                   {q.points} {q.points === 1 ? "point" : "points"} · {q.type === "TRUE_FALSE" ? "True or false" : "Choose one"}
                 </p>
               </div>
@@ -129,7 +129,7 @@ export function QuizForm({ assessment, submitting, onSubmit }: {
                 return (
                   <label
                     key={o.id}
-                    className={`flex cursor-pointer items-center gap-3 rounded-xl border-2 px-3 py-2.5 text-sm transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-amber-300 ${selected ? "border-amber-400 bg-amber-50 font-semibold text-teal-950" : "border-teal-100 text-slate-800 hover:border-teal-300"}`}
+                    className={`flex cursor-pointer items-center gap-3 rounded-lg border-2 px-3 py-2.5 text-sm transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary-soft ${selected ? "border-primary bg-primary-soft font-semibold text-text" : "border-border text-text-secondary hover:border-primary"}`}
                   >
                     <input
                       type="radio"
@@ -153,7 +153,7 @@ export function QuizForm({ assessment, submitting, onSubmit }: {
         ))}
 
         {confirmUnanswered && (
-          <p role="alert" className="rounded-2xl border-l-4 border-amber-500 bg-amber-50 px-5 py-3 text-sm text-amber-900">
+          <p role="alert" className="rounded-xl border-l-4 border-warning bg-warning-soft px-5 py-3 text-sm text-warning">
             You have {questions.length - answeredCount} unanswered question(s). They will score zero. Press submit again to confirm.
           </p>
         )}

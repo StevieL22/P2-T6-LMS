@@ -55,7 +55,7 @@ public class CourseController {
     }
 
     @GetMapping("/{id}")
-    public Course getCourse(@PathVariable Long id){
+    public CourseDTO getCourse(@PathVariable Long id){
         return service.getCourse(id);
     }
     @PutMapping("/{id}")

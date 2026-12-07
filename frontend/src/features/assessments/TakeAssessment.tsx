@@ -86,19 +86,19 @@ export function TakeAssessment() {
       {submitError && <ErrorAlert error={submitError} />}
       {!isLearner ? (
         <section className={quiz.panel} aria-label="Preview">
-          <p className="mb-4 rounded-xl bg-amber-50 px-4 py-2 text-sm text-amber-900">
+          <p className="mb-4 rounded-lg bg-warning-soft px-4 py-2 text-sm text-warning">
             Preview as <strong>{roles.join(", ") || "a guest"}</strong>: correct answers are marked. Only learners can take the quiz.
           </p>
           <ol className="space-y-4">
             {[...assessment.questions].sort((a, b) => a.order - b.order).map((q, i) => (
               <li key={q.id}>
-                <p className="font-serif font-bold text-teal-950">{i + 1}. {q.text} <span className="text-xs font-normal text-teal-700">({q.points} pts · {assessment.status})</span></p>
+                <p className="font-serif font-bold text-text">{i + 1}. {q.text} <span className="text-xs font-normal text-primary">({q.points} pts · {assessment.status})</span></p>
                 <ul className="mt-2 grid gap-2 sm:grid-cols-2">
                   {[...q.options].sort((a, b) => a.order - b.order).map((o, oi) => (
-                    <li key={o.id} className={`flex items-center gap-2 rounded-xl border-2 px-3 py-2 text-sm ${o.correct ? "border-emerald-500 bg-emerald-50 font-semibold" : "border-teal-100"}`}>
+                    <li key={o.id} className={`flex items-center gap-2 rounded-lg border-2 px-3 py-2 text-sm ${o.correct ? "border-success bg-success-soft font-semibold" : "border-border"}`}>
                       <LetterChip index={oi} state={o.correct ? "correct" : "idle"} />
                       {o.text}
-                      {o.correct && <span className="ml-auto text-[11px] font-bold uppercase tracking-wider text-emerald-700">Correct</span>}
+                      {o.correct && <span className="ml-auto text-[11px] font-bold uppercase tracking-wider text-success">Correct</span>}
                     </li>
                   ))}
                 </ul>
@@ -110,19 +110,19 @@ export function TakeAssessment() {
         <section className={`${quiz.panel} grid gap-6 md:grid-cols-[1fr_auto] md:items-center`}>
           <div>
             {assessment.description && <p className="mb-3 text-slate-700">{assessment.description}</p>}
-            <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-teal-700">Before you start</h2>
+            <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-primary">Before you start</h2>
             <ul className="space-y-1.5 text-sm text-slate-700">
-              <li className="flex gap-2"><span aria-hidden className="text-amber-500">◆</span>Pick one answer per question. You can change answers until you submit.</li>
-              <li className="flex gap-2"><span aria-hidden className="text-amber-500">◆</span>Questions you leave blank score zero.</li>
+              <li className="flex gap-2"><span aria-hidden className="text-primary">◆</span>Pick one answer per question. You can change answers until you submit.</li>
+              <li className="flex gap-2"><span aria-hidden className="text-primary">◆</span>Questions you leave blank score zero.</li>
               {assessment.timeLimitMinutes && !outOfAttempts && (
                 <li className="flex gap-2">
-                  <span aria-hidden className="text-amber-500">◆</span>
+                  <span aria-hidden className="text-primary">◆</span>
                   The timer starts when you press Start. Your answers are submitted automatically when time runs out.
                 </li>
               )}
             </ul>
             {outOfAttempts && (
-              <p role="alert" className="mt-4 rounded-xl bg-rose-50 px-4 py-2 text-sm font-semibold text-rose-800">
+              <p role="alert" className="mt-4 rounded-lg bg-danger-soft px-4 py-2 text-sm font-semibold text-danger">
                 You have used all your attempts for this assessment.
               </p>
             )}

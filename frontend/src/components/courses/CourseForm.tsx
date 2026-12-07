@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 
-import { createCourse, editCourse } from "@/services/course-service";
+import { createCourse, editCourse, getCourseCategories } from "@/services/course-service";
 import type {
     Course,
+    CourseCategory,
     CourseStatus,
     CreateCourseRequest,
     EditCourseRequest,
@@ -36,7 +37,33 @@ export default function CourseForm({
     );
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
+    const [categories, setCategories] = useState<CourseCategory[]>([]);
+    const [categoriesLoading, setCategoriesLoading] = useState(true);
+    const [categoriesError, setCategoriesError] = useState("");
     const isEditing = course !== undefined;
+
+    useEffect(() => {
+        let active = true;
+        void getCourseCategories()
+            .then((result) => {
+                if (active) setCategories(result);
+            })
+            .catch((requestError: unknown) => {
+                if (active) {
+                    setCategoriesError(
+                        requestError instanceof Error
+                            ? requestError.message
+                            : "Unable to load course categories.",
+                    );
+                }
+            })
+            .finally(() => {
+                if (active) setCategoriesLoading(false);
+            });
+        return () => {
+            active = false;
+        };
+    }, []);
 
     async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -119,30 +146,33 @@ export default function CourseForm({
                 </label>
 
                 <label>
-                    Category ID
-                    <input
-                        type="number"
-                        min="1"
+                    Category
+                    <select
                         value={category}
                         onChange={(event) =>
-                            setCategory(
-                                event.target.value === ""
-                                    ? ""
-                                    : Number(event.target.value),
-                            )
+                            setCategory(event.target.value === "" ? "" : Number(event.target.value))
                         }
                         required
-                    />
+                        disabled={categoriesLoading || Boolean(categoriesError)}
+                    >
+                        <option value="">
+                            {categoriesLoading ? "Loading categories..." : "Select a category"}
+                        </option>
+                        {categories.map((item) => (
+                            <option key={item.categoryId} value={item.categoryId}>{item.name}</option>
+                        ))}
+                    </select>
                 </label>
-                <p className="course-form-hint">
-                    The backend does not currently provide a category list.
-                </p>
+                {categoriesError && <p className="course-form-error" role="alert">{categoriesError}</p>}
+                {!categoriesLoading && !categoriesError && categories.length === 0 && (
+                    <p className="course-form-hint">No course categories are configured. Ask an administrator to add them.</p>
+                )}
 
                 <div className="course-form-actions">
                     <button
                         type="submit"
                         className="save-button"
-                        disabled={loading}
+                        disabled={loading || categoriesLoading || Boolean(categoriesError) || categories.length === 0}
                     >
                         {loading
                             ? "Saving..."

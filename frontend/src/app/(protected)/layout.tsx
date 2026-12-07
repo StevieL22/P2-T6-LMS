@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { Suspense, useEffect } from "react";
 import type { ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
@@ -17,9 +17,10 @@ const RESTRICTED_ROUTES: Array<{ prefix: string; role: RoleName }> = [
     { prefix: "/admin", role: "ADMIN" },
     { prefix: "/trainer", role: "TRAINER" },
     { prefix: "/learner", role: "LEARNER" },
+    { prefix: "/learn", role: "LEARNER" },
 ];
 
-export default function ProtectedLayout({
+function ProtectedLayoutContent({
     children,
 }: ProtectedLayoutProps) {
     const { user, isAuthenticated, isLoading } = useAuth();
@@ -28,8 +29,15 @@ export default function ProtectedLayout({
     const restriction = RESTRICTED_ROUTES.find(
         ({ prefix }) => pathname === prefix || pathname.startsWith(`${prefix}/`),
     );
+    const learnerOnlyRoute = pathname === "/enrolments" ||
+        /^\/assessments\/[^/]+\/attempts$/.test(pathname);
+    const courseManagerRoute = /^\/courses\/[^/]+\/assessments\/new$/.test(pathname);
     const unauthorized = Boolean(
-        restriction && user && user.role !== restriction.role,
+        user && (
+            (restriction && user.role !== restriction.role) ||
+            (learnerOnlyRoute && user.role !== "LEARNER") ||
+            (courseManagerRoute && user.role === "LEARNER")
+        ),
     );
 
     useEffect(() => {
@@ -40,10 +48,10 @@ export default function ProtectedLayout({
             return;
         }
 
-        if (restriction && user.role !== restriction.role) {
+        if (unauthorized) {
             router.replace(getDashboardPath(user.role));
         }
-    }, [isAuthenticated, isLoading, restriction, router, user]);
+    }, [isAuthenticated, isLoading, router, unauthorized, user]);
 
     if (isLoading) {
         return <main className="route-status" role="status">Restoring your session...</main>;
@@ -66,5 +74,13 @@ export default function ProtectedLayout({
             <AuthenticatedNav />
             <div className="app-content">{children}</div>
         </>
+    );
+}
+
+export default function ProtectedLayout({ children }: ProtectedLayoutProps) {
+    return (
+        <Suspense fallback={<main className="route-status" role="status">Loading page...</main>}>
+            <ProtectedLayoutContent>{children}</ProtectedLayoutContent>
+        </Suspense>
     );
 }

@@ -10,8 +10,8 @@ import RegisterForm from "@/components/auth/RegisterForm";
 
 type AuthMode = "login" | "register";
 
-export default function AuthPage() {
-  const [mode, setMode] = useState<AuthMode>("login");
+export default function AuthPage({ initialMode = "login" }: { initialMode?: AuthMode }) {
+  const [mode, setMode] = useState<AuthMode>(initialMode);
   const { user, isAuthenticated, isLoading } = useAuth();
   const router = useRouter();
 

@@ -59,7 +59,11 @@ export function MyLearning() {
                 {current.data.courses.map((enrollment) => (
                   <li key={enrollment.courseId} className="ui-card space-y-3 p-5">
                     <h2 className="text-lg font-semibold">{enrollment.courseTitle}</h2>
-                    <p className="text-muted">{enrollment.status === "COMPLETED" ? "Completed" : "Active"}</p>
+                    <p className="text-muted">{enrollment.courseDescription || "No description provided."}</p>
+                    <p className="text-muted">
+                      Enrollment: {enrollment.status === "COMPLETED" ? "Completed" : "Active"}
+                      {enrollment.courseStatus ? ` · Course: ${enrollment.courseStatus}` : ""}
+                    </p>
                     {enrollment.progress ? (
                       <>
                         <CourseProgressMeter progress={enrollment.progress} label={`${enrollment.courseTitle} progress`} />

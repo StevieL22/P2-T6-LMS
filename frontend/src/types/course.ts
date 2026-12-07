@@ -10,6 +10,12 @@ export interface Course {
     status: CourseStatus;
 }
 
+export interface CourseCategory {
+    categoryId: number;
+    name: string;
+    description: string | null;
+}
+
 export interface CourseSelection {
     heading: string;
     subheading: string;

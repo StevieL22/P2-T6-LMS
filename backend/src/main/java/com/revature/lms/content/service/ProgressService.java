@@ -16,7 +16,9 @@ import com.revature.lms.content.dto.LessonProgressResponse;
 import com.revature.lms.content.repository.CourseModuleRepository;
 import com.revature.lms.content.repository.LessonProgressRepository;
 import com.revature.lms.content.repository.LessonRepository;
+import com.revature.lms.content.event.CourseProgressChangedEvent;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
@@ -30,13 +32,15 @@ public class ProgressService {
     private final CourseModuleRepository modules;
     private final LessonRepository lessons;
     private final LessonProgressRepository progress;
+    private final ApplicationEventPublisher events;
 
     ProgressService(ContentPermissions permissions, CourseModuleRepository modules,
-                    LessonRepository lessons, LessonProgressRepository progress) {
+                    LessonRepository lessons, LessonProgressRepository progress, ApplicationEventPublisher events) {
         this.permissions = permissions;
         this.modules = modules;
         this.lessons = lessons;
         this.progress = progress;
+        this.events = events;
     }
 
     @Transactional(readOnly = true)
@@ -85,6 +89,8 @@ public class ProgressService {
             row.setCompletedAt(now.isBefore(row.getStartedAt()) ? row.getStartedAt() : now);
         }
         // Retrying a start or completion keeps the original timestamps and never reverses completion.
+        progress.flush();
+        events.publishEvent(new CourseProgressChangedEvent(courseId, enrollmentId));
         return ContentResponses.progress(lessonId, row);
     }
 }

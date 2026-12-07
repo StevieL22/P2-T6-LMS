@@ -19,10 +19,12 @@ import com.revature.lms.content.dto.ModuleRequest;
 import com.revature.lms.content.dto.ModuleResponse;
 import com.revature.lms.content.dto.ResourceRequest;
 import com.revature.lms.content.dto.ResourceResponse;
+import com.revature.lms.content.event.CourseCurriculumChangedEvent;
 import com.revature.lms.content.repository.CourseModuleRepository;
 import com.revature.lms.content.repository.LessonRepository;
 import com.revature.lms.content.repository.LessonResourceRepository;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
@@ -36,13 +38,16 @@ public class ContentService {
     private final LessonRepository lessons;
     private final LessonResourceRepository resources;
     private final ContentPermissions permissions;
+    private final ApplicationEventPublisher events;
 
     ContentService(CourseModuleRepository modules, LessonRepository lessons,
-                   LessonResourceRepository resources, ContentPermissions permissions) {
+                   LessonResourceRepository resources, ContentPermissions permissions,
+                   ApplicationEventPublisher events) {
         this.modules = modules;
         this.lessons = lessons;
         this.resources = resources;
         this.permissions = permissions;
+        this.events = events;
     }
 
     @Transactional(readOnly = true)
@@ -88,6 +93,8 @@ public class ContentService {
     public void deactivateModule(long courseId, long moduleId, Authentication auth) {
         permissions.requireTrainer(courseId, auth);
         moduleForUpdate(courseId, moduleId).setActive(false);
+        modules.flush();
+        events.publishEvent(new CourseCurriculumChangedEvent(courseId));
     }
 
     public void reorderModules(long courseId, List<Long> orderedIds, Authentication auth) {
@@ -106,6 +113,7 @@ public class ContentService {
         validateLessonContent(request);
         Lesson lesson = lessons.saveAndFlush(new Lesson(moduleId, request.title().strip(), request.content(),
                 request.lessonType(), request.position(), request.required()));
+        events.publishEvent(new CourseCurriculumChangedEvent(courseId));
         return ContentResponses.lesson(lesson, List.of());
     }
 
@@ -122,6 +130,7 @@ public class ContentService {
         lesson.setPosition(request.position());
         lesson.setRequired(request.required());
         lessons.flush();
+        events.publishEvent(new CourseCurriculumChangedEvent(courseId));
         return lessonResponse(lesson);
     }
 
@@ -129,6 +138,8 @@ public class ContentService {
         permissions.requireTrainer(courseId, auth);
         module(courseId, moduleId);
         lessonForUpdate(moduleId, lessonId).setActive(false);
+        lessons.flush();
+        events.publishEvent(new CourseCurriculumChangedEvent(courseId));
     }
 
     public void reorderLessons(long courseId, long moduleId, List<Long> orderedIds, Authentication auth) {

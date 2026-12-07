@@ -35,10 +35,14 @@ public class NotificationService {
             this(recipientId, type, title, message, null);
         }
         /** Last try failure is HIGH */
-        public static NotificationEvent attemptGraded(Long recipientId, String course, int score, boolean passed, int attemptsLeft) {
+        public static NotificationEvent attemptGraded(Long recipientId, String course, int score, boolean passed, Integer attemptsLeft) {
             if (passed) {
                 return new NotificationEvent(recipientId, NotificationType.ATTEMPT_GRADED, "Quiz passed",
                         "You passed " + course + " with " + score + "%.", Priority.MEDIUM);
+            }
+            if (attemptsLeft == null || attemptsLeft < 0) {
+                return new NotificationEvent(recipientId, NotificationType.ATTEMPT_GRADED, "Quiz not passed",
+                        "You scored " + score + "% on " + course + ". You may try again.", Priority.MEDIUM);
             }
             return new NotificationEvent(recipientId, NotificationType.ATTEMPT_GRADED, "Quiz not passed",
                     "You scored " + score + "% on " + course + ". " + attemptsLeft + " attempts left.",

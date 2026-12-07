@@ -103,6 +103,9 @@ export default function TrainerCoursesPage() {
                             <p>Category: {course.categoryName ?? "Uncategorized"}</p>
                             <p>Status: {course.status}</p>
                             <div className="trainer-course-actions flex flex-wrap gap-2">
+                                <Link className="ui-button" href={`/courses/${course.courseId}`}>
+                                    View Course
+                                </Link>
                                 <button
                                     type="button"
                                     className="ui-button"

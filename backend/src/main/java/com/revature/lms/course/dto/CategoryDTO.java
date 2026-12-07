@@ -1,9 +1,4 @@
 package com.revature.lms.course.dto;
 
-public class CategoryDTO {
-//defines info being received/sent to the frontend
-
-
-
-
+public record CategoryDTO(Long categoryId, String name, String description) {
 }

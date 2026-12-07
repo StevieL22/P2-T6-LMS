@@ -7,12 +7,12 @@ export function Navbar() {
       <div className="mx-auto grid h-16 max-w-7xl grid-cols-3 items-center px-6">
         <Logo />
         <nav className="justify-self-center">
-          <Link href="/catalogue" className="text-sm font-semibold text-slate-200 hover:text-white">
-            Catalogue
+          <Link href="/courses" className="text-sm font-semibold text-slate-200 hover:text-white">
+            Courses
           </Link>
         </nav>
         <div className="flex items-center gap-6 justify-self-end">
-          <Link href="/login" className="text-sm font-semibold text-slate-200 hover:text-white">
+          <Link href="/auth" className="text-sm font-semibold text-slate-200 hover:text-white">
             Sign in
           </Link>
           <Link

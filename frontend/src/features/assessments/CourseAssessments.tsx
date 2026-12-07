@@ -11,9 +11,9 @@ import { getCourseAssessments, publishAssessment, toM4ApiError } from "@/service
 import type { M4ApiError } from "@/services/m4Errors";
 
 const STATUS_STYLE: Record<string, { stripe: string; label: string; pill: string }> = {
-  PUBLISHED: { stripe: "bg-emerald-500", label: "Live", pill: "bg-emerald-100 text-emerald-800" },
-  DRAFT: { stripe: "bg-amber-400", label: "Draft", pill: "bg-amber-100 text-amber-900" },
-  ARCHIVED: { stripe: "bg-slate-400", label: "Archived", pill: "bg-slate-200 text-slate-700" },
+  PUBLISHED: { stripe: "bg-success", label: "Live", pill: "bg-success-soft text-success" },
+  DRAFT: { stripe: "bg-warning", label: "Draft", pill: "bg-warning-soft text-warning" },
+  ARCHIVED: { stripe: "bg-muted", label: "Archived", pill: "bg-surface-subtle text-muted" },
 };
 
 /** /courses/[courseId]/assessments — learners see published quizzes; trainers also see drafts and can publish. */
@@ -56,7 +56,7 @@ export function CourseAssessments() {
         <Link className={quiz.primary} href={`/courses/${courseId}/assessments/new`}>New assessment</Link>
       )}
       meta={data && data.length > 0 && (
-        <p className="text-sm text-teal-200">
+        <p className="text-sm text-primary-soft">
           {live} live {live === 1 ? "quiz" : "quizzes"}
           {canManage && ` · ${data.length - live} not live`}
         </p>
@@ -65,7 +65,7 @@ export function CourseAssessments() {
       {error && (
         <ErrorAlert error={error}>
           {error.code === "NOT_ENROLLED" && (
-            <Link className="mt-2 inline-block text-teal-800 underline" href={`/courses/${courseId}`}>
+            <Link className="mt-2 inline-block text-primary underline" href={`/courses/${courseId}`}>
               Enrol in this course
             </Link>
           )}
@@ -74,7 +74,7 @@ export function CourseAssessments() {
       {publishError && <ErrorAlert error={publishError} />}
       {loading && !data && <Loading />}
       {data && data.length === 0 && !error && (
-        <div className="rounded-2xl border-2 border-dashed border-teal-200 p-10 text-center text-sm text-teal-800">
+        <div className="rounded-xl border-2 border-dashed border-border p-10 text-center text-sm text-primary">
           This course has no assessments yet.
         </div>
       )}
@@ -82,18 +82,18 @@ export function CourseAssessments() {
         {data?.map((a) => {
           const style = STATUS_STYLE[a.status] ?? STATUS_STYLE.ARCHIVED;
           return (
-            <li key={a.id} className={`relative flex flex-col overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ${a.status === "DRAFT" ? "ring-amber-200" : "ring-teal-100"}`}>
+            <li key={a.id} className={`relative flex flex-col overflow-hidden rounded-xl bg-surface shadow-sm ring-1 ${a.status === "DRAFT" ? "ring-warning" : "ring-border"}`}>
               <span aria-hidden className={`absolute inset-y-0 left-0 w-1.5 ${style.stripe}`} />
               <div className="flex flex-1 flex-col p-5 pl-7">
                 <div className="flex items-start justify-between gap-3">
-                  <h2 className="font-serif text-xl font-bold text-teal-950">{a.title}</h2>
+                  <h2 className="font-serif text-xl font-bold text-text">{a.title}</h2>
                   {canManage && (
                     <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider ${style.pill}`}>
                       {style.label}
                     </span>
                   )}
                 </div>
-                {a.description && <p className="mt-1 text-sm text-slate-600">{a.description}</p>}
+                {a.description && <p className="mt-1 text-sm text-muted">{a.description}</p>}
                 <dl className="mt-4 grid grid-cols-4 gap-2 text-center">
                   {[
                     ["Qs", a.questionCount],
@@ -101,9 +101,9 @@ export function CourseAssessments() {
                     ["Time", a.timeLimitMinutes ? `${a.timeLimitMinutes}m` : "∞"],
                     ["Tries", a.maxAttempts ?? "∞"],
                   ].map(([label, value]) => (
-                    <div key={label} className="rounded-lg bg-teal-50 py-1.5">
-                      <dt className="text-[10px] font-bold uppercase tracking-wider text-teal-700">{label}</dt>
-                      <dd className="text-sm font-bold text-teal-950">{value}</dd>
+                    <div key={label} className="rounded-md bg-primary-soft py-1.5">
+                      <dt className="text-[10px] font-bold uppercase tracking-wider text-primary">{label}</dt>
+                      <dd className="text-sm font-bold text-text">{value}</dd>
                     </div>
                   ))}
                 </dl>

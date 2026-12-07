@@ -35,11 +35,11 @@ export function AttemptResult() {
         <ScoreRing percent={Number(attempt.scorePercent)} passMark={assessment.passMarkPercent} passed={attempt.passed} />
         <div className="flex-1 text-center sm:text-left">
           <p
-            className={`inline-block rounded-full px-4 py-1 text-sm font-black uppercase tracking-widest ${attempt.passed ? "bg-emerald-600 text-white" : "bg-rose-600 text-white"}`}
+            className={`inline-block rounded-full px-4 py-1 text-sm font-black uppercase tracking-widest ${attempt.passed ? "bg-success text-white" : "bg-danger text-white"}`}
           >
             {attempt.passed ? "Passed" : "Not passed"}
           </p>
-          <p className="mt-2 font-serif text-4xl font-bold text-teal-950">{attempt.scorePercent}%</p>
+          <p className="mt-2 font-serif text-4xl font-bold text-text">{attempt.scorePercent}%</p>
           <p className="mt-1 text-sm text-slate-600">
             {attempt.score} of {attempt.maxScore} points · {correctCount} of {questions.length} right · Pass mark {assessment.passMarkPercent}%
           </p>
@@ -51,7 +51,7 @@ export function AttemptResult() {
         </div>
       </section>
 
-      <h2 className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-teal-700">Your answers</h2>
+      <h2 className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-primary">Your answers</h2>
       <ol className="space-y-2">
         {questions.map((q, i) => {
           const r = attempt.questionResults.find((x) => x.questionId === q.id);
@@ -60,17 +60,17 @@ export function AttemptResult() {
           const chosen = chosenIndex >= 0 ? options[chosenIndex] : undefined;
           const status = !r || r.selectedOptionId === null ? "unanswered" : r.correct ? "correct" : "incorrect";
           const tone = {
-            correct: { border: "border-l-emerald-500", mark: "✓", markClass: "bg-emerald-600", label: "Correct" },
-            incorrect: { border: "border-l-rose-500", mark: "✗", markClass: "bg-rose-600", label: "Incorrect" },
-            unanswered: { border: "border-l-slate-300", mark: "–", markClass: "bg-slate-400", label: "Not answered" },
+            correct: { border: "border-l-success", mark: "✓", markClass: "bg-success", label: "Correct" },
+            incorrect: { border: "border-l-danger", mark: "✗", markClass: "bg-danger", label: "Incorrect" },
+            unanswered: { border: "border-l-border", mark: "–", markClass: "bg-muted", label: "Not answered" },
           }[status];
           return (
-            <li key={q.id} className={`flex items-center gap-4 rounded-xl border-l-8 bg-white px-4 py-3 shadow-sm ring-1 ring-teal-50 ${tone.border}`}>
+            <li key={q.id} className={`flex items-center gap-4 rounded-lg border-l-8 bg-surface px-4 py-3 shadow-sm ring-1 ring-border ${tone.border}`}>
               <span aria-hidden className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white ${tone.markClass}`}>
                 {tone.mark}
               </span>
               <div className="min-w-0 flex-1">
-                <p className="font-medium text-teal-950">{i + 1}. {q.text}</p>
+                <p className="font-medium text-text">{i + 1}. {q.text}</p>
                 <p className="mt-1 flex items-center gap-2 text-sm text-slate-600">
                   {chosen && <LetterChip index={chosenIndex} state={status === "correct" ? "correct" : "wrong"} />}
                   <span>Your answer: <strong>{chosen ? chosen.text : "—"}</strong></span>
@@ -78,7 +78,7 @@ export function AttemptResult() {
               </div>
               <div className="shrink-0 text-right">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{tone.label}</p>
-                <p className="font-mono text-sm font-bold text-teal-950">{r?.pointsAwarded ?? 0}/{q.points} points</p>
+                <p className="font-mono text-sm font-bold text-text">{r?.pointsAwarded ?? 0}/{q.points} points</p>
               </div>
             </li>
           );

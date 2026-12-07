@@ -8,7 +8,6 @@ import type { Course, CourseSelection } from "@/types/course";
 
 export default function CoursesPage() {
     const [courseSelections, setCourseSelections] = useState<CourseSelection[]>([]);
-    const [selectedCourses, setSelectedCourses] = useState<number[]>([]);
     const [searchQuery, setSearchQuery] = useState("");
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -55,14 +54,6 @@ export default function CoursesPage() {
             active = false;
         };
     }, []);
-
-    function handleSelect(courseId: number) {
-        setSelectedCourses((current) =>
-            current.includes(courseId)
-                ? current.filter((selectedId) => selectedId !== courseId)
-                : [...current, courseId],
-        );
-    }
 
     const normalizedQuery = searchQuery.trim().toLowerCase();
     const filteredSections = courseSelections
@@ -115,8 +106,6 @@ export default function CoursesPage() {
                             <CourseCard
                                 key={course.courseId}
                                 course={course}
-                                isSelected={selectedCourses.includes(course.courseId)}
-                                onSelect={handleSelect}
                             />
                         ))}
                     </div>
@@ -129,14 +118,6 @@ export default function CoursesPage() {
                 </p>
             )}
 
-            {selectedCourses.length > 0 && (
-                <aside className="enrollment-bar" role="status">
-                    <p>
-                        {selectedCourses.length} course{selectedCourses.length === 1 ? "" : "s"} selected.
-                        Enrollment is not available because the backend has no enrollment endpoint.
-                    </p>
-                </aside>
-            )}
         </main>
     );
 }

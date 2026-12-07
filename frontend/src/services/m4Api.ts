@@ -1,12 +1,9 @@
 // Module 4 API service: every enrolment, assessment and attempt call lives here,
 // so the screens never talk to axios directly.
 //
-// All 10 M4 endpoints are built in the backend (see backend/docs/M4-enrolment-assessment-design.md).
-// Requests go to /api/v1/... on the frontend's own origin; next.config.ts forwards them
-// to the Spring Boot backend (BACKEND_URL, default http://localhost:8080), so no CORS setup is needed.
+// M4 endpoints use the existing M1 Axios client, which attaches the authenticated M1 JWT.
 //
-// Set NEXT_PUBLIC_M4_MOCK=true to run the screens against in-memory demo data
-// (see m4Mock.ts) when the backend or M1's login isn't available.
+// Set NEXT_PUBLIC_M4_MOCK=true only for the explicit in-memory demo/test mode.
 
 import axios from "axios";
 import api from "./api";
@@ -30,80 +27,8 @@ import type {
 
 const BASE = "/api/v1";
 
-/** Key the JWT is read from. Agree the final key with M1 (Identity). */
-export const TOKEN_STORAGE_KEY = "accessToken";
-
-export function getToken(): string | null {
-  return typeof window === "undefined" ? null : window.localStorage.getItem(TOKEN_STORAGE_KEY);
-}
-
-/** Decodes a JWT payload without checking the signature (the backend does that). Null if malformed. */
-export function decodeTokenPayload(token: string): Record<string, unknown> | null {
-  try {
-    const part = token.split(".")[1];
-    if (!part) return null;
-    const json = atob(part.replace(/-/g, "+").replace(/_/g, "/"));
-    const payload: unknown = JSON.parse(json);
-    return payload && typeof payload === "object" ? (payload as Record<string, unknown>) : null;
-  } catch {
-    return null;
-  }
-}
-
-/** True when the token has an `exp` claim in the past. Tokens without `exp` are left to the backend. */
-export function isTokenExpired(token: string, nowMs: number = Date.now()): boolean {
-  const exp = decodeTokenPayload(token)?.exp;
-  return typeof exp === "number" && exp * 1000 <= nowMs;
-}
-
-
-export function setToken(token: string | null) {
-  if (typeof window === "undefined") return;
-  if (token) window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
-  else window.localStorage.removeItem(TOKEN_STORAGE_KEY);
-  window.dispatchEvent(new Event(AUTH_CHANGED_EVENT));
-}
-
 export function isMockMode(): boolean {
   return process.env.NEXT_PUBLIC_M4_MOCK === "true";
-}
-
-function authHeaders(): Record<string, string> {
-  const token = getToken();
-  // An expired token would only earn a 401, so don't send it; the screen then shows "sign in".
-  return token && !isTokenExpired(token) ? { Authorization: `Bearer ${token}` } : {};
-}
-
-/** True when the dev-only demo sign-in buttons should show (backend running with the m4demo profile). */
-export function isDemoLoginEnabled(): boolean {
-  return !isMockMode() && process.env.NEXT_PUBLIC_M4_DEMO_LOGIN === "true";
-}
-
-/**
- * TEMPORARY, DEV ONLY: asks the backend's m4demo profile for a signed token
- * (POST /api/v1/dev/m4-token) and stores it. Stands in for M1's login; delete with LoginStub.
- */
-/** Seeded users from backend/docs/demo/m4-demo-seed.sql, one per role. */
-export const DEMO_USER_FOR_ROLE: Record<Role, number> = { TRAINER: 9001, LEARNER: 9002, ADMIN: 9003 };
-
-/**
- * Demo sign-in by role name. Sample-data mode: switches the pretend role.
- * Live demo mode: fetches a token for that role's seeded user.
- */
-export async function signInAsRole(role: Role): Promise<void> {
-  if (isMockMode()) {
-    setDemoRole(role);
-    return;
-  }
-  await requestDemoToken(DEMO_USER_FOR_ROLE[role], [role]);
-}
-
-export async function requestDemoToken(userId: number, roles: Role[]): Promise<string> {
-  const res = await call(() =>
-    api.post<{ accessToken: string }>(`${BASE}/dev/m4-token`, { userId, roles }),
-  );
-  setToken(res.accessToken);
-  return res.accessToken;
 }
 
 const FALLBACK_MESSAGES: Record<number, string> = {
@@ -146,14 +71,14 @@ async function call<T>(fn: () => Promise<{ data: T }>): Promise<T> {
 /** 1. POST /courses/{courseId}/enrolments → 201. 409 ENROLMENT_DUPLICATE / COURSE_NOT_PUBLISHED. */
 export function enrolInCourse(courseId: number): Promise<EnrolmentResponse> {
   if (isMockMode()) return m4Mock.enrolInCourse(courseId);
-  return call(() => api.post<EnrolmentResponse>(`${BASE}/courses/${courseId}/enrolments`, null, { headers: authHeaders() }));
+  return call(() => api.post<EnrolmentResponse>(`${BASE}/courses/${courseId}/enrolments`, null));
 }
 
 /** 2. GET /enrolments/me (paged). */
 export function getMyEnrolments(page = 0, size = 20): Promise<PageResponse<EnrolmentResponse>> {
   if (isMockMode()) return m4Mock.getMyEnrolments(page, size);
   return call(() =>
-    api.get<PageResponse<EnrolmentResponse>>(`${BASE}/enrolments/me`, { params: { page, size }, headers: authHeaders() }),
+    api.get<PageResponse<EnrolmentResponse>>(`${BASE}/enrolments/me`, { params: { page, size } }),
   );
 }
 
@@ -161,14 +86,14 @@ export function getMyEnrolments(page = 0, size = 20): Promise<PageResponse<Enrol
 export function getCourseEnrolments(courseId: number, page = 0, size = 20): Promise<PageResponse<EnrolmentResponse>> {
   if (isMockMode()) return m4Mock.getCourseEnrolments(courseId, page, size);
   return call(() =>
-    api.get<PageResponse<EnrolmentResponse>>(`${BASE}/courses/${courseId}/enrolments`, { params: { page, size }, headers: authHeaders() }),
+    api.get<PageResponse<EnrolmentResponse>>(`${BASE}/courses/${courseId}/enrolments`, { params: { page, size } }),
   );
 }
 
 /** 3. GET /enrolments/{id}. */
 export function getEnrolment(id: number): Promise<EnrolmentResponse> {
   if (isMockMode()) return m4Mock.getEnrolment(id);
-  return call(() => api.get<EnrolmentResponse>(`${BASE}/enrolments/${id}`, { headers: authHeaders() }));
+  return call(() => api.get<EnrolmentResponse>(`${BASE}/enrolments/${id}`));
 }
 
 // --------------------------------------------------------------- Assessments
@@ -177,28 +102,28 @@ export function getEnrolment(id: number): Promise<EnrolmentResponse> {
 export function createAssessment(courseId: number, body: CreateAssessmentRequest): Promise<AssessmentResponse> {
   if (isMockMode()) return m4Mock.createAssessment(courseId, body);
   return call(() =>
-    api.post<AssessmentResponse>(`${BASE}/courses/${courseId}/assessments`, body, { headers: authHeaders() }),
+    api.post<AssessmentResponse>(`${BASE}/courses/${courseId}/assessments`, body),
   );
 }
 
 /** 5. PATCH /assessments/{id}/publish (trainer / admin). */
 export function publishAssessment(id: number): Promise<AssessmentResponse> {
   if (isMockMode()) return m4Mock.publishAssessment(id);
-  return call(() => api.patch<AssessmentResponse>(`${BASE}/assessments/${id}/publish`, null, { headers: authHeaders() }));
+  return call(() => api.patch<AssessmentResponse>(`${BASE}/assessments/${id}/publish`, null));
 }
 
 /** 6. GET /courses/{courseId}/assessments. Owner/admin see all; enrolled learners see published only. */
 export function getCourseAssessments(courseId: number): Promise<AssessmentSummaryResponse[]> {
   if (isMockMode()) return m4Mock.getCourseAssessments(courseId);
   return call(() =>
-    api.get<AssessmentSummaryResponse[]>(`${BASE}/courses/${courseId}/assessments`, { headers: authHeaders() }),
+    api.get<AssessmentSummaryResponse[]>(`${BASE}/courses/${courseId}/assessments`),
   );
 }
 
 /** 7. GET /assessments/{id}. Learners get correct = null on every option. */
 export function getAssessment(id: number): Promise<AssessmentResponse> {
   if (isMockMode()) return m4Mock.getAssessment(id);
-  return call(() => api.get<AssessmentResponse>(`${BASE}/assessments/${id}`, { headers: authHeaders() }));
+  return call(() => api.get<AssessmentResponse>(`${BASE}/assessments/${id}`));
 }
 
 // ------------------------------------------------------------------ Attempts
@@ -207,7 +132,7 @@ export function getAssessment(id: number): Promise<AssessmentResponse> {
 export function submitAttempt(assessmentId: number, body: SubmitAttemptRequest): Promise<AttemptResultResponse> {
   if (isMockMode()) return m4Mock.submitAttempt(assessmentId, body);
   return call(() =>
-    api.post<AttemptResultResponse>(`${BASE}/assessments/${assessmentId}/attempts`, body, { headers: authHeaders() }),
+    api.post<AttemptResultResponse>(`${BASE}/assessments/${assessmentId}/attempts`, body),
   );
 }
 
@@ -215,33 +140,22 @@ export function submitAttempt(assessmentId: number, body: SubmitAttemptRequest):
 export function getMyAttempts(assessmentId: number): Promise<AttemptResultResponse[]> {
   if (isMockMode()) return m4Mock.getMyAttempts(assessmentId);
   return call(() =>
-    api.get<AttemptResultResponse[]>(`${BASE}/assessments/${assessmentId}/attempts/me`, { headers: authHeaders() }),
+    api.get<AttemptResultResponse[]>(`${BASE}/assessments/${assessmentId}/attempts/me`),
   );
 }
 
 /** 10. GET /attempts/{id}. */
 export function getAttempt(attemptId: number): Promise<AttemptResultResponse> {
   if (isMockMode()) return m4Mock.getAttempt(attemptId);
-  return call(() => api.get<AttemptResultResponse>(`${BASE}/attempts/${attemptId}`, { headers: authHeaders() }));
+  return call(() => api.get<AttemptResultResponse>(`${BASE}/attempts/${attemptId}`));
 }
 
 // --------------------------------------------------------------------- Roles
 
 /**
- * Best-effort read of the signed-in user's roles from the JWT payload, only to
- * decide which buttons to show. The backend still enforces every rule.
- * In sample-data mode it is the role picked on /login (ADMIN by default).
+ * Demo helper for the in-memory service only. Live UI role checks use M1 AuthContext.
  */
 export function getCurrentRoles(): Role[] {
   if (isMockMode()) return [getDemoRole()];
-  const token = getToken();
-  if (!token || isTokenExpired(token)) return [];
-  const payload = decodeTokenPayload(token);
-  if (!payload) return [];
-  // Claim name is an M1 decision; these cover the usual choices ("roles" is what the m4demo profile issues).
-  const raw: unknown = payload.roles ?? payload.role ?? payload.authorities ?? payload.scope ?? [];
-  const list = Array.isArray(raw) ? raw : String(raw).split(/[ ,]+/);
-  return list
-    .map((r) => String(r).replace(/^(SCOPE_)?ROLE_/, "").toUpperCase())
-    .filter((r): r is Role => r === "ADMIN" || r === "TRAINER" || r === "LEARNER");
+  return [];
 }
