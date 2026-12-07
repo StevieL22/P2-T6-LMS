@@ -1,20 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import NotificationBell from "@/components/notifications/NotificationBell";
 import NotificationList from "@/components/notifications/NotificationList";
 import type { NotificationFilter } from "@/components/notifications/NotificationList";
-import { NotificationsProvider, useNotifications } from "@/contexts/NotificationsContext";
+import { NotificationsProvider, useNotifications, useOptionalNotifications } from "@/contexts/NotificationsContext";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { getNotifications } from "@/services/notification-service";
 import type { Notification, Priority } from "@/types/notification";
 
-// Provider wraps this page for now
-
 const PAGE_SIZE = 10;
 
+// Shares the layout bell state
 export default function NotificationsPage() {
+    const shared = useOptionalNotifications();
+    if (shared) return <NotificationsView />;
     return (
         <NotificationsProvider>
             <NotificationsView />
@@ -31,7 +31,7 @@ function NotificationsView() {
     const [totalPages, setTotalPages] = useState(1);
     const [error, setError] = useState<string | null>(null);
 
-    // Bump to fetch the page again
+    // Bump to fetch again
     const [reloadKey, setReloadKey] = useState(0);
 
     // Loading until this request returns
@@ -62,6 +62,15 @@ function NotificationsView() {
             cancelled = true;
         };
     }, [page, filter, priority, reloadKey, requestKey]);
+
+    // Reload when new items arrive
+    const lastUnread = useRef(unreadCount);
+    useEffect(() => {
+        if (unreadCount > lastUnread.current) {
+            setReloadKey((key) => key + 1);
+        }
+        lastUnread.current = unreadCount;
+    }, [unreadCount]);
 
     function changeFilter(next: NotificationFilter) {
         setFilter(next);
@@ -102,9 +111,8 @@ function NotificationsView() {
             <div className="mb-6 flex items-center justify-between">
                 <div>
                     <h1 className="page-title">Notifications</h1>
-                    <p className="text-sm text-muted">Updates about your enrolments, assessments and courses.</p>
+                    <p className="mt-1 text-sm text-muted">Announcements and updates about your courses and results.</p>
                 </div>
-                <NotificationBell />
             </div>
 
             <NotificationList

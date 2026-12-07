@@ -1,16 +1,16 @@
 import { beforeEach, describe, expect, test } from "@jest/globals";
 import "@testing-library/jest-dom/jest-globals";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import NotificationsPage from "@/app/(protected)/notifications/page";
 import NotificationBell from "@/components/notifications/NotificationBell";
-import NotificationItem, { timeAgo } from "@/components/notifications/NotificationItem";
+import NotificationItem, { notificationLink, timeAgo } from "@/components/notifications/NotificationItem";
 import NotificationList from "@/components/notifications/NotificationList";
 import { NotificationsProvider, useNotifications } from "@/contexts/NotificationsContext";
 import api from "@/services/api";
 import { MOCK_NOTIFICATIONS } from "@/services/mocks/notifications.mock";
-import { markAllAsRead, resetMockNotifications } from "@/services/notification-service";
+import { addMockNotification, markAllAsRead, resetMockNotifications } from "@/services/notification-service";
 
 // Used by API mode tests
 jest.mock("@/services/api", () => ({
@@ -86,7 +86,29 @@ describe("priority", () => {
         );
 
         expect(screen.getByTestId("notification-item")).toHaveAttribute("data-priority", "HIGH");
-        expect(screen.getByText("! High")).toBeInTheDocument();
+        expect(screen.getByText("High")).toBeInTheDocument();
+    });
+
+    test("links open the right module page", () => {
+        const base = { ...high, title: "Any", notificationType: "SYSTEM" as const };
+        expect(notificationLink({ ...base, notificationType: "REVIEW_MODERATED" })?.href).toBe("/reviews");
+        expect(notificationLink({ ...base, title: "Your trainer asked for feedback" })?.href).toBe("/reviews#feedback-requests");
+        expect(notificationLink({ ...base, notificationType: "COURSE_PUBLISHED" })?.href).toBe("/courses");
+        expect(notificationLink({ ...base, notificationType: "ATTEMPT_GRADED" })?.href).toBe("/learner/learning");
+        expect(notificationLink(base)).toBeNull();
+    });
+
+    test("opening a link also marks it read", async () => {
+        const selected: number[] = [];
+        render(
+            <ul>
+                <NotificationItem notification={{ ...high, notificationType: "COURSE_PUBLISHED" }} onSelect={(id) => selected.push(id)} />
+            </ul>,
+        );
+        const link = screen.getByRole("link", { name: "Browse courses" });
+        link.addEventListener("click", (event) => event.preventDefault());
+        await userEvent.click(link);
+        expect(selected).toEqual([high.notificationId]);
     });
 
     test("bell puts HIGH first and turns red until it is read", async () => {
@@ -307,5 +329,51 @@ describe("Notifications page", () => {
 
         expect(await screen.findByText("No unread notifications.")).toBeInTheDocument();
         expect(screen.queryByTestId("unread-badge")).not.toBeInTheDocument();
+    });
+});
+
+describe("shared bell across the app", () => {
+    const fresh = { ...unreadItem, notificationId: 999, title: "Exam moved", priority: "HIGH" as const };
+
+    test("bell hides itself without a provider", () => {
+        const { container } = render(<NotificationBell />);
+        expect(container).toBeEmptyDOMElement();
+    });
+
+    test("refreshes at once when the window regains focus", async () => {
+        render(
+            <NotificationsProvider pollMs={60000}>
+                <NotificationBell />
+            </NotificationsProvider>,
+        );
+        expect(await screen.findByTestId("unread-badge")).toHaveTextContent("6");
+
+        addMockNotification(fresh);
+        act(() => {
+            fireEvent.focus(window);
+        });
+
+        await waitFor(() => expect(screen.getByTestId("unread-badge")).toHaveTextContent("7"));
+    });
+
+    test("page uses the layout bell and reloads on new items", async () => {
+        render(
+            <NotificationsProvider pollMs={60000}>
+                <NotificationBell />
+                <NotificationsPage />
+            </NotificationsProvider>,
+        );
+        const list = await screen.findByRole("region", { name: "Notifications list" });
+        await within(list).findAllByTestId("notification-item");
+        expect(screen.getAllByTestId("unread-badge")).toHaveLength(1);
+
+        addMockNotification(fresh);
+        act(() => {
+            fireEvent.focus(window);
+        });
+
+        expect(await within(list).findByText("Exam moved")).toBeInTheDocument();
+        await userEvent.click(within(list).getByText("Exam moved"));
+        await waitFor(() => expect(screen.getByTestId("unread-badge")).toHaveTextContent("6"));
     });
 });

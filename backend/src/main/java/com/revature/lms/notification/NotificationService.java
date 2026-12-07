@@ -23,7 +23,7 @@ import java.util.List;
 public class NotificationService {
     static final int MAX_PAGE_SIZE = 50;
 
-    /** Other modules publish this to notify */
+    /** Other modules publish this event */
     public record NotificationEvent(Long recipientId, NotificationType type, String title, String message, Priority priority) {
         public NotificationEvent {
             // Falls back to type default
@@ -41,8 +41,30 @@ public class NotificationService {
                         "You passed " + course + " with " + score + "%.", Priority.MEDIUM);
             }
             return new NotificationEvent(recipientId, NotificationType.ATTEMPT_GRADED, "Quiz not passed",
-                    "You scored " + score + "% on " + course + ". " + attemptsLeft + " attempts left.",
+                    "You scored " + score + "% on " + course + ". " + attemptsText(attemptsLeft),
                     attemptsLeft <= 1 ? Priority.HIGH : Priority.MEDIUM);
+        }
+        /** One line for M4 enrolment */
+        public static NotificationEvent enrolled(Long learnerId, String course) {
+            return new NotificationEvent(learnerId, NotificationType.ENROLMENT_CREATED, "Enrolment confirmed",
+                    "You are now enrolled in " + course + ".");
+        }
+        /** One line for M4 completion */
+        public static NotificationEvent courseCompleted(Long learnerId, String course) {
+            return new NotificationEvent(learnerId, NotificationType.COURSE_COMPLETED, "Course completed",
+                    "Congratulations! You completed " + course + ".");
+        }
+        /** One line for M2 publishing */
+        public static NotificationEvent coursePublished(Long recipientId, String course) {
+            return new NotificationEvent(recipientId, NotificationType.COURSE_PUBLISHED, "New course available",
+                    course + " has just been published.");
+        }
+        /** Plural aware attempts text */
+        static String attemptsText(int left) {
+            if (left <= 0) {
+                return "No attempts left. Please contact your trainer.";
+            }
+            return left + (left == 1 ? " attempt left." : " attempts left.");
         }
     }
 
@@ -53,7 +75,7 @@ public class NotificationService {
     }
 
     public PageResponse<NotificationResponse> getNotifications(Long userId, int page, int size, boolean unreadOnly, Priority priority) {
-        // Keep paging in a sane range
+        // Keep paging in range
         PageRequest pageable = PageRequest.of(Math.max(0, page), Math.clamp(size, 1, MAX_PAGE_SIZE));
         Page<Notification> result;
         if (priority == null) {
@@ -67,7 +89,7 @@ public class NotificationService {
         }
         return PageResponse.from(result, NotificationResponse::from);
     }
-    // Unread by urgency then recent read
+    // Unread by urgency first
     public List<NotificationResponse> getTop(Long userId, int limit) {
         int size = Math.clamp(limit, 1, MAX_PAGE_SIZE);
         List<Notification> top = new ArrayList<>(

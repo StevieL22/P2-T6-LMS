@@ -6,10 +6,12 @@ import type { AtRiskLearner, AuditEntry, BroadcastRequest, BroadcastResponse, Co
 const ADMIN_BASE = "/api/v1/admin";
 
 let mockAudit = MOCK_AUDIT.map((entry) => ({ ...entry }));
+let mockAtRisk = MOCK_AT_RISK.map((learner) => ({ ...learner }));
 
-// Fresh audit copy for tests
-export function resetMockAudit() {
+// Fresh mock copies for tests
+export function resetMockReports() {
     mockAudit = MOCK_AUDIT.map((entry) => ({ ...entry }));
+    mockAtRisk = MOCK_AT_RISK.map((learner) => ({ ...learner }));
 }
 
 function delay(ms = 300): Promise<void> {
@@ -28,7 +30,7 @@ export async function getReportSummary(): Promise<ReportSummary> {
 export async function getAtRiskLearners(): Promise<AtRiskLearner[]> {
     if (isMockMode()) {
         await delay();
-        return MOCK_AT_RISK.map((learner) => ({ ...learner }));
+        return mockAtRisk.map((learner) => ({ ...learner }));
     }
     const response = await api.get<AtRiskLearner[]>(`${ADMIN_BASE}/reports/at-risk`);
     return response.data;
@@ -67,9 +69,10 @@ export async function broadcast(request: BroadcastRequest): Promise<BroadcastRes
         const byRole = MOCK_REPORT_SUMMARY.usersByRole;
         const sent = request.userIds?.length
             ?? (request.audience === "ALL" ? MOCK_REPORT_SUMMARY.totalUsers : byRole[request.audience ?? "LEARNER"]);
-        // Each role inbox gets its copy
+        // Each role inbox gets copy
         const inboxes: MockRole[] = request.userIds?.length || !request.audience ? ["LEARNER"]
             : request.audience === "ALL" ? ["ADMIN", "TRAINER", "LEARNER"] : [request.audience];
+        const now = new Date().toISOString();
         addMockNotification({
             notificationId: Date.now(),
             recipientId: -1,
@@ -79,15 +82,20 @@ export async function broadcast(request: BroadcastRequest): Promise<BroadcastRes
             priority: request.priority,
             isRead: false,
             readAt: null,
-            createdAt: new Date().toISOString(),
+            createdAt: now,
         }, inboxes);
+        // One learner counts as Notify
+        const notified = request.userIds?.length === 1 ? MOCK_LEARNER_REPORTS.find((l) => l.userId === request.userIds?.[0]) : undefined;
+        mockAtRisk = mockAtRisk.map((l) => (l.userId === notified?.userId && request.message.includes(`on ${l.assessmentTitle}.`)
+            ? { ...l, notifiedAt: now } : l));
+        const target = notified ? `${notified.firstName} ${notified.lastName}` : `${sent} user${sent === 1 ? "" : "s"}`;
         mockAudit.unshift({
             auditId: Date.now(),
             adminId: 9001,
             adminName: "Ada Admin",
-            action: "BROADCAST",
-            detail: `${request.priority} priority to ${sent} user${sent === 1 ? "" : "s"}: ${request.title}`,
-            createdAt: new Date().toISOString(),
+            action: notified ? "NOTIFY" : "BROADCAST",
+            detail: `${request.priority} priority to ${target}: ${request.title}`,
+            createdAt: now,
         });
         return { sent };
     }

@@ -75,7 +75,7 @@ function makeNotification(
     vars: NotificationVars,
     ageInHours: number,
     isRead: boolean,
-): 
+):
 Notification {
     const { title, message } = TEMPLATES[type](vars);
     return {
@@ -90,13 +90,13 @@ Notification {
         createdAt: hoursAgo(ageInHours),
     };
 }
-// Custom title for admin and trainer
+// Custom title for staff
 function makeCustom(id: number, type: NotificationType, priority: Priority, title: string, message: string, ageInHours: number, isRead: boolean): Notification {
     return { ...makeNotification(id, type, {}, ageInHours, isRead), priority, title, message };
 }
 
-// Names match the M5 demo seed
-// Learner view of Leo Learner
+// Names match M5 seed
+// Sample learner inbox
 export const MOCK_NOTIFICATIONS: Notification[] = [
     makeNotification(1, "ENROLMENT_CREATED", { course: "React Basics" }, 0.1, false),
     makeNotification(2, "ATTEMPT_GRADED", { course: "Java Fundamentals", score: 8, maxScore: 10 }, 1, false),
@@ -114,9 +114,9 @@ export const MOCK_NOTIFICATIONS: Notification[] = [
 
 // Trainer view of Tara Trainer
 export const MOCK_TRAINER_NOTIFICATIONS: Notification[] = [
-    makeCustom(101, "SYSTEM", "HIGH", "Learner needs help", "Ben Ng scored 45% on Module 1 Quiz with 1 attempt left.", 1, false),
-    makeCustom(102, "SYSTEM", "MEDIUM", "New enrolments", "Priya Shah and Ben Ng joined Java Fundamentals this week.", 4, false),
-    makeNotification(103, "COURSE_PUBLISHED", { course: "Spring Boot APIs" }, 30, true),
+    makeCustom(101, "SYSTEM", "HIGH", "Learner needs help", "Pia Patel scored 45% on Module 1 Quiz with 1 attempt left.", 1, false),
+    makeCustom(102, "SYSTEM", "MEDIUM", "Quiz results ready", "8 quiz attempts are in for Java Fundamentals.", 4, false),
+    makeNotification(103, "COURSE_PUBLISHED", { course: "React Basics" }, 30, true),
     makeNotification(104, "SYSTEM", { text: "The LMS will be down Saturday 10 PM to 11 PM." }, 48, true),
     makeCustom(105, "SYSTEM", "LOW", "Welcome", "Welcome to Team 6 LMS. Your courses and quizzes are under Courses.", 168, true),
 ];
@@ -124,7 +124,7 @@ export const MOCK_TRAINER_NOTIFICATIONS: Notification[] = [
 // Admin view of Ada Admin
 export const MOCK_ADMIN_NOTIFICATIONS: Notification[] = [
     makeCustom(201, "SYSTEM", "HIGH", "Reviews waiting", "3 course reviews need moderation and one looks like spam.", 0.5, false),
-    makeCustom(202, "SYSTEM", "MEDIUM", "Learners at risk", "4 learners failed their latest quiz. Ben Ng has 1 attempt left.", 2, false),
+    makeCustom(202, "SYSTEM", "MEDIUM", "Learners at risk", "3 learners failed their latest quiz. Pia Patel has 1 attempt left.", 2, false),
     makeNotification(203, "COURSE_PUBLISHED", { course: "React Basics" }, 5, false),
     makeCustom(204, "SYSTEM", "LOW", "Draft course", "Omar Okafor saved React Advanced as a draft.", 26, true),
     makeNotification(205, "SYSTEM", { text: "The LMS will be down Saturday 10 PM to 11 PM." }, 48, true),

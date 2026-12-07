@@ -2,23 +2,32 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import NotificationItem from "@/components/notifications/NotificationItem";
-import { useNotifications } from "@/contexts/NotificationsContext";
+import { useNotifications, useOptionalNotifications } from "@/contexts/NotificationsContext";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { getTopNotifications } from "@/services/notification-service";
 import type { Notification } from "@/types/notification";
 
 const DROPDOWN_SIZE = 5;
 
-/** Bell with most urgent first */
+/** Hidden outside a provider */
 export default function NotificationBell() {
+    return useOptionalNotifications() ? <BellView /> : null;
+}
+
+/** Bell with most urgent first */
+function BellView() {
     const { unreadCount, highUnreadCount, markAsRead, error: unreadError } = useNotifications();
     const [open, setOpen] = useState(false);
     const [items, setItems] = useState<Notification[]>([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const containerRef = useRef<HTMLDivElement>(null);
+    const panelRef = useRef<HTMLDivElement>(null);
+    // Panel escapes the nav styles
+    const [position, setPosition] = useState({ top: 0, right: 0 });
 
     // Reload top list when opened
     useEffect(() => {
@@ -40,25 +49,33 @@ export default function NotificationBell() {
         };
     }, [open]);
 
-    // Close on outside click or Escape
+    // Close on outside click
     useEffect(() => {
         if (!open) return;
         function handleClick(event: MouseEvent) {
-            if (!containerRef.current?.contains(event.target as Node)) setOpen(false);
+            const target = event.target as Node;
+            if (!containerRef.current?.contains(target) && !panelRef.current?.contains(target)) setOpen(false);
         }
+        const close = () => setOpen(false);
         function handleKey(event: KeyboardEvent) {
             if (event.key === "Escape") setOpen(false);
         }
         document.addEventListener("mousedown", handleClick);
         document.addEventListener("keydown", handleKey);
+        window.addEventListener("resize", close);
+        window.addEventListener("scroll", close);
         return () => {
             document.removeEventListener("mousedown", handleClick);
             document.removeEventListener("keydown", handleKey);
+            window.removeEventListener("resize", close);
+            window.removeEventListener("scroll", close);
         };
     }, [open]);
 
     function toggle() {
         if (!open) {
+            const rect = containerRef.current?.getBoundingClientRect();
+            if (rect) setPosition({ top: rect.bottom + 8, right: Math.max(8, window.innerWidth - rect.right) });
             setLoading(true);
             setError(null);
         }
@@ -105,33 +122,43 @@ export default function NotificationBell() {
                 )}
             </button>
 
-            {open && (
-                <div className="ui-card absolute right-0 z-10 mt-2 w-80 overflow-hidden">
-                    <p className="border-b border-border px-4 py-2 text-sm font-semibold text-text">Notifications</p>
+            {open && createPortal(
+                <div
+                    ref={panelRef}
+                    role="dialog"
+                    aria-label="Latest notifications"
+                    style={{ top: position.top, right: position.right }}
+                    className="ui-card fixed z-50 w-[min(24rem,calc(100vw-1rem))] overflow-hidden"
+                >
+                    <div className="flex items-baseline justify-between border-b border-border px-5 py-3">
+                        <p className="text-sm font-semibold text-text">Notifications</p>
+                        <p className="text-xs text-muted tabular-nums">{unreadCount === 0 ? "All read" : `${unreadCount} unread`}</p>
+                    </div>
                     {(error || unreadError) && (
-                        <p role="alert" className="px-4 py-2 text-sm text-danger">
+                        <p role="alert" className="px-5 py-2 text-sm text-danger">
                             {error ?? unreadError}
                         </p>
                     )}
                     {loading ? (
-                        <p className="px-4 py-6 text-center text-sm text-muted">Loading...</p>
+                        <p className="px-5 py-8 text-center text-sm text-muted">Loading...</p>
                     ) : items.length === 0 ? (
-                        <p className="px-4 py-6 text-center text-sm text-muted">You&apos;re all caught up.</p>
+                        <p className="px-5 py-8 text-center text-sm text-muted">You&apos;re all caught up.</p>
                     ) : (
-                        <ul className="divide-y divide-border">
+                        <ul className="max-h-[min(28rem,70vh)] divide-y divide-border overflow-y-auto">
                             {items.map((n) => (
-                                <NotificationItem key={n.notificationId} notification={n} onSelect={handleSelect} />
+                                <NotificationItem key={n.notificationId} notification={n} onSelect={handleSelect} onOpen={() => setOpen(false)} compact />
                             ))}
                         </ul>
                     )}
                     <Link
                         href="/notifications"
                         onClick={() => setOpen(false)}
-                        className="block border-t border-border px-4 py-2 text-center text-sm font-medium text-primary hover:bg-surface-subtle"
+                        className="block border-t border-border bg-surface-subtle px-5 py-2.5 text-center text-sm font-medium text-primary no-underline hover:bg-primary-soft"
                     >
                         View all
                     </Link>
-                </div>
+                </div>,
+                document.body,
             )}
         </div>
     );

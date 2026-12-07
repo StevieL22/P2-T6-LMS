@@ -12,17 +12,20 @@ import org.springframework.stereotype.Service;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-// Report and audit queries using SQL
+// Report and audit SQL queries
 @Service
 public class ReportService {
 
     private final JdbcTemplate jdbcTemplate;
+    // Title sent by Notify
+    public static final String NOTIFY_TITLE = "Your quiz needs attention";
     public ReportService(JdbcTemplate jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
@@ -81,7 +84,11 @@ public class ReportService {
                        a.score, s.passing_score, s.max_attempts,
                        (SELECT COUNT(*) FROM monolith.attempt x
                         WHERE x.user_id = a.user_id AND x.assessment_id = a.assessment_id
-                        AND x.score IS NOT NULL) AS attempts_used
+                        AND x.score IS NOT NULL) AS attempts_used,
+                       (SELECT MAX(n.created_at) FROM monolith.notification n
+                        WHERE n.recipient_id = a.user_id AND n.title = ?
+                        AND n.message LIKE ('%on ' || s.title || '.%')
+                        AND (a.submitted_at IS NULL OR n.created_at >= a.submitted_at)) AS notified_at
                 FROM monolith.attempt a
                 JOIN monolith.assessment s ON s.assessment_id = a.assessment_id
                 JOIN monolith."user" u ON u.user_id = a.user_id
@@ -91,15 +98,15 @@ public class ReportService {
                                     AND y.score IS NOT NULL)
                 ORDER BY a.score, u.last_name
                 LIMIT 20
-                """).stream().map(row -> {
+                """, NOTIFY_TITLE).stream().map(row -> {
             long used = number(row, "attempts_used");
             long max = number(row, "max_attempts");
             return new AtRiskLearner(number(row, "user_id"), (String) row.get("first_name"),
                     (String) row.get("last_name"), number(row, "assessment_id"), (String) row.get("title"),
-                    number(row, "score"), number(row, "passing_score"), used, max, Math.max(0, max - used));
+                    number(row, "score"), number(row, "passing_score"), used, max, Math.max(0, max - used), instant(row.get("notified_at")));
         }).toList();
     }
-    // Enrolment and score stats per course
+    // Enrolment and scores per course
     public List<CourseReport> getCourseReports() {
         return jdbcTemplate.queryForList("""
                 SELECT c.course_id, c.name, c.status, t.first_name, t.last_name,
@@ -113,20 +120,20 @@ public class ReportService {
                        (SELECT COALESCE(SUM(a.score), 0) FROM monolith.attempt a JOIN monolith.assessment s
                         ON s.assessment_id = a.assessment_id WHERE s.course_id = c.course_id) AS score_sum
                 FROM monolith.course c
-                JOIN monolith."user" t ON t.user_id = c.trainer_id
-                WHERE c.is_active = true
+                LEFT JOIN monolith."user" t ON t.user_id = c.trainer_id
+                WHERE COALESCE(c.is_active, c.status <> 'ARCHIVED')
                 ORDER BY c.name, c.course_id
                 """).stream().map(row -> {
             long enrolments = number(row, "enrolments");
             long completed = number(row, "completed");
             long attempts = number(row, "attempts");
             return new CourseReport(number(row, "course_id"), (String) row.get("name"), (String) row.get("status"),
-                    row.get("first_name") + " " + row.get("last_name"), enrolments, completed,
+                    row.get("first_name") == null ? "Unassigned" : row.get("first_name") + " " + row.get("last_name"), enrolments, completed,
                     percent(completed, enrolments), attempts, average(number(row, "score_sum"), attempts),
                     percent(number(row, "passed"), attempts));
         }).toList();
     }
-    // Enrolment and score stats per learner
+    // Enrolment and scores per learner
     public List<LearnerReport> getLearnerReports() {
         return jdbcTemplate.queryForList("""
                 SELECT u.user_id, u.first_name, u.last_name, u.email,
@@ -150,7 +157,7 @@ public class ReportService {
                     percent(number(row, "passed"), attempts));
         }).toList();
     }
-    // Active users by id or role
+    // Active users matching the request
     public List<Long> findRecipients(Audience audience, List<Long> userIds) {
         if (userIds != null && !userIds.isEmpty()) {
             Set<Long> wanted = new HashSet<>(userIds);
@@ -168,6 +175,12 @@ public class ReportService {
                 ORDER BY u.user_id
                 """, Long.class, audience.name());
     }
+    // Full name for audit details
+    public String findUserName(Long userId) {
+        return jdbcTemplate.query("SELECT first_name, last_name FROM monolith.\"user\" WHERE user_id = ?",
+                (rs, rowNum) -> rs.getString("first_name") + " " + rs.getString("last_name"), userId)
+                .stream().findFirst().orElse("user " + userId);
+    }
     // Saves one admin action
     public void recordAudit(Long adminId, String action, String detail) {
         jdbcTemplate.update("INSERT INTO monolith.admin_audit (created_at, admin_id, action, detail) VALUES (?, ?, ?, ?)",
@@ -184,6 +197,16 @@ public class ReportService {
                 """, (rs, rowNum) -> new AuditEntry(rs.getLong("audit_id"), rs.getLong("admin_id"),
                 rs.getString("first_name") == null ? "Unknown" : rs.getString("first_name") + " " + rs.getString("last_name"),
                 rs.getString("action"), rs.getString("detail"), rs.getTimestamp("created_at").toInstant()), limit);
+    }
+    // Timestamp types differ per driver
+    private static Instant instant(Object value) {
+        if (value instanceof Timestamp timestamp) {
+            return timestamp.toInstant();
+        }
+        if (value instanceof OffsetDateTime offset) {
+            return offset.toInstant();
+        }
+        return null;
     }
     private static long number(Map<String, Object> row, String column) {
         return ((Number) row.get(column)).longValue();

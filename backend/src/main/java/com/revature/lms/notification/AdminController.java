@@ -68,9 +68,11 @@ public class AdminController {
     ) {
         List<Long> recipients = reportService.findRecipients(request.audience(), request.userIds());
         int sent = notificationService.broadcast(recipients, request.priority(), request.title(), request.message());
-        String detail = "%s priority to %d %s: %s".formatted(request.priority(), sent, sent == 1 ? "user" : "users", request.title());
-        // Audit trail for announcements
-        reportService.recordAudit(adminId, "BROADCAST", detail);
+        // Single learner means Notify
+        boolean notify = request.userIds() != null && request.userIds().size() == 1 && sent == 1;
+        String target = notify ? reportService.findUserName(recipients.get(0)) : "%d %s".formatted(sent, sent == 1 ? "user" : "users");
+        String detail = "%s priority to %s: %s".formatted(request.priority(), target, request.title());
+        reportService.recordAudit(adminId, notify ? "NOTIFY" : "BROADCAST", detail);
         log.info("Admin {} broadcast {}", adminId, detail);
         return new BroadcastResponse(sent);
     }

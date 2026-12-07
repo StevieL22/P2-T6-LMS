@@ -6,10 +6,11 @@ import { AtRiskLearners, AuditLog, BroadcastForm } from "@/components/reports/Ad
 import { CourseReports, LearnerReports } from "@/components/reports/ReportTables";
 import ReportsSummary from "@/components/reports/ReportsSummary";
 import { getAtRiskLearners, getAuditLog, getCourseReports, getLearnerReports, getReportSummary } from "@/services/report-service";
+import { useOptionalNotifications } from "@/contexts/NotificationsContext";
 import { getApiErrorMessage } from "@/lib/api-error";
 import type { AtRiskLearner, AuditEntry, CourseReport, LearnerReport, ReportSummary } from "@/types/report";
 
-// Admin reports page for Sprint 1
+// Admin reports page
 
 export default function AdminReportsPage() {
     const [summary, setSummary] = useState<ReportSummary | null>(null);
@@ -51,7 +52,10 @@ export default function AdminReportsPage() {
 
     const reload = () => setReloadKey((key) => key + 1);
     // Refresh activity after admin actions
+    const notifications = useOptionalNotifications();
     const reloadAudit = () => {
+        // Admin may get it too
+        void notifications?.refreshUnread();
         getAuditLog()
             .then(setAudit)
             .catch((requestError: unknown) => {
@@ -62,10 +66,10 @@ export default function AdminReportsPage() {
     };
     return (
         <main className="mx-auto max-w-5xl">
-            <div className="mb-6 flex items-center justify-between">
+            <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
                 <div>
                     <h1 className="page-title">Reports</h1>
-                    <p className="text-sm text-muted">
+                    <p className="mt-1 text-sm text-muted">
                         {summary ? `Updated ${new Date(summary.generatedAt).toLocaleString("en-US")}` : "LMS activity at a glance."}
                     </p>
                 </div>
@@ -73,14 +77,14 @@ export default function AdminReportsPage() {
                     type="button"
                     onClick={reload}
                     disabled={loading}
-                    className="ui-button min-h-8 px-3 py-1.5"
+                    className="ui-button"
                 >
-                    Refresh
+                    {loading ? "Refreshing..." : "Refresh"}
                 </button>
             </div>
 
             {error ? (
-                <div role="alert" className="ui-card p-4 text-sm">
+                <div role="alert" className="ui-card p-5 text-sm">
                     <p className="text-danger">{error}</p>
                     <button type="button" onClick={reload} className="mt-2 font-medium text-primary hover:underline">
                         Retry
@@ -89,9 +93,13 @@ export default function AdminReportsPage() {
             ) : summary ? (
                 <div className="space-y-6">
                     <ReportsSummary summary={summary} />
-                    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-                        <AtRiskLearners learners={atRisk} onSent={reloadAudit} />
-                        <BroadcastForm onSent={reloadAudit} />
+                    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-5">
+                        <div className="lg:col-span-3">
+                            <AtRiskLearners key={loadedKey} learners={atRisk} onSent={reloadAudit} />
+                        </div>
+                        <div className="lg:col-span-2">
+                            <BroadcastForm onSent={reloadAudit} />
+                        </div>
                     </div>
                     <CourseReports courses={courses} />
                     <LearnerReports learners={learners} />

@@ -47,6 +47,8 @@ export interface AtRiskLearner {
     attemptsUsed: number;
     maxAttempts: number;
     attemptsLeft: number;
+    // Last Notify since this attempt
+    notifiedAt: string | null;
 }
 
 // One row per active course

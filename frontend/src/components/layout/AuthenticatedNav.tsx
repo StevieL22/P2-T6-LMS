@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
+import NotificationBell from "@/components/notifications/NotificationBell";
 import { useAuth } from "@/contexts/AuthContext";
 import { myLearningPath } from "@/features/content/paths";
 import { getDashboardPath } from "@/lib/auth";
@@ -68,6 +69,7 @@ export default function AuthenticatedNav() {
                 ))}
             </nav>
             <div className="app-account">
+                <NotificationBell />
                 <span>{user.firstName} · {user.role}</span>
                 <button type="button" onClick={handleLogout}>
                     Log out

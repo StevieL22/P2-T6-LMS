@@ -44,7 +44,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-// Controllers and security with mocked services
+// Controllers and security with mocks
 @WebMvcTest(controllers = {NotificationController.class, AdminController.class})
 class NotificationApiTest {
     // Mimics M1's LmsUserPrincipal
@@ -189,7 +189,7 @@ class NotificationApiTest {
     @Test
     void adminSeesAtRiskLearners() throws Exception {
         when(reportService.getAtRiskLearners()).thenReturn(List.of(
-                new AtRiskLearner(9L, "Sam", "Lee", 4L, "SQL Final", 40, 70, 2, 3, 1)));
+                new AtRiskLearner(9L, "Sam", "Lee", 4L, "SQL Final", 40, 70, 2, 3, 1, null)));
 
         mockMvc.perform(get("/api/v1/admin/reports/at-risk").with(signedIn(1L, "ADMIN")))
                 .andExpect(status().isOk())
@@ -212,8 +212,9 @@ class NotificationApiTest {
         verify(reportService).recordAudit(1L, "BROADCAST", "HIGH priority to 2 users: Maintenance");
     }
     @Test
-    void notifyingOneLearnerAuditsSingular() throws Exception {
+    void notifyingOneLearnerAuditsTheirName() throws Exception {
         when(reportService.findRecipients(null, List.of(9L))).thenReturn(List.of(9L));
+        when(reportService.findUserName(9L)).thenReturn("Sam Lee");
         when(notificationService.broadcast(List.of(9L), Priority.HIGH, "Quiz help", "One try left")).thenReturn(1);
 
         mockMvc.perform(post("/api/v1/admin/notifications/broadcast").with(signedIn(1L, "ADMIN")).with(csrf())
@@ -224,7 +225,7 @@ class NotificationApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.sent").value(1));
 
-        verify(reportService).recordAudit(1L, "BROADCAST", "HIGH priority to 1 user: Quiz help");
+        verify(reportService).recordAudit(1L, "NOTIFY", "HIGH priority to Sam Lee: Quiz help");
     }
     @Test
     void broadcastNeedsATarget() throws Exception {

@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type React from "react";
 
+import { useAuth } from "@/contexts/AuthContext";
 import type { Notification, UnreadCountResponse } from "@/types/notification";
 import { getApiErrorMessage } from "@/lib/api-error";
 import {
@@ -11,7 +12,7 @@ import {
     markAsRead as markAsReadRequest,
 } from "@/services/notification-service";
 
-// Shares the unread count for sync
+// Shares unread count across pages
 interface NotificationsContextValue {
     unreadCount: number;
     highUnreadCount: number;
@@ -23,7 +24,7 @@ interface NotificationsContextValue {
 
 interface NotificationsProviderProps {
     children: React.ReactNode;
-    // Temporary until M1 is merged
+    // Off while signed out
     enabled?: boolean;
     /** How often to recheck unread */
     pollMs?: number;
@@ -61,10 +62,22 @@ export function NotificationsProvider({ children, enabled = true, pollMs = 30000
                 void refreshUnread();
             }
         }, pollMs);
-        return () => clearInterval(timer);
+        // Refresh at once on return
+        const onReturn = () => {
+            if (document.visibilityState === "visible") {
+                void refreshUnread();
+            }
+        };
+        document.addEventListener("visibilitychange", onReturn);
+        window.addEventListener("focus", onReturn);
+        return () => {
+            clearInterval(timer);
+            document.removeEventListener("visibilitychange", onReturn);
+            window.removeEventListener("focus", onReturn);
+        };
     }, [enabled, pollMs, refreshUnread]);
 
-    // Optimistic update rolled back on failure
+    // Optimistic update with rollback
     const markAsRead = useCallback(async (notification: Notification) => {
         const high = notification.priority === "HIGH" ? 1 : 0;
         setCounts((c) => ({ count: Math.max(0, c.count - 1), highCount: Math.max(0, c.highCount - high) }));
@@ -98,6 +111,17 @@ export function NotificationsProvider({ children, enabled = true, pollMs = 30000
     );
 
     return <NotificationsContext.Provider value={value}>{children}</NotificationsContext.Provider>;
+}
+
+/** Bell state after sign in */
+export function SignedInNotifications({ children }: { children: React.ReactNode }) {
+    const { isAuthenticated } = useAuth();
+    return <NotificationsProvider enabled={isAuthenticated}>{children}</NotificationsProvider>;
+}
+
+/** Safe outside a provider */
+export function useOptionalNotifications(): NotificationsContextValue | undefined {
+    return useContext(NotificationsContext);
 }
 
 export function useNotifications(): NotificationsContextValue {

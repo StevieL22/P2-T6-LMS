@@ -78,6 +78,22 @@ class NotificationServiceTest {
     }
 
     @Test
+    void readyMadeEventsForOtherModules() {
+        NotificationEvent enrolled = NotificationEvent.enrolled(LEARNER, "Java Fundamentals");
+        NotificationEvent completed = NotificationEvent.courseCompleted(LEARNER, "Java Fundamentals");
+        NotificationEvent published = NotificationEvent.coursePublished(LEARNER, "React Basics");
+
+        assertEquals(NotificationType.ENROLMENT_CREATED, enrolled.type());
+        assertEquals("You are now enrolled in Java Fundamentals.", enrolled.message());
+        assertEquals(Priority.MEDIUM, completed.priority());
+        assertEquals("Congratulations! You completed Java Fundamentals.", completed.message());
+        assertEquals(Priority.LOW, published.priority());
+        assertEquals("React Basics has just been published.", published.message());
+        assertEquals("2 attempts left.", NotificationEvent.attemptsText(2));
+        assertEquals("No attempts left. Please contact your trainer.", NotificationEvent.attemptsText(0));
+    }
+
+    @Test
     void attemptGradedPicksPriorityFromResult() {
         NotificationEvent passed = NotificationEvent.attemptGraded(LEARNER, "SQL Basics", 90, true, 2);
         NotificationEvent lastTry = NotificationEvent.attemptGraded(LEARNER, "SQL Basics", 40, false, 1);
@@ -86,7 +102,7 @@ class NotificationServiceTest {
         assertEquals(Priority.MEDIUM, passed.priority());
         assertEquals("Quiz passed", passed.title());
         assertEquals(Priority.HIGH, lastTry.priority());
-        assertEquals("You scored 40% on SQL Basics. 1 attempts left.", lastTry.message());
+        assertEquals("You scored 40% on SQL Basics. 1 attempt left.", lastTry.message());
         assertEquals(Priority.MEDIUM, moreTries.priority());
     }
 

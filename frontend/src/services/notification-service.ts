@@ -2,7 +2,7 @@ import api from "@/services/api";
 import { MOCK_ADMIN_NOTIFICATIONS, MOCK_NOTIFICATIONS, MOCK_TRAINER_NOTIFICATIONS } from "@/services/mocks/notifications.mock";
 import type { Notification, Page, Priority, UnreadCountResponse } from "@/types/notification";
 
-// Mock mode uses in memory data
+// Mock mode uses memory data
 const BASE = "/api/v1/notifications";
 
 export function isMockMode(): boolean {
@@ -33,7 +33,7 @@ export function resetMockNotifications(): void {
     mockStores = freshStores();
 }
 
-// Role from the signed in token
+// Role from signed in token
 export function mockRole(): MockRole {
     try {
         const token = window.sessionStorage.getItem("lms.accessToken");
@@ -56,7 +56,7 @@ function delay(ms = 300): Promise<void> {
 
 const RANK: Record<Priority, number> = { HIGH: 0, MEDIUM: 1, LOW: 2 };
 
-/** Adds a mock notification on top */
+/** Adds mock notification on top */
 export function addMockNotification(notification: Notification, roles: MockRole[] = ["LEARNER"]): void {
     roles.forEach((role) => {
         mockStores[role] = [{ ...notification }, ...mockStores[role]];
@@ -81,7 +81,7 @@ export async function getNotifications(page = 0, size = 10, unreadOnly = false, 
     return response.data;
 }
 
-// Unread by urgency then recent read
+// Unread by urgency first
 export async function getTopNotifications(limit = 5): Promise<Notification[]> {
     if (isMockMode()) {
         await delay();

@@ -115,7 +115,8 @@ public final class NotificationDtos {
             long passingScore,
             long attemptsUsed,
             long maxAttempts,
-            long attemptsLeft
+            long attemptsLeft,
+            Instant notifiedAt
     ) {
     }
 
