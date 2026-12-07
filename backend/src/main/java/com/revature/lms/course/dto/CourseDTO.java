@@ -18,7 +18,7 @@ public class CourseDTO {
     private Long categoryId;
     private String categoryName;
     private Long trainerId;
-    private Set<Long> prerequisites;
+    private Set<Long> prerequisites = Set.of();
 
 
 
@@ -35,6 +35,11 @@ public class CourseDTO {
         this.categoryId = categoryId;
         this.categoryName = categoryName;
         this.prerequisites = prerequisites;
+    }
+
+    public CourseDTO(Long courseId, String courseName, String description, CourseStatus status,
+                     Long trainerId, Long categoryId, String categoryName) {
+        this(courseId, courseName, description, status, trainerId, categoryId, categoryName, Set.of());
     }
 
     public Long getCourseId() {

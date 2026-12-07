@@ -120,16 +120,7 @@ public class CourseService {
         Course course = repository.findById(id)
                 .orElseThrow(() ->
                         new ResourceNotFoundException("Course not found with ID: " + id));
-        Category category = course.getCategory();
-        return new CourseDTO(
-                course.getCourseId(),
-                course.getCourseName(),
-                course.getDescription(),
-                course.getStatus(),
-                course.getTrainerId(),
-                category != null ? category.getId() : null,
-                category != null ? category.getName() : null
-        );
+        return mapToDTO(course);
     }
 
     @Transactional(readOnly = true)

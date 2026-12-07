@@ -3,7 +3,12 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 
-import { createCourse, editCourse, getCourseCategories } from "@/services/course-service";
+import {
+    createCourse,
+    editCourse,
+    getAllCourses,
+    getCourseCategories,
+} from "@/services/course-service";
 import type {
     Course,
     CourseCategory,
@@ -40,6 +45,12 @@ export default function CourseForm({
     const [categories, setCategories] = useState<CourseCategory[]>([]);
     const [categoriesLoading, setCategoriesLoading] = useState(true);
     const [categoriesError, setCategoriesError] = useState("");
+    const [availableCourses, setAvailableCourses] = useState<Course[]>([]);
+    const [coursesLoading, setCoursesLoading] = useState(true);
+    const [coursesError, setCoursesError] = useState("");
+    const [prerequisites, setPrerequisites] = useState<number[]>(
+        course?.prerequisites ?? [],
+    );
     const isEditing = course !== undefined;
 
     useEffect(() => {
@@ -65,6 +76,29 @@ export default function CourseForm({
         };
     }, []);
 
+    useEffect(() => {
+        let active = true;
+        void getAllCourses()
+            .then((result) => {
+                if (active) setAvailableCourses(result);
+            })
+            .catch((requestError: unknown) => {
+                if (active) {
+                    setCoursesError(
+                        requestError instanceof Error
+                            ? requestError.message
+                            : "Unable to load prerequisite courses.",
+                    );
+                }
+            })
+            .finally(() => {
+                if (active) setCoursesLoading(false);
+            });
+        return () => {
+            active = false;
+        };
+    }, []);
+
     async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         setError("");
@@ -83,6 +117,7 @@ export default function CourseForm({
                     description,
                     status,
                     category,
+                    prerequisites,
                 };
                 onUpdated(await editCourse(course.courseId, request));
             } else {
@@ -92,6 +127,7 @@ export default function CourseForm({
                     status,
                     category,
                     trainerId,
+                    prerequisites,
                 };
                 onCreated(await createCourse(request));
             }
@@ -168,11 +204,41 @@ export default function CourseForm({
                     <p className="course-form-hint">No course categories are configured. Ask an administrator to add them.</p>
                 )}
 
+                <fieldset disabled={coursesLoading || Boolean(coursesError)}>
+                    <legend>Course prerequisites</legend>
+                    {coursesLoading ? (
+                        <p>Loading courses...</p>
+                    ) : coursesError ? (
+                        <p className="course-form-error" role="alert">{coursesError}</p>
+                    ) : availableCourses.filter((item) => item.courseId !== course?.courseId).length === 0 ? (
+                        <p>No other courses are available.</p>
+                    ) : (
+                        availableCourses
+                            .filter((item) => item.courseId !== course?.courseId)
+                            .map((item) => (
+                                <label key={item.courseId}>
+                                    <input
+                                        type="checkbox"
+                                        checked={prerequisites.includes(item.courseId)}
+                                        onChange={() => {
+                                            setPrerequisites((current) =>
+                                                current.includes(item.courseId)
+                                                    ? current.filter((id) => id !== item.courseId)
+                                                    : [...current, item.courseId],
+                                            );
+                                        }}
+                                    />
+                                    {item.courseName}
+                                </label>
+                            ))
+                    )}
+                </fieldset>
+
                 <div className="course-form-actions">
                     <button
                         type="submit"
                         className="save-button"
-                        disabled={loading || categoriesLoading || Boolean(categoriesError) || categories.length === 0}
+                        disabled={loading || categoriesLoading || Boolean(categoriesError) || categories.length === 0 || coursesLoading || Boolean(coursesError)}
                     >
                         {loading
                             ? "Saving..."

@@ -42,3 +42,7 @@ export function editCourse(
 ): Promise<Course> {
     return request(api.put<Course>(`/api/courses/${courseId}`, course));
 }
+
+export function deleteCourse(courseId: number): Promise<void> {
+    return request(api.delete<void>(`/api/courses/${courseId}`));
+}

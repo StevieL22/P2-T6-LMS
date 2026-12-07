@@ -71,6 +71,7 @@ public class CourseController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> deleteCourse(@PathVariable Long id) {
         service.deleteCourse(id);
         return ResponseEntity.noContent().build();

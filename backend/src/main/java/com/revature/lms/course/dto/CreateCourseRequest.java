@@ -27,6 +27,11 @@ public class CreateCourseRequest {
         ? prerequisites : new HashSet<>();
     }
 
+    public CreateCourseRequest(String name, String description, CourseStatus status,
+                               Long category, Long trainerId) {
+        this(name, description, status, category, trainerId, Set.of());
+    }
+
 
 
     public String getCourseName() {

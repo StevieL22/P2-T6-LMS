@@ -47,7 +47,7 @@ class CourseControllerTest {
     @Test
     void getAllCoursesReturnsCourseList() throws Exception {
         CourseDTO dto = new CourseDTO(1L, "Java", "Basics", CourseStatus.AVAILABLE,
-                21L, 7L, "Programming", "");
+                21L, 7L, "Programming", java.util.Set.of());
         when(courseService.getAllCourses()).thenReturn(List.of(dto));
 
         mockMvc.perform(get("/api/courses"))
@@ -157,6 +157,14 @@ class CourseControllerTest {
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.courseName").value("Spring"));
+    }
+
+    @Test
+    void deleteCourseReturnsNoContent() throws Exception {
+        mockMvc.perform(delete("/api/courses/4").principal(trainerAuthentication()))
+                .andExpect(status().isNoContent());
+
+        verify(courseService).deleteCourse(4L);
     }
 
     private UsernamePasswordAuthenticationToken trainerAuthentication() {

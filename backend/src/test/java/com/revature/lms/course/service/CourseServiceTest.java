@@ -109,6 +109,7 @@ class CourseServiceTest {
         assertEquals("Java", result.getCourseName());
         assertEquals(7L, result.getCategory());
         assertEquals("Java", result.getCategoryName());
+        assertTrue(result.getPrerequisites().isEmpty());
     }
 
     @Test

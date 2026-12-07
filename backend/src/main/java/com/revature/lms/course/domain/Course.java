@@ -44,6 +44,17 @@ public class Course {
         this.status = status;
         this.prerequisites = prerequisites;
     }
+
+    public Course(Long courseId, Long trainerId, String courseName, String description,
+                  Category category, CourseStatus status) {
+        this.courseId = courseId;
+        this.trainerId = trainerId;
+        this.courseName = courseName;
+        this.description = description;
+        this.category = category;
+        this.status = status;
+    }
+
     public void addPrerequisite(Course course) {
         this.prerequisites.add(course);
     }

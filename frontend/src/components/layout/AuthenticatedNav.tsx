@@ -17,6 +17,7 @@ interface NavigationLink {
 const NAVIGATION: Record<RoleName, NavigationLink[]> = {
     ADMIN: [
         { href: "/admin", label: "Dashboard" },
+        { href: "/admin/courses", label: "Course management" },
         { href: "/courses", label: "Courses" },
         { href: "/reviews/moderation", label: "Review moderation" },
         { href: "/reviews/insights", label: "Trainer insights" },
